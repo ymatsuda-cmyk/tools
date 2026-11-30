@@ -1,6 +1,6 @@
 {
  "version": 1,
- "generatedAt": "2026-11-28T12:37:16+09:00",
+ "generatedAt": "2026-11-30T11:59:58+09:00",
  "sources": [
   "サイバーセキュリティ.com"
  ],
@@ -7485,6 +7485,29 @@
    "enrichedAt": "2026-11-28",
    "sec_summary": "国分グループ本社は11月26日、ECサイト「ROJI日本橋オンラインストア」が利用するプレイドのマーケティング支援ツール「KARTE」が不正アクセスを受け、連携していた個人情報の一部が漏えいした可能性があると発表した。対象は計8,590件で、決済情報と認証情報は含まれないとされる。",
    "sources": "元記事|https://cybersecurity-jp.com/news/119101",
+   "method": "紹介文",
+   "enrichResult": "meta"
+  },
+  {
+   "id": "cs119120",
+   "pub": "2026-11-30",
+   "base": "2026-11-30",
+   "baseType": "公表",
+   "co": "NHK文化センターのサイト",
+   "svc": "",
+   "n": 1210000,
+   "nt": "約121万人",
+   "cat": "ext",
+   "imp": 0,
+   "impWhy": "",
+   "summary": "NHK文化センターのサイトが不正アクセス被害 約121万人分の個人情報が漏えいか",
+   "rel": "",
+   "url": "https://cybersecurity-jp.com/news/119120",
+   "src": "サイバーセキュリティ.com",
+   "got": "2026-11-30",
+   "enrichedAt": "2026-11-30",
+   "sec_summary": "NHK子会社でカルチャースクールを運営するNHK文化センターは11月29日、同社のサイトが第三者による不正アクセスを受け、講座受講者の氏名、住所、電話番号などの個人情報が漏えいしたと発表した。約121万人分とみられる。",
+   "sources": "元記事|https://cybersecurity-jp.com/news/119120",
    "method": "紹介文",
    "enrichResult": "meta"
   }
