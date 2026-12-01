@@ -323,6 +323,24 @@
   function stripBullet(s) { return String(s).replace(/^[\s・●○◆■\-－–*]+/, "").trim(); }
   function afterColon(s) { return String(s).replace(/^[^：:]*[：:]\s*/, "").trim(); }
 
+  /* 件数表の行ラベル → 月次実績の項目キー（判定できなければ null） */
+  function classifyLabel(label) {
+    const l = String(label).replace(/\s/g, "");
+    if (/再架電/.test(l) && /折り返し/.test(l)) return null;   // 「折り返し待ち・再架電予定」の合算行
+    if (/架電/.test(l) && !/再架電/.test(l)) return "calls";
+    if (/確認した企業|^合計$|^\*?\*?合計/.test(l)) return "calls";
+    if (/見込み|長期フォロー/.test(l)) return "prospect";
+    if (/折り返し/.test(l)) return "callback";
+    if (/再架電/.test(l)) return "recall";
+    if (/不在/.test(l)) return "absent";
+    if (/時期尚早/.test(l)) return "ngEarly";
+    if (/NG|お断り|不要|興味なし/.test(l)) return "ngNo";
+    if (/不通/.test(l)) return "noAnswer";
+    if (/アポ|商談/.test(l)) return "appo";
+    if (/未対応|その他/.test(l)) return "other";
+    return null;
+  }
+
   function parseReport(blocks) {
     const warn = [];
     const out = { month: "", monthly: {}, follow: [], notes: [], warnings: warn };
@@ -346,7 +364,9 @@
         const m = b.text.match(/対象期間[：:]\s*(\d{4})年(\d{1,2})月/) || b.text.match(/(\d{4})年(\d{1,2})月/);
         if (m) out.month = monthKeyYM(+m[1], +m[2]);
       }
-      if (/TEL|ＴＥＬ|電話[：:]/.test(b.text) && /株式会社|有限会社|合同会社/.test(b.text)) {
+      const rp = b.text.match(/報告担当[：:]\s*([^（(]+?)\s*[（(]([^）)]+)[）)]/);
+      if (rp) { out.monthly.vendor = rp[2].trim(); out.monthly.vendorPerson = rp[1].trim(); continue; }
+      if (!out.monthly.vendor && /TEL|ＴＥＬ|電話[：:]/.test(b.text) && /株式会社|有限会社|合同会社/.test(b.text)) {
         const first = b.text.split(/[｜|]/)[0].trim();
         const parts = first.split(/[\s　]+/).filter(Boolean);
         out.monthly.vendor = parts[0] || "";
@@ -358,6 +378,8 @@
     Object.assign(out.monthly, { month: mk, calls: 0, appo: 0, targetNext: "" });
     BREAKDOWN.forEach(b => { out.monthly[b.key] = 0; });
     let breakdownFound = false;
+    const sumBd = {};          // 1.の実績表に内訳が書かれている書式（2026年11月〜）用
+    let sumHasOther = false;
 
     const pushProspect = () => { if (curProspect) { out.follow.push(curProspect); curProspect = null; } };
 
@@ -372,9 +394,10 @@
         /* 1. 実績サマリー */
         if (head[0] === "項目") {
           body.forEach(r => {
-            const label = r[0] || "", v = num(r[1]);
-            if (/確認した企業|^架電(数|件数|社数)?$|^架電・/.test(label)) out.monthly.calls = v;
-            else if (/アポ/.test(label)) out.monthly.appo = v;
+            const k = classifyLabel(r[0] || ""), v = num(r[1]);
+            if (k === "calls") out.monthly.calls = v;
+            else if (k === "appo") out.monthly.appo = v;
+            else if (k) { sumBd[k] = (sumBd[k] || 0) + v; if (k === "other") sumHasOther = true; }
           });
         }
         /* 1. 架電結果の内訳 */
@@ -383,14 +406,10 @@
           body.forEach(r => {
             const label = r[0] || "", v = num(r[1]);
             if (/合計/.test(label)) { if (!out.monthly.calls) out.monthly.calls = v; return; }
-            if (/見込み/.test(label)) out.monthly.prospect = v;
-            else if (/折り返し/.test(label)) out.monthly.callback = v;
-            else if (/再架電/.test(label)) out.monthly.recall = v;
-            else if (/不在/.test(label)) out.monthly.absent = v;
-            else if (/時期尚早/.test(label)) out.monthly.ngEarly = v;
-            else if (/NG|お断り|不要/.test(label)) out.monthly.ngNo = v;
-            else if (/不通/.test(label)) out.monthly.noAnswer = v;
-            else if (/アポ/.test(label)) out.monthly.appo = Math.max(out.monthly.appo, v);
+            const k = classifyLabel(label);
+            if (k === "calls") { if (!out.monthly.calls) out.monthly.calls = v; }
+            else if (k === "appo") out.monthly.appo = Math.max(out.monthly.appo, v);
+            else if (k && k !== "other") out.monthly[k] = v;
             else out.monthly.other += v;
           });
         }
@@ -410,13 +429,36 @@
         /* 2. 折り返し待ち／再架電予定の一覧 */
         else if (section === 2 && head[0] === "会社名") {
           pushProspect();
-          const kind = /再架電/.test(lastLead) ? "再架電予定" : "折り返し待ち";
-          const plan = (lastLead.split(/[―—\-－]/).slice(1).join("").trim()) || "";
+          /* 区分は直前の見出し（「■ 長期フォロー（3社）」「▼ 折り返し待ち（9件）」等）で判定 */
+          const lead = lastLead.replace(/[（(]\d+\s*[社件][）)]/, "");
+          const kind = /長期フォロー/.test(lead) ? "見込み（長期フォロー）"
+            : /見込み/.test(lead) ? "見込み"
+            : /再架電/.test(lead) ? "再架電予定" : "折り返し待ち";
+          const plan = (lastLead.split(/[―—－]/).slice(1).join("").trim()) || "";
+          const iPerson = head.findIndex(h => /^担当者?$|^ご担当/.test(h));
+          const iMail = head.findIndex(h => /連絡先|メール/.test(h));
+          const iNext = head.findIndex(h => /次回|ネクスト/.test(h));
           body.forEach(r => {
             if (!r[0]) return;
+            /* 会社名セルに担当者が併記されている書式（「有限会社八千代運送\n今井様」「○○株式会社 サコ様」） */
+            let lines = r[0].split(/\n/).map(x => x.trim()).filter(Boolean);
+            let company = lines[0] || "", person = iPerson >= 0 ? (r[iPerson] || "").trim() : "";
+            const toks = company.split(/[\s　]+/);
+            if (toks.length > 1 && /(様|代表|社長)$/.test(toks[toks.length - 1])) {
+              const p = toks.pop(); company = toks.join(" "); if (!person) person = p;
+            }
+            if (!person && lines.length > 1) person = lines.slice(1).join(" ");
+            const memo = head.map((h, j) => {
+              if (j === 0 || j === iPerson || j === iMail || j === iNext || !r[j]) return "";
+              return (head.length > 2 ? `【${h}】` : "") + r[j].replace(/\n/g, " ");
+            }).filter(Boolean).join("\n");
+            const nextTxt = iNext >= 0 ? (r[iNext] || "") : "";
             out.follow.push({
-              month: mk, kind, company: r[0].trim(), person: (r[1] || "").trim(), contact: null,
-              memo: "", mail: "", nextDate: null, nextAction: plan, ownStatus: "",
+              month: mk, kind, company, person, contact: null,
+              memo, mail: iMail >= 0 ? (r[iMail] || "") : "",
+              nextDate: nextTxt ? jpDate(nextTxt, mk) : null,
+              nextAction: nextTxt ? nextTxt.replace(/\d{1,2}月\d{1,2}日[\s　]*/, "").trim() : plan,
+              ownStatus: "",
             });
           });
         }
@@ -427,7 +469,7 @@
         /* 4. 来月の計画 */
         else if (/^No/i.test(head[0]) || head[1] === "アクション") {
           body.forEach(r => {
-            const act = r[1] || r[0] || "";
+            const act = r[2] ? `${r[1]}：${r[2].replace(/\n/g, " ")}` : (r[1] || r[0] || "");
             if (!act) return;
             out.notes.push({ month: mk, kind: "翌月計画", title: r[0] || "", body: act });
             const t = act.match(/月間\s*(\d+)\s*件/);
@@ -465,6 +507,15 @@
     pushProspect();
     out.follow.forEach(f => { delete f._channel; });
 
+    if (!breakdownFound && Object.keys(sumBd).length) {
+      BREAKDOWN.forEach(b => { if (sumBd[b.key] != null) out.monthly[b.key] = sumBd[b.key]; });
+      breakdownFound = true;
+      const rest = out.monthly.calls - sum(out.monthly);
+      if (!sumHasOther && rest > 0) {
+        out.monthly.other = rest;
+        warn.push(`内訳に記載のない ${rest}社を「未対応・その他」として計上します。`);
+      }
+    }
     if (!breakdownFound) warn.push("架電結果の内訳表が見つかりませんでした。");
     const total = sum(out.monthly);
     if (out.monthly.calls && total !== out.monthly.calls)

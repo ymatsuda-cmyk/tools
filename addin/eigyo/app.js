@@ -30,7 +30,7 @@
  *   A:日付 B:名称（任意）
  * ============================================================ */
 
-const APP_VERSION = "rev_20261111_b27e5c9";
+const APP_VERSION = "rev_20261201_8d3b6e2";
 const SHEET_NAME = "営業報告";
 const CUST_SHEET = "顧客マスタ";
 const CUST_COLUMNS = ["顧客コード", "取引先名", "窓口", "備考", "保守費（月額）", "許容工数（人日/月）"];
@@ -2826,7 +2826,7 @@ function renderJuchuAgg() {
             <button class="fchip clear${juchuF.owners.length ? "" : " on"}" onclick="clearJuchuChips('owner')">すべて</button>
             ${owners.map(o => chip("owner", o, juchuF.owners.includes(o))).join("")}
           </div></div>
-        <div class="af-meta">絞込結果: <b>${rows.length}件</b>　受注金額合計 <b>${rowsAmt.toLocaleString()}円</b></div>
+        <div class="af-meta">絞込結果: <b>${rows.length}件</b>　受注金額合計 <b>${rowsAmt.toLocaleString()}円</b>（税込：${withTax(rowsAmt).toLocaleString()}円）</div>
       </div>
       <table class="agg-table drill-table">
         <tr><th>ID</th><th>取引先</th><th>内容</th><th>最終価格</th><th>計上日</th><th>納品日</th><th>担当</th><th>状態</th></tr>
