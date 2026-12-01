@@ -568,6 +568,140 @@
     return out;
   }
 
+  /* ---------- パイプライン案件（セルのコメント）の読み書き ----------
+   * 対象：月次PLの パイプライン 開発(既存)／開発(新規)（売上高の下）と、
+   *       売上原価の下の 開発(既存)／開発(新規)（パイプラインの原価）
+   * コメントの各行「案件名：金額（税抜）」を案件として読み、セル＝金額の合計×1.1 とする。
+   */
+  // 区分：売上高／売上原価 × 開発(既存)／開発(新規)。状況：受注確定（firm）／パイプライン（pipe）
+  const PIPE_CATS = [
+    { cat: "se", block: "sales", k: "e", label: "売上 開発（既存）" },
+    { cat: "sn", block: "sales", k: "n", label: "売上 開発（新規）" },
+    { cat: "ce", block: "cost", k: "e", label: "原価 開発（既存）" },
+    { cat: "cn", block: "cost", k: "n", label: "原価 開発（新規）" }
+  ];
+  const TAX = 1.1;
+  // 1行を「案件名＋金額」に分ける。金額のない行は null
+  function parseLine(line) {
+    const t = String(line || "").replace(/[\u3000]/g, " ").trim();
+    if (!t) return null;
+    const m = t.match(/^(.*?)(?:[\s:：、,，=＝・]|[\-－](?![\d,]))*([−\-△▲]?)[¥￥]?([\d,，]+(?:\.\d+)?)\s*(万円|万|千円|円)?\s*(?:[（(](?:税抜|税別)[）)])?$/);
+    if (!m) return null;
+    const name = m[1].replace(/[\s:：、,，=＝・\-－]+$/, "").trim();
+    if (/^(合計|計|小計|総計)$/.test(name)) return { total: true };
+    let v = Number(m[3].replace(/[,，]/g, ""));
+    if (!isFinite(v)) return null;
+    if (m[4] === "万円" || m[4] === "万") v *= 10000; else if (m[4] === "千円") v *= 1000;
+    if (m[2]) v = -v;
+    return { name: name || "（名称なし）", amount: Math.round(v) };
+  }
+  function parseComment(text) {
+    const entries = [], memo = [];
+    String(text || "").split(/\r?\n|／/).forEach(line => {
+      const x = parseLine(line);
+      if (x && x.total) return;
+      if (x) entries.push(x); else if (line.trim()) memo.push(line.trim());
+    });
+    return { entries, memo };
+  }
+  const commentText = (entries, memo) => entries.map(e => `${e.name}：${Math.round(e.amount).toLocaleString()}`).concat(memo || []).join("\n");
+  const cellValue = (entries) => Math.round(entries.reduce((t, e) => t + e.amount, 0) * TAX);
+
+  async function readPipeCells(lay) {
+    if (!lay || !lay.sheetName) return null;
+    // A列を上から読み、売上高／売上原価の下の 開発(既存)・開発(新規) の行を、受注確定／パイプラインに分ける
+    const colA = await Excel.run(async (ctx) => {
+      const ws = ctx.workbook.worksheets.getItem(lay.sheetName);
+      const u = ws.getUsedRange(true).getBoundingRect(ws.getRange("A1"));
+      u.load("rowCount");
+      await ctx.sync();
+      const g = ws.getRangeByIndexes(0, 0, u.rowCount, 1); g.load("values"); await ctx.sync();
+      return g.values.map(v => String(v[0] == null ? "" : v[0]).trim());
+    });
+    const found = [];
+    let block = null, group = null;
+    for (let r = lay.hdrRow + 1; r < colA.length; r++) {
+      const raw = colA[r], k = mkey(raw);
+      if (!raw) continue;
+      if (["経常利益", "経常損失"].includes(k)) break;
+      if (["売上高", "純売上高"].includes(k)) { block = "sales"; group = null; continue; }
+      if (k === "売上原価") { block = "cost"; group = null; continue; }
+      if (segLabelOnly(raw)) { group = segGroup(raw); continue; }
+      const sk = segOf(raw);
+      if (!sk || !block) { block = null; group = null; continue; }
+      const g = segGroup(raw) || group || (block === "sales" ? "firm" : "pipe");
+      group = g;
+      const cat = PIPE_CATS.find(c => c.block === block && c.k === sk);
+      if (cat && !found.some(x => x.cat === cat.cat && x.status === g)) found.push(Object.assign({ id: cat.cat + ":" + g, status: g, r, raw }, cat));
+    }
+    const rows = found;
+    if (!rows.length) return null;
+    const req = (typeof Office !== "undefined" && Office.context && Office.context.requirements) || null;
+    const canC = !!(req && req.isSetSupported("ExcelApi", "1.10")), canN = !!(req && req.isSetSupported("ExcelApi", "1.18"));
+    const out = { sheetName: lay.sheetName, periods: lay.periods, cols: lay.cols, rows, cats: PIPE_CATS.filter(c => rows.some(r => r.cat === c.cat)), cells: {}, canWrite: canC || canN };
+    await Excel.run(async (ctx) => {
+      const ws = ctx.workbook.worksheets.getItem(lay.sheetName);
+      const c0 = lay.cols[0], nC = lay.cols[lay.cols.length - 1] - c0 + 1;
+      const rgs = rows.map(d => { const g = ws.getRangeByIndexes(d.r, c0, 1, nC); g.load("values"); return g; });
+      let cs = null, ns = null;
+      if (canC) { cs = ws.comments; cs.load("items/content"); }
+      if (canN) { ns = ws.notes; ns.load("items/content"); }
+      await ctx.sync();
+      const locs = [];
+      if (cs) cs.items.forEach(c => { const r = c.getLocation(); r.load("rowIndex,columnIndex"); c.replies.load("items/content"); locs.push({ r, src: "comment", get: () => [c.content].concat(c.replies.items.map(x => x.content)).filter(Boolean).join("\n"), replies: () => c.replies.items.length }); });
+      if (ns) ns.items.forEach(n => { const r = n.getLocation(); r.load("rowIndex,columnIndex"); locs.push({ r, src: "note", get: () => n.content, replies: () => 0 }); });
+      if (locs.length) await ctx.sync();
+      const at = {};
+      locs.forEach(x => { const key = x.r.rowIndex + "|" + x.r.columnIndex; if (!at[key]) at[key] = { src: x.src, text: x.get(), replies: x.replies() }; });
+      rows.forEach((d, ri) => {
+        const cells = out.cells[d.id] = {};
+        lay.periods.forEach((p, i) => {
+          const c = lay.cols[i], v = rgs[ri].values[0][c - c0];
+          const cm = at[d.r + "|" + c] || null;
+          const parsed = parseComment(cm ? cm.text : "");
+          cells[p] = { r: d.r, c, value: typeof v === "number" ? v : null, src: cm ? cm.src : null, replies: cm ? cm.replies : 0, entries: parsed.entries, memo: parsed.memo, calc: parsed.entries.length ? cellValue(parsed.entries) : null };
+        });
+      });
+    });
+    return out;
+  }
+
+  /** 1つのセルにコメント（案件の一覧）と値（合計×1.1）を書く。案件がなければコメントを消してセルを空にする */
+  async function writePipeCell(sheetName, r, c, entries, memo) {
+    const req = Office.context.requirements;
+    const canC = req.isSetSupported("ExcelApi", "1.10"), canN = req.isSetSupported("ExcelApi", "1.18");
+    const text = commentText(entries, memo);
+    const addr = `'${sheetName.replace(/'/g, "''")}'!${colLetter(c)}${r + 1}`;
+    let commentDone = false;
+    await Excel.run(async (ctx) => {
+      const ws = ctx.workbook.worksheets.getItem(sheetName);
+      const cell = ws.getCell(r, c);
+      cell.values = [[entries.length ? cellValue(entries) : ""]];
+      if (entries.length) cell.numberFormat = [["#,##0;-#,##0"]];
+      let cs = null, ns = null;
+      if (canC) { cs = ws.comments; cs.load("items"); }
+      if (canN) { ns = ws.notes; ns.load("items"); }
+      await ctx.sync();
+      const locs = [];
+      if (cs) cs.items.forEach(x => { const l = x.getLocation(); l.load("rowIndex,columnIndex"); x.replies.load("items"); locs.push({ x, l, src: "comment" }); });
+      if (ns) ns.items.forEach(x => { const l = x.getLocation(); l.load("rowIndex,columnIndex"); locs.push({ x, l, src: "note" }); });
+      if (locs.length) await ctx.sync();
+      const hit = locs.filter(o => o.l.rowIndex === r && o.l.columnIndex === c);
+      const keep = text ? hit.shift() : null;
+      hit.forEach(o => o.x.delete());
+      if (keep) {
+        keep.x.content = text;
+        if (keep.src === "comment") keep.x.replies.items.forEach(y => y.delete());   // 返信の案件は本文にまとめた
+        commentDone = true;
+      } else if (text) {
+        if (canC) { ctx.workbook.comments.add(addr, text); commentDone = true; }
+        else if (canN) { ws.notes.add(addr, text); commentDone = true; }
+      } else commentDone = true;
+      await ctx.sync();
+    });
+    return { commentDone, value: entries.length ? cellValue(entries) : null };
+  }
+
   async function activateByPrefix(prefix) {
     return Excel.run(async (ctx) => {
       const wss = ctx.workbook.worksheets; wss.load("items/name"); await ctx.sync();
@@ -577,5 +711,5 @@
     });
   }
 
-  global.MonthlySheets = { reflect, readModel, readNotes, activateByPrefix, mkey, base, segOf, segGroup, segLabelOnly, moveFormula, findHeader, CHECKS, DEFAULTS };
+  global.MonthlySheets = { reflect, readModel, readNotes, readPipeCells, writePipeCell, parseComment, commentText, PIPE_TAX: TAX, activateByPrefix, mkey, base, segOf, segGroup, segLabelOnly, moveFormula, findHeader, CHECKS, DEFAULTS };
 })(window);

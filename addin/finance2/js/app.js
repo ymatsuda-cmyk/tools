@@ -2,7 +2,7 @@
  * finance2 — 合計残高試算表の取込とBS/PLダッシュボード
  * タブ：取込 ／ 全体 ／ 月別 ／ 科目 ／ 予測 ／ 計画 ／ 予実
  * ============================================================ */
-const APP_VERSION = "rev_20261113_fx01";
+const APP_VERSION = "rev_20261118_pe03";
 window.APP_VERSION = APP_VERSION;
 
 (function () {
@@ -53,6 +53,9 @@ window.APP_VERSION = APP_VERSION;
     // 月次PLのセルのコメント・メモ（予実のホバーで内訳として出す）
     state.notes = null;
     try { if (state.layout && state.layout.PL) state.notes = await MonthlySheets.readNotes(state.layout.PL); } catch (e) { console.warn("notes", e); }
+    // パイプライン案件（月次PLのパイプライン行のコメント）
+    state.pipeCells = null;
+    try { if (state.layout && state.layout.PL) state.pipeCells = await MonthlySheets.readPipeCells(state.layout.PL); } catch (e) { console.warn("pipeCells", e); }
     try { state.plan = await Plan.read(); } catch (e) { console.warn("plan", e); state.plan = null; }
     if (!state.yj) state.yj = Yojitsu.loadParams();
     const M = state.M;
@@ -946,7 +949,7 @@ ${createCard(true)}`;
     if (!state.yj) state.yj = Yojitsu.loadParams();
     return Yojitsu.render({
       M, fy: state.fy, plan: M.latest ? planFor(state.fy) : null,
-      segPlan: M.latest ? planSegFor(state.fy) : null, segAct: state.segAct, pipeAct: state.pipeAct, pipeCost: state.pipeCost, confirmed: state.confirmed, notes: state.notes,
+      segPlan: M.latest ? planSegFor(state.fy) : null, segAct: state.segAct, pipeAct: state.pipeAct, pipeCost: state.pipeCost, confirmed: state.confirmed, notes: state.notes, pipeCells: state.pipeCells,
       confirmedSheets: Object.values(state.layout || {}).filter(l => l && l.confirmed).map(l => ({ name: l.sheetName, p: l.confirmed })), p: state.yj,
       fySelect: M.latest ? fySelect() : "", empty: emptyData(),
       toast, reload: load, rerender: render

@@ -272,3 +272,51 @@ main { padding: 12px 10px 40px; display: flex; flex-direction: column; gap: 10px
 .adj { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; padding: 7px 2px; border: none; border-top: 1px solid var(--rule); background: none; text-align: left; cursor: pointer; font-size: 12px; }
 .adj:hover { background: #F2F5F9; }
 .adj-note { grid-column: 1 / -1; font-size: 11px; }
+
+/* 案件一覧（予実①売上の下・アコーディオン） */
+.pe { border: 1px solid var(--rule); border-radius: 8px; margin-top: 6px; background: #fff; }
+.pe > summary { list-style: none; cursor: pointer; padding: 10px 12px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.pe > summary::-webkit-details-marker { display: none; }
+.pe > summary::before { content: "▸"; color: var(--muted); font-size: 11px; transition: transform .15s; }
+.pe[open] > summary::before { transform: rotate(90deg); }
+.pe-h { font-weight: 700; font-size: 13px; }
+.pe-sum-r { font-size: 11.5px; color: var(--muted); }
+.pe-sum-r small { margin-left: 2px; }
+.pe-body { border-top: 1px solid var(--rule); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.pe-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pe-tr { display: grid; grid-template-columns: 32px minmax(0, 1fr) 80px 70px 28px; gap: 4px; align-items: center; padding: 6px 0; border-top: 1px solid var(--rule); font-size: 12px; }
+.pe-th { border-top: none; font-size: 10.5px; color: var(--muted); font-weight: 700; }
+.pe-tr .num { text-align: right; font-weight: 700; white-space: nowrap; }
+.pe-th .num { font-weight: 700; }
+.pe-n { overflow-wrap: anywhere; line-height: 1.35; }
+.pe-pseudo { color: var(--muted); }
+.pe-st { display: inline-block; font-size: 10px; font-weight: 700; border-radius: 10px; padding: 1px 6px; white-space: nowrap; }
+.pe-firm { background: var(--navy-s); color: var(--navy); }
+.pe-pipe { background: #EFE6F6; color: #6B3591; }
+.pe-btns { display: inline-flex; gap: 4px; justify-content: flex-end; }
+.icon-sm { width: 26px; height: 26px; border: 1px solid var(--rule); border-radius: 5px; background: #fff; cursor: pointer; font-size: 12px; color: var(--muted); }
+.icon-sm:hover { color: var(--ink); border-color: #A9B3BF; }
+.pe-del { grid-template-columns: minmax(0, 1fr) auto; background: var(--amber-s); border-radius: 5px; padding: 6px; }
+.pe-form { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 4px; align-items: center; padding: 8px 0; border-top: 1px solid var(--rule); }
+.pe-form .pe-name { grid-column: 1 / -1; }
+.pe-form .inp.num { grid-column: 1 / 2; }
+.pe-form #pe-ed-v, .pe-form #pe-add-v { grid-column: 1 / -1; }
+.pe-form .pe-btns { grid-column: 1 / -1; }
+.pe-form select[id$="-s"] { grid-column: 2 / 3; }
+.pe-full { grid-column: 1 / -1; margin: 0; }
+.pe-add { background: #F7F8F6; border-radius: 6px; padding: 8px; border-top: none; }
+.pe-warn { font-size: 11px; color: var(--amber); }
+.pe-empty { padding: 8px 2px; margin: 0; }
+.pe .inp { height: 32px; font-size: 12px; padding: 0 6px; }
+.pe .inp.num { text-align: right; }
+.btn.sm { height: 30px; padding: 0 10px; font-size: 12px; }
+.btn.danger { background: #8E2A2A; border-color: #8E2A2A; color: #fff; }
+.pe-sp { flex: 1; }
+.pe-form .pe-btns { display: flex; }
+.btn.danger-o { color: #8E2A2A; border-color: #D9B3B3; background: #fff; }
+.pe-block { display: flex; flex-direction: column; gap: 4px; }
+.pe-block + .pe-block { border-top: 2px solid var(--rule); padding-top: 10px; margin-top: 4px; }
+.pe-bh { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.pe-bt { font-weight: 700; font-size: 13px; padding-left: 8px; border-left: 3px solid var(--navy); }
+.pe-cost .pe-bt { border-left-color: #7B848D; }
+.pe-form #pe-add-t { grid-column: 2 / 3; }

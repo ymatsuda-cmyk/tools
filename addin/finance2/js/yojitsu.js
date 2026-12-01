@@ -334,6 +334,7 @@ ${notes.length ? `<p class="small t-amber yj-line">${notes.map(esc).join("<br>")
   <div class="legend">${lg1}</div>
   ${!d.hasSeg ? `<p class="muted small">区分（保守・開発(既存)・開発(新規)）で見るには、計画シートと月次PLの売上高の下にその行を追加してください。</p>` : ""}
   ${segNotes.length ? `<p class="small t-amber">${segNotes.map(esc).join("<br>")}</p>` : ""}
+  ${global.PipeEditor ? PipeEditor.html(c) : ""}
   <div class="yj-tip" hidden></div>
 </section>`;
 
