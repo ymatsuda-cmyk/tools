@@ -13,7 +13,7 @@ import { groupMarks, marksOf, validFor, renderMarked, applyRange, recolor, recon
 import { todoKey, doneOf, logsOf, mergeTodos } from './todos.js'
 import { draftFromSummary, editorHTML, readDraft, summaryFromDraft, blank, trToText, textToSegments } from './edit.js'
 import { initScrollHide } from './scrollhide.js'
-import { mindmapMarkdown } from './mindmap.js'
+import { mindmapMarkdown, mapDetails, nodePaths } from './mindmap.js'
 import { renderMindmap, isLegacyHtml } from '../../api/mindmap2/mindmap2.js'
 
 /* ---------- 小物 ---------- */
@@ -1187,11 +1187,20 @@ function memoSection(it, n) {
 /* ---------- マインドマップ（共通部品 api/mindmap2。markmap はリポジトリの vendor/ から読む） ----------
    表示：保存済みのマインドマップ（s.mindmap）があればそれ、無ければ要約の構成から作る
    編集：管理者と登録した人だけ。項目を押して選び、ボタンかキー（Space・Tab・Enter・Delete）で直す。直すと少し待って自動で保存 */
-const MM = { id: null, src: '', md: '', el: null, mm: null, dirty: false, saving: false, timer: 0, status: '' }
+const MM = { id: null, src: '', md: '', el: null, mm: null, dirty: false, saving: false, timer: 0, status: '', level: 1, detail: null }
 const canEditIt = (it) => S.admin || it.by === S.gid
 
 function mapSource(it, s) {
   return s.mindmap && !isLegacyHtml(s.mindmap) ? String(s.mindmap) : mindmapMarkdown(it.title, s)
+}
+
+/** 本文パネルの中身。項目を押すと、その枝の元の文（要約の本文）を出す */
+function mapDetailHTML(d) {
+  if (!d) return '<p class="muted sm mmd-empty">項目を押すと、ここに要約の本文が出ます。</p>'
+  const meta = [d.owner ? '担当：' + esc(d.owner) : '', d.due ? '期限：' + esc(d.due) : ''].filter(Boolean).join(' ・ ')
+  return `<div class="mmd-h">${esc(d.title || '')} ${tchip(d.t)}</div>
+    ${d.body ? `<div class="mmd-b">${esc(d.body)}</div>` : '<div class="muted sm">この項目には本文がありません（手で足した項目か、名前を変えた項目です）。</div>'}
+    ${meta ? `<div class="muted sm">${meta}</div>` : ''}`
 }
 
 function mapBody(it) {
@@ -1201,15 +1210,18 @@ function mapBody(it) {
   const ed = canEditIt(it)
   const saved = s.mindmap && !isLegacyHtml(s.mindmap)
   const keys = [['Space', '名前を変える', ' '], ['Tab', '子を追加', 'Tab'], ['Enter', '下に追加', 'Enter'], ['Delete', '削除', 'Delete']]
+  const lv = (v, l) => `<button class="btn sm" data-act="mm-level" data-v="${v}" aria-pressed="${MM.level === v}">${l}</button>`
   return `<div class="mmwrap">
     <div class="acts mmbar">
       <button class="btn sm" data-act="mm-fit">全体を表示</button>
+      ${lv(1, '大項目だけ')}${lv(-1, 'すべて開く')}
       ${ed ? keys.map(([k, l, key]) => `<button class="btn sm" data-act="mm-key" data-k="${key}" title="${k}">${l}</button>`).join('') : ''}
       ${ed && saved ? `<button class="btn sm danger" data-act="mm-reset" data-id="${it.id}">要約から作り直す</button>` : ''}
       <span class="muted sm" id="mmStatus" role="status">${esc(MM.id === it.id && MM.status ? MM.status : (saved ? '保存済みのマインドマップ' : '要約の構成から作っています'))}</span>
     </div>
     <div id="mmSlot" class="mm2" data-id="${it.id}"></div>
-    <p class="muted sm">${ed ? '項目を押して選び、上のボタンかキー（Space・Tab・Enter・Delete、矢印で移動）で直します。直すと自動で保存します。' : '丸を押すと開け閉めできます。ドラッグで移動、ピンチやホイールで拡大縮小。'}</p>
+    <div class="mmdetail" id="mmDetail" aria-live="polite">${mapDetailHTML(MM.id === it.id ? MM.detail : null)}</div>
+    <p class="muted sm">${ed ? '丸を押すと開け閉め、項目を押すと上に本文が出ます。直すときは項目を選び、上のボタンかキー（Space・Tab・Enter・Delete、矢印で移動）で。直すと自動で保存します。' : '丸を押すと開け閉め、項目を押すと上に本文が出ます。ドラッグで移動、ピンチやホイールで拡大縮小。'}</p>
   </div>`
 }
 
@@ -1220,6 +1232,38 @@ function ensureMapCss() {
   document.head.append(l)
 }
 
+/** 押した項目の本文を、本文パネルに出す */
+function showMapDetail(it, index) {
+  const s = cached(it, 's')
+  if (!s || MM.id !== it.id) return
+  const key = nodePaths(MM.md)[index]
+  if (key == null) return
+  MM.detail = mapDetails(it.title, s).get(key) || { title: key.split('\u0001').pop() || it.title, body: '' }
+  const box = $('#mmDetail')
+  if (box) box.innerHTML = mapDetailHTML(MM.detail)
+}
+
+/** el にマインドマップを描く（開く階層を変えるときも、新しい el に描き直す） */
+async function drawMap(it, el, src) {
+  ensureMapCss()
+  const ed = canEditIt(it)
+  MM.mm = await renderMindmap(el, src, {
+    autoFocus: false,
+    initialExpandLevel: MM.level,   // 1：中心と大項目だけ。-1：すべて開く
+    emptyText: 'マインドマップにする内容がありません。',
+    onNodeClick: (i) => { if (MM.el === el) showMapDetail(it, i) },
+    onChange: ed ? (md) => {
+      if (MM.el !== el) return
+      MM.md = md; MM.dirty = true
+      mmStatus('保存待ち…')
+      clearTimeout(MM.timer)
+      MM.timer = setTimeout(() => saveMap(it.id), 1500)
+    } : undefined,
+  })
+}
+
+const newMapEl = () => { const el = document.createElement('div'); el.className = 'mm2'; el.id = 'mmHost'; el.setAttribute('aria-label', 'マインドマップ'); return el }
+
 /** paintDetail のあとに呼ぶ。同じ会議・同じ中身なら、描いた地図をそのまま差し戻す（位置や開閉を保つ） */
 async function mountMap(it) {
   const slot = $('#mmSlot')
@@ -1229,24 +1273,23 @@ async function mountMap(it) {
   const src = mapSource(it, s)
   if (MM.el && MM.id === it.id && (MM.dirty || MM.saving || MM.md === src)) { slot.replaceWith(MM.el); return }
   clearTimeout(MM.timer)
-  const el = document.createElement('div')
-  el.className = 'mm2'; el.id = 'mmHost'; el.setAttribute('aria-label', 'マインドマップ')
+  const el = newMapEl()
   slot.replaceWith(el)
+  if (MM.id !== it.id) MM.detail = null
   Object.assign(MM, { id: it.id, src, md: src, el, mm: null, dirty: false, saving: false, status: '' })
-  ensureMapCss()
-  const ed = canEditIt(it)
-  MM.mm = await renderMindmap(el, src, {
-    autoFocus: false,
-    initialExpandLevel: 3,
-    emptyText: 'マインドマップにする内容がありません。',
-    onChange: ed ? (md) => {
-      if (MM.el !== el) return
-      MM.md = md; MM.dirty = true
-      mmStatus('保存待ち…')
-      clearTimeout(MM.timer)
-      MM.timer = setTimeout(() => saveMap(it.id), 1500)
-    } : undefined,
-  })
+  await drawMap(it, el, src)
+}
+
+/** 「大項目だけ」「すべて開く」。直しかけの内容（MM.md）のまま描き直す */
+async function setMapLevel(v) {
+  MM.level = v
+  $$('[data-act="mm-level"]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.v) === v)))
+  const it = MM.id && S.byId.get(MM.id)
+  if (!it || !MM.el || !MM.el.isConnected) return
+  const el = newMapEl()
+  MM.el.replaceWith(el)
+  MM.el = el
+  await drawMap(it, el, MM.md)
 }
 
 function mmStatus(t) { MM.status = t; const e = $('#mmStatus'); if (e) e.textContent = t }
@@ -2470,6 +2513,7 @@ const ACT = {
   'tag-add': (a) => addTagFromInput(a.dataset.id),
   'mm-key': (a) => mmKey(a.dataset.k),
   'mm-fit': () => MM.mm?.fit?.(),
+  'mm-level': (a) => setMapLevel(Number(a.dataset.v)),
   'mm-reset': (a) => resetMap(a.dataset.id),
   view: (a) => { S.view = a.dataset.v; ls.set('m2.view', S.view); if (S.view === 'cards') S.sel = null; renderMain() },
   jump: (a) => { $(`#d-${a.dataset.day}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }) },

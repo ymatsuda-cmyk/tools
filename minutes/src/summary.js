@@ -24,19 +24,23 @@ export const SUMMARY_PROMPT = `あなたは会議の文字起こしを要約す�
   "agenda": [
     {
       "topic": "議題（論点）の見出し",
+      "label": "マインドマップ用：議題を10字以内で",
       "t": "その議題が始まった時刻 m:ss",
       "outcome": "その議題の結論。結論が出ていなければ「継続検討」など",
-      "points": [{ "text": "話された経緯・論拠を1件1文で", "t": "その発言の時刻 m:ss" }]
+      "outcomeLabel": "マインドマップ用：結論を15字以内で",
+      "points": [{ "text": "話された経緯・論拠を1件1文で", "label": "マインドマップ用：要点の見出しを8字以内で", "facts": ["マインドマップ用：要点の事実を15字以内で（1〜3個）"], "t": "その発言の時刻 m:ss" }]
     }
   ],
-  "decisions": [{ "text": "決定事項", "t": "決まった時刻 m:ss" }],
-  "todos": [{ "text": "やること", "owner": "担当（分からなければ空）", "due": "期限（分からなければ空）" }],
+  "decisions": [{ "text": "決定事項", "label": "マインドマップ用：15字以内で", "t": "決まった時刻 m:ss" }],
+  "todos": [{ "text": "やること", "label": "マインドマップ用：12字以内で", "owner": "担当（分からなければ空）", "due": "期限（分からなければ空）" }],
   "topics": ["未解決の論点や気になる点"]
 }
 
 agenda は必ず1つ以上、議題ごとに分けて出してください。
 t は文字起こしにある時刻をそのまま使い、分からなければ "" にしてください。
-decisions / todos / topics は該当が無ければ空配列で構いません。日本語で出力してください。`
+decisions / todos / topics は該当が無ければ空配列で構いません。
+label・outcomeLabel・facts はマインドマップに出す短い言葉です。体言止めにし、数値と固有名詞は残し、text や outcome に書いたことだけを縮めてください（新しいことを書き足さない。担当者名は入れない）。
+日本語で出力してください。`
 
 export function fmtT(sec) {
   if (sec == null || !isFinite(sec)) return ''
@@ -66,15 +70,25 @@ export function segmentsFromText(text) {
 }
 
 const str = (v) => (v == null ? '' : String(v)).trim()
-const item = (v) => (typeof v === 'string' ? { text: str(v), t: '' } : { text: str(v?.text), t: str(v?.t) })
+const item = (v) => (typeof v === 'string' ? { text: str(v), t: '' } : { text: str(v?.text), t: str(v?.t), ...short(v) })
+/** マインドマップ用の短い言葉（label・facts）。無いものは付けない（古い要約と同じ形のまま） */
+const facts = (v) => (Array.isArray(v) ? v.map(str).filter(Boolean).slice(0, 4) : [])
+function short(v) {
+  const o = {}
+  if (str(v?.label)) o.label = str(v.label)
+  if (facts(v?.facts).length) o.facts = facts(v.facts)
+  return o
+}
 
 /** AI の出力や summary-text.js の結果を、表示用の形にそろえる */
 export function normalizeSummary(raw, model) {
   const r = raw || {}
   const agenda = (Array.isArray(r.agenda) ? r.agenda : []).map((a) => ({
     topic: str(a?.topic) || '（議題）',
+    ...(str(a?.label) ? { label: str(a.label) } : {}),
     t: str(a?.t),
     outcome: str(a?.outcome),
+    ...(str(a?.outcomeLabel) ? { outcomeLabel: str(a.outcomeLabel) } : {}),
     points: (Array.isArray(a?.points) ? a.points : []).map(item).filter((p) => p.text),
   }))
   return {
@@ -84,7 +98,7 @@ export function normalizeSummary(raw, model) {
     decisions: (Array.isArray(r.decisions) ? r.decisions : []).map(item).filter((d) => d.text),
     todos: (Array.isArray(r.todos) ? r.todos : []).map((t) => (typeof t === 'string'
       ? { id: newTodoKey(), text: str(t), owner: '', due: '' }
-      : { id: str(t?.id) || newTodoKey(), text: str(t?.text), owner: str(t?.owner), due: str(t?.due) })).filter((t) => t.text),
+      : { id: str(t?.id) || newTodoKey(), text: str(t?.text), ...(str(t?.label) ? { label: str(t.label) } : {}), owner: str(t?.owner), due: str(t?.due) })).filter((t) => t.text),
     topics: (Array.isArray(r.topics) ? r.topics : []).map(str).filter(Boolean),
     model: str(model || r.model) || '—',
     at: Number(r.at) || Date.now(),

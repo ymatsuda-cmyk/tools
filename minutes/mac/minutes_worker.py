@@ -285,10 +285,24 @@ def normalize(raw: dict) -> dict:
     if not isinstance(raw, dict):
         raise ValueError("JSON がオブジェクトではありません")
 
+    def short(v, keys=("label",)):
+        """マインドマップ用の短い言葉（label・outcomeLabel・facts）。無いものは付けない"""
+        out = {}
+        for k in keys:
+            x = str((v or {}).get(k) or "").strip()
+            if x:
+                out[k] = x
+        f = (v or {}).get("facts")
+        if isinstance(f, list):
+            f = [str(x).strip() for x in f if str(x).strip()][:4]
+            if f:
+                out["facts"] = f
+        return out
+
     def item(v):
         if isinstance(v, str):
             return {"text": v.strip(), "t": ""}
-        return {"text": str((v or {}).get("text", "")).strip(), "t": str((v or {}).get("t", "")).strip()}
+        return {"text": str((v or {}).get("text", "")).strip(), "t": str((v or {}).get("t", "")).strip(), **short(v)}
 
     agenda = []
     for a in raw.get("agenda") or []:
@@ -297,13 +311,14 @@ def normalize(raw: dict) -> dict:
             "t": str(a.get("t", "")).strip(),
             "outcome": str(a.get("outcome", "")).strip(),
             "points": [p for p in (item(x) for x in a.get("points") or []) if p["text"]],
+            **{k: v for k, v in short(a, ("label", "outcomeLabel")).items() if k != "facts"},
         })
     todos = []
     for t in raw.get("todos") or []:
         if isinstance(t, str):
             todos.append({"text": t.strip(), "owner": "", "due": ""})
         else:
-            todos.append({"text": str(t.get("text", "")).strip(), "owner": str(t.get("owner", "")).strip(), "due": str(t.get("due", "")).strip()})
+            todos.append({"text": str(t.get("text", "")).strip(), "owner": str(t.get("owner", "")).strip(), "due": str(t.get("due", "")).strip(), **{k: v for k, v in short(t).items() if k != "facts"}})
     todos = [t for t in todos if t["text"]]
     for i, t in enumerate(todos):
         t["id"] = f"i{i}"   # 完了・経過を結び付ける識別子（アプリの todoKey と同じ規則）

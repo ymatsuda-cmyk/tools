@@ -580,3 +580,10 @@ html{touch-action:manipulation}
 
 /* 閲覧できない会議（管理者以外）：月の帯に灰色の棒だけ出す。カードや一覧には出さない */
 .sb.ghost{background:var(--muted);opacity:.4}
+
+/* マインドマップの本文パネル（項目を押すと、その枝の元の文を出す） */
+.mmdetail{border:1px solid var(--line);border-radius:10px;background:var(--sheet);padding:10px 14px;margin:0 0 8px;min-height:52px}
+.mmdetail .mmd-h{font-weight:700;color:var(--ink);margin-bottom:2px}
+.mmdetail .mmd-b{font-family:var(--body);color:var(--ink);line-height:1.8;white-space:pre-wrap}
+.mmdetail .mmd-empty{margin:4px 0}
+.mmbar [aria-pressed="true"]{background:var(--foil-soft);border-color:var(--foil);color:var(--foil-text)}

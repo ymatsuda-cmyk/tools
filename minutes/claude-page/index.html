@@ -366,19 +366,22 @@ ol#log li.err{color:var(--danger)}
   "agenda": [
     {
       "topic": "議題（論点）の見出し",
+      "label": "マインドマップ用：議題を10字以内で",
       "t": "その議題が始まった時刻 m:ss",
       "outcome": "その議題の結論。結論が出ていなければ「継続検討」など",
-      "points": [{ "text": "話された経緯・論拠を1件1文で", "t": "その発言の時刻 m:ss" }]
+      "outcomeLabel": "マインドマップ用：結論を15字以内で",
+      "points": [{ "text": "話された経緯・論拠を1件1文で", "label": "マインドマップ用：要点の見出しを8字以内で", "facts": ["マインドマップ用：要点の事実を15字以内で（1〜3個）"], "t": "その発言の時刻 m:ss" }]
     }
   ],
-  "decisions": [{ "text": "決定事項", "t": "決まった時刻 m:ss" }],
-  "todos": [{ "text": "やること", "owner": "担当（分からなければ空）", "due": "期限（分からなければ空）" }],
+  "decisions": [{ "text": "決定事項", "label": "マインドマップ用：15字以内で", "t": "決まった時刻 m:ss" }],
+  "todos": [{ "text": "やること", "label": "マインドマップ用：12字以内で", "owner": "担当（分からなければ空）", "due": "期限（分からなければ空）" }],
   "topics": ["未解決の論点や気になる点"]
 }
 
 agenda は必ず1つ以上、議題ごとに分け、points は「なぜそうなったか」が後から追える順に並べてください。
 t は文字起こしの行頭にある時刻のうち、実在するものだけを、そのまま使ってください。推測せず、分からなければ "" にしてください。
 decisions / todos / topics は該当が無ければ空配列で構いません。
+label・outcomeLabel・facts はマインドマップに出す短い言葉です。体言止めにし、数値と固有名詞は残し、text や outcome に書いたことだけを縮めてください（新しいことを書き足さない。担当者名は入れない）。
 音声認識の誤変換は、文脈から直してよい。文字起こしに無いことを書き足さないこと。人名・数値は文字起こしの表記のまま。日本語で出力してください。`;
   function cutLines(lines) {
     let used = 0; const keep = [];
@@ -395,11 +398,13 @@ decisions / todos / topics は該当が無ければ空配列で構いません�
   function tidy(o, allowed, note) {      // 議事録アプリが読む形に整える。実在しない時刻は消す
     const t = v => (allowed.has(str(v)) ? str(v) : "");
     const arr = v => (Array.isArray(v) ? v : []);
+    const opt = (k, v) => (str(v) ? { [k]: str(v) } : {});                       // マインドマップ用の短い言葉。無ければ付けない
+    const optFacts = v => { const f = arr(v).map(str).filter(Boolean).slice(0, 4); return f.length ? { facts: f } : {}; };
     const out = {
       cardSummary: str(o.cardSummary) || str(o.summary).slice(0, 100), summary: str(o.summary),
-      agenda: o.agenda.map(a => ({ topic: str(a.topic), t: t(a.t), outcome: str(a.outcome), points: arr(a.points).map(p => ({ text: str(p && p.text), t: t(p && p.t) })).filter(p => p.text) })),
-      decisions: arr(o.decisions).map(d => ({ text: str(d && d.text), t: t(d && d.t) })).filter(d => d.text),
-      todos: arr(o.todos).map(d => ({ text: str(d && d.text), owner: str(d && d.owner), due: str(d && d.due) })).filter(d => d.text),
+      agenda: o.agenda.map(a => ({ topic: str(a.topic), ...opt("label", a.label), t: t(a.t), outcome: str(a.outcome), ...opt("outcomeLabel", a.outcomeLabel), points: arr(a.points).map(p => ({ text: str(p && p.text), ...opt("label", p && p.label), ...optFacts(p && p.facts), t: t(p && p.t) })).filter(p => p.text) })),
+      decisions: arr(o.decisions).map(d => ({ text: str(d && d.text), ...opt("label", d && d.label), t: t(d && d.t) })).filter(d => d.text),
+      todos: arr(o.todos).map(d => ({ text: str(d && d.text), ...opt("label", d && d.label), owner: str(d && d.owner), due: str(d && d.due) })).filter(d => d.text),
       topics: arr(o.topics).map(str).filter(Boolean),
       model: "Claude.ai",
     };

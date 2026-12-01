@@ -97,18 +97,28 @@ export function summaryFromDraft(d, prev, now = Date.now()) {
   const wrong = times.map(bad).find(Boolean)
   if (wrong) return { err: `時刻「${wrong}」は読み取れません。1:23 や 1:02:03 の形で入れてください。` }
   const clean = (t) => (t ? t.trim() : '')
+  // マインドマップ用の短い言葉（label・outcomeLabel・facts）は、文を変えていない項目だけ引き継ぐ（変えた項目は、元の文から作り直す）
+  const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o && o[k] != null && o[k] !== '').map((k) => [k, o[k]]))
+  const byText = (arr) => new Map((arr || []).map((x) => [String(x.text || '').trim(), x]))
+  const prevAgenda = new Map((prev?.agenda || []).map((a) => [String(a.topic || '').trim(), a]))
+  const prevPoints = byText((prev?.agenda || []).flatMap((a) => a.points || []))
+  const prevDec = byText(prev?.decisions), prevTodo = byText(prev?.todos)
   const s = {
     ...prev,
     cardSummary: d.card.trim(),
     summary: d.summary.trim(),
-    decisions: d.decisions.filter((x) => x.text.trim()).map((x) => ({ text: x.text.trim(), t: clean(x.t) })),
-    agenda: d.agenda.filter((a) => a.topic.trim() || a.points.some((p) => p.text.trim())).map((a) => ({
-      topic: a.topic.trim() || '（議題）', t: clean(a.t), outcome: a.outcome.trim(),
-      points: a.points.filter((p) => p.text.trim()).map((p) => ({ text: p.text.trim(), t: clean(p.t) })),
-    })),
+    decisions: d.decisions.filter((x) => x.text.trim()).map((x) => ({ text: x.text.trim(), ...pick(prevDec.get(x.text.trim()), ['label']), t: clean(x.t) })),
+    agenda: d.agenda.filter((a) => a.topic.trim() || a.points.some((p) => p.text.trim())).map((a) => {
+      const pa = prevAgenda.get(a.topic.trim())
+      return {
+        topic: a.topic.trim() || '（議題）', ...pick(pa, ['label']), t: clean(a.t), outcome: a.outcome.trim(),
+        ...(pa && String(pa.outcome || '').trim() === a.outcome.trim() ? pick(pa, ['outcomeLabel']) : {}),
+        points: a.points.filter((p) => p.text.trim()).map((p) => ({ text: p.text.trim(), ...pick(prevPoints.get(p.text.trim()), ['label', 'facts']), t: clean(p.t) })),
+      }
+    }),
     topics: d.topics.map((x) => x.trim()).filter(Boolean),
     todos: d.todos.filter((t) => t.text.trim()).map((t) => ({
-      id: t.key || newTodoKey(), text: t.text.trim(), owner: t.owner.trim(), due: t.due.trim(), ...(t.orphan ? { orphan: true } : {}),
+      id: t.key || newTodoKey(), text: t.text.trim(), ...pick(prevTodo.get(t.text.trim()), ['label']), owner: t.owner.trim(), due: t.due.trim(), ...(t.orphan ? { orphan: true } : {}),
     })),
     edited: now,
   }
