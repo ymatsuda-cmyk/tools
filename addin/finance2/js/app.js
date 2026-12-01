@@ -2,7 +2,7 @@
  * finance2 — 合計残高試算表の取込とBS/PLダッシュボード
  * タブ：取込 ／ 全体 ／ 月別 ／ 科目 ／ 予測 ／ 計画 ／ 予実
  * ============================================================ */
-const APP_VERSION = "rev_20261118_pe03";
+const APP_VERSION = "rev_20261118_ow01";
 window.APP_VERSION = APP_VERSION;
 
 (function () {
@@ -352,6 +352,7 @@ ${renderChecks()}
           <span class="num strong">${c.status === "ok" ? "一致" : c.status === "ng" ? sgn(c.diff) : "—"}</span></div>`).join("");
         return `<div class="csheet"><div class="card-head"><h3>${esc(info.name)}${info.created ? chip("新規作成", "navy") : ""}</h3><span class="muted small">${esc(info.col || "")}列・${info.written}行に書き込み</span></div>
           <div class="ctable"><div class="crow chead"><span>検算項目</span><span class="num">シート</span><span class="num">PDF</span><span class="num">差額</span></div>${rows}</div>
+          ${info.overwritten && info.overwritten.length ? `<p class="muted small">予定の数式を実績値で上書き：${esc(info.overwritten.join("、"))}</p>` : ""}
           ${info.noSource && info.noSource.length ? `<p class="muted small">取込元がない行（書き込みなし）：${esc(info.noSource.join("、"))}</p>` : ""}</div>`;
       };
       const head = res.errors.length ? chip("反映できませんでした", "err") : res.ngCount ? chip(`検算NG ${res.ngCount}件`, "amber") : chip("検算OK", "navy");

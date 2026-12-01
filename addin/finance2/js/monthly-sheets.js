@@ -54,6 +54,8 @@
     "営業外収益（受取利息等）": ["営業外収益"]
   };
 
+  // 実績反映時に数式を値で上書きする行（月次PL）
+  const OVERWRITE = new Set(["売上高", "純売上高", "売上原価"]);
   const isMonthCell = (v) => /^\d{4}\/\d{1,2}$/.test(String(v == null ? "" : v).trim());
   function monthText(v) {
     if (typeof v === "number" && v > 20000) {
@@ -176,7 +178,9 @@
           if (!raw || /^[【※]/.test(raw)) { srows.push({ r, section: true, raw }); continue; }
           if (segOf(raw) || segLabelOnly(raw)) continue;   // 売上高の内訳（保守・開発・パイプライン）は手入力のまま
           const f = String(fmls[r][ci] == null ? "" : fmls[r][ci]);
-          srows.push({ r, raw, key: mkey(raw), bkey: base(raw), formula: f.startsWith("="), section: false });
+          // 売上高・売上原価は予定（受注確定＋パイプライン）の数式が入っているが、実績を反映するときは値で上書きする
+          const ow = sh === "PL" && f.startsWith("=") && OVERWRITE.has(mkey(raw));
+          srows.push({ r, raw, key: mkey(raw), bkey: base(raw), formula: f.startsWith("=") && !ow, overwrite: ow, section: false });
           if (sh === "PL" && ["経常利益", "経常損失"].includes(mkey(raw))) break;
         }
         const P = pdfIndex(rows, sh);
@@ -249,6 +253,7 @@
           const v = parts.reduce((t, x) => t + (x || 0), 0);
           const cell = ws.getRange(info.col + (shift(s.r) + 1));
           cell.values = [[v]];
+          if (s.overwrite) (info.overwritten = info.overwritten || []).push(`${s.raw}（${info.col}${shift(s.r) + 1}）`);
           cell.numberFormat = [["#,##0;-#,##0"]];
           info.written++;
         });
