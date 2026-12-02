@@ -1,6 +1,6 @@
 {
  "version": 1,
- "generatedAt": "2026-12-01T19:16:47+09:00",
+ "generatedAt": "2026-12-03T02:05:19+09:00",
  "sources": [
   "サイバーセキュリティ.com"
  ],
@@ -7711,7 +7711,12 @@
    "rel": "",
    "url": "https://cybersecurity-jp.com/news/119196",
    "src": "サイバーセキュリティ.com",
-   "got": "2026-12-01"
+   "got": "2026-12-01",
+   "enrichedAt": "2026-12-03",
+   "sec_summary": "みずほ銀行は11月26日、業務委託先のプレイドが提供するサービス「KARTE」が第三者による不正アクセスを受け、顧客情報が最大3万3224件漏えいしたと発表した。当初は顧客情報は含まれないと確認していたが、追加情報の提供を受けた調査で漏えいが判明した点が注目される。",
+   "sources": "元記事|https://cybersecurity-jp.com/news/119196",
+   "method": "紹介文",
+   "enrichResult": "meta"
   },
   {
    "id": "cs119197",
@@ -7729,7 +7734,12 @@
    "rel": "",
    "url": "https://cybersecurity-jp.com/news/119197",
    "src": "サイバーセキュリティ.com",
-   "got": "2026-12-01"
+   "got": "2026-12-01",
+   "enrichedAt": "2026-12-03",
+   "sec_summary": "SBC Medical Group Holdingsは11月19日、日本子会社のSBCメディカルグループ株式会社（SBC社）が保有するデータベースが外部からサイバー攻撃を受け、顧客の個人情報が不正に取得されたと第1報で発表した。最大区分の対象者は162万4,000人で、一部のパスワードが暗号化されずに保存されていた点も明らかにされた。ScanNetSecurityが12月1日に報じた。",
+   "sources": "元記事|https://cybersecurity-jp.com/news/119197",
+   "method": "紹介文",
+   "enrichResult": "meta"
   },
   {
    "id": "cs119198",
@@ -7747,7 +7757,12 @@
    "rel": "",
    "url": "https://cybersecurity-jp.com/news/119198",
    "src": "サイバーセキュリティ.com",
-   "got": "2026-12-01"
+   "got": "2026-12-01",
+   "enrichedAt": "2026-12-03",
+   "sec_summary": "テリロジーサービスウェアは11月18日、同社が提供するクラウドサービス「CloudTriage」の管理基盤に第三者による不正アクセスがあったと発表した。顧客用アカウント6件で不審なセッション記録が確認され、ログの制約から情報漏えいの可能性を否定できないとしている。",
+   "sources": "元記事|https://cybersecurity-jp.com/news/119198",
+   "method": "紹介文",
+   "enrichResult": "meta"
   },
   {
    "id": "cs119199",
@@ -7765,7 +7780,12 @@
    "rel": "",
    "url": "https://cybersecurity-jp.com/news/119199",
    "src": "サイバーセキュリティ.com",
-   "got": "2026-12-01"
+   "got": "2026-12-01",
+   "enrichedAt": "2026-12-03",
+   "sec_summary": "株式会社リサーチパネルは11月26日、運営するアンケートサイト「リサーチパネル」への不正アクセスについて、第2報を発表した。当初公表した6,955人分に加え、退会者の会員情報が最大47,367人分、業務用に保管していたメールアドレスが最大62,550件、新たに漏えいした可能性があるとされる。",
+   "sources": "元記事|https://cybersecurity-jp.com/news/119199",
+   "method": "紹介文",
+   "enrichResult": "meta"
   }
  ]
 }
