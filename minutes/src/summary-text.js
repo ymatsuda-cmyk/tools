@@ -9,6 +9,10 @@
 //            (字下げした子の箇条書きも可)。議題内の「**結論**」以降の箇条書きは結論。
 //            例: ### 会議情報 / ### 会議メモ / #### 議題 / ### 次の段取り / ### AIによる提案
 //                ## 会議情報 / ## 会議メモ / ### 議題 / ## 次の対応 / ## 未決事項・確認事項
+//   タイプ4: 「会議メモ」の見出しが無く、いちばん浅い見出しがそのまま議題になる Markdown 形式。
+//            議題の下の文章は1文ずつ要点、小見出し「作業計画」「次の対応」などの「- [ ] 」は ToDo、
+//            小見出し「結論」の箇条書きは結論。「今後具体化が必要な事項」「未決事項」などの節は未解決の論点。
+//            例: ## 1. 収支の改善 / 本文 / ### 作業計画 / - [ ] … / ## 7. 今後具体化が必要な事項 / - …
 //
 // 戻り値は summarize.js の generateSummary と同じ形(model を除く):
 //   { cardSummary, agenda: [{topic, points, outcome}], decisions, todos: [{text, done}], topics }
@@ -16,14 +20,14 @@
 
 const CARD_MAX = 100
 
-const TYPE_LABELS = { type1: 'タイプ1', type2: 'タイプ2', type3: 'タイプ3' }
+const TYPE_LABELS = { type1: 'タイプ1', type2: 'タイプ2', type3: 'タイプ3', type4: 'タイプ4' }
 
 /** 画面に出す形式名(「タイプ1」など) */
 export function summaryTypeLabel(type) {
   return TYPE_LABELS[type] || type
 }
 
-/** 'type1' | 'type2' | 'type3' | null */
+/** 'type1' | 'type2' | 'type3' | 'type4' | null */
 export function detectSummaryType(text) {
   const t = String(text || '')
   // タイプ1 は議事メモの中が「- トピック: 」の箇条書き。それ以外の見出し形式はタイプ3
@@ -31,14 +35,15 @@ export function detectSummaryType(text) {
   if (hasMdHeading && /^\s*[-*・]\s*トピック\s*[:：]/m.test(t)) return 'type1'
   if (hasMdHeading) return 'type3'
   if (/^\s*会議の?メモ\s*[:：]/m.test(t) || /^\s*フォローアップ\s*タスク\s*[:：]/m.test(t)) return 'type2'
+  if ((t.match(/^#{1,6}\s+\S/gm) || []).length >= 1) return 'type4'   // 見出しで議題を分けただけの Markdown
   return null
 }
 
 export function parseSummaryText(text) {
   const src = String(text || '').replace(/\r\n?/g, '\n')
   const type = detectSummaryType(src)
-  if (!type) throw new Error('形式を判別できません。タイプ1(## 議事メモ)・タイプ2(会議のメモ:)・タイプ3(## / ### 会議メモ + 議題の見出し)のいずれかの要約を貼り付けてください。')
-  const parsed = type === 'type1' ? parseType1(src) : type === 'type2' ? parseType2(src) : parseType3(src)
+  if (!type) throw new Error('形式を判別できません。タイプ1(## 議事メモ)・タイプ2(会議のメモ:)・タイプ3(## / ### 会議メモ + 議題の見出し)・タイプ4(## 議題の見出し)のいずれかの要約を貼り付けてください。')
+  const parsed = type === 'type1' ? parseType1(src) : type === 'type2' ? parseType2(src) : type === 'type3' ? parseType3(src) : parseType4(src)
   if (!parsed.agenda.length && !parsed.todos.length) {
     throw new Error('議題もToDoも読み取れませんでした。貼り付けた内容を確認してください。')
   }
@@ -286,4 +291,74 @@ function parseType3(src) {
   })
 
   return { cardSummary: cardSummaryOf(agenda), agenda, decisions, todos, topics, meetingAt }
+}
+
+// ------------------------------------------------------------ タイプ4
+
+const T4_TOPIC_RE = /未決|確認事項|具体化が必要|今後の課題|残課題|AIによる提案|AIからの提案/
+const T4_TODO_RE = /作業計画|次の段取り|次の対応|次のアクション|アクション|ToDo|TODO|宿題|フォローアップ|対応事項/
+const T4_OUTCOME_RE = /^(?:結論|決定事項|決定)$/
+const BULLET_RE = /^\s*(?:[-*・]|\d+[.．)）])\s+(.+)$/
+const CHECK_RE = /^\s*[-*]\s*\[([ xX])\]\s*(.*)$/
+/** 「1. 」「第1章 」のような見出しの番号を外す */
+const dropNumber = (s) => s.replace(/^(?:\d+[.．)）]|第\d+[章節項]|[（(]\d+[）)])\s*/, '').trim()
+const sentences = (text) => (text.match(/[^。]+。?/g) || []).map((x) => x.trim()).filter(Boolean)
+
+function parseType4(src) {
+  const blocks = []
+  let cur = { level: 0, title: '', lines: [] }
+  blocks.push(cur)
+  src.split('\n').forEach((line) => {
+    const m = line.match(/^(#{1,6})\s*(.+?)\s*#*\s*$/)
+    if (m) { cur = { level: m[1].length, title: stripMd(m[2]), lines: [] }; blocks.push(cur); return }
+    cur.lines.push(line)
+  })
+  const top = Math.min(...blocks.filter((b) => b.level).map((b) => b.level))
+
+  // いちばん浅い見出しごとにまとめ、その下の小見出しを子として持たせる
+  const sections = []
+  blocks.forEach((b) => {
+    if (b.level === top) sections.push({ title: b.title, lines: b.lines, subs: [] })
+    else if (b.level > top && sections.length) sections[sections.length - 1].subs.push(b)
+  })
+
+  const agenda = []
+  const decisions = []
+  const todos = []
+  const topics = []
+  const bulletsOf = (lines) => lines.map((l) => {
+    const c = l.match(CHECK_RE)
+    if (c) return { text: stripMd(c[2]), done: c[1].toLowerCase() === 'x', check: true }
+    const b = l.match(BULLET_RE)
+    return b ? { text: stripMd(b[1]), done: false, check: false } : null
+  }).filter((x) => x && x.text && !isPlaceholder(x.text))
+  const proseOf = (lines) => lines.filter((l) => l.trim() && !BULLET_RE.test(l) && !CHECK_RE.test(l) && !/^-{3,}$/.test(l.trim()) && !/^>/.test(l.trim()))
+    .map((l) => stripMd(l.trim())).join('')
+
+  sections.forEach((sec) => {
+    const all = [...sec.lines, ...sec.subs.flatMap((b) => b.lines)]
+    if (T4_TOPIC_RE.test(sec.title)) { bulletsOf(all).forEach((b) => topics.push(b.text)); sentences(proseOf(all)).forEach((x) => topics.push(x)); return }
+    if (T4_TODO_RE.test(sec.title)) { bulletsOf(all).forEach((b) => todos.push({ text: b.text, done: b.done })); return }
+
+    const topic = dropNumber(sec.title) || sec.title
+    const item = { topic, points: sentences(proseOf(sec.lines)), outcome: '' }
+    // 見出し直下の箇条書きは、チェック欄つきなら ToDo、ほかは要点
+    bulletsOf(sec.lines).forEach((b) => (b.check ? todos.push({ text: b.text, done: b.done }) : item.points.push(b.text)))
+    const outcomes = []
+    sec.subs.forEach((b) => {
+      const list = bulletsOf(b.lines)
+      const prose = sentences(proseOf(b.lines))
+      if (T4_OUTCOME_RE.test(b.title)) outcomes.push(...list.map((x) => x.text), ...prose)
+      else if (T4_TODO_RE.test(b.title)) list.forEach((x) => todos.push({ text: x.text, done: x.done }))
+      else if (T4_TOPIC_RE.test(b.title)) list.forEach((x) => topics.push(x.text))
+      else list.forEach((x) => (x.check ? todos.push({ text: x.text, done: x.done }) : item.points.push(`【${b.title}】${x.text}`))), prose.forEach((x) => item.points.push(`【${b.title}】${x}`))
+    })
+    if (outcomes.length) {
+      item.outcome = outcomes.join(' ')
+      outcomes.forEach((o) => decisions.push(`${topic}: ${o}`))
+    }
+    if (item.points.length || item.outcome) agenda.push(item)
+  })
+
+  return { cardSummary: cardSummaryOf(agenda), agenda, decisions, todos, topics, meetingAt: '' }
 }
