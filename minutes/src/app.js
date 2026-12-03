@@ -1187,7 +1187,7 @@ function memoSection(it, n) {
 /* ---------- マインドマップ（共通部品 api/mindmap2。markmap はリポジトリの vendor/ から読む） ----------
    表示：保存済みのマインドマップ（s.mindmap）があればそれ、無ければ要約の構成から作る
    編集：管理者と登録した人だけ。項目を押して選び、ボタンかキー（Space・Tab・Enter・Delete）で直す。直すと少し待って自動で保存 */
-const MM = { id: null, src: '', md: '', el: null, mm: null, dirty: false, saving: false, timer: 0, status: '', level: 1, detail: null }
+const MM = { id: null, src: '', md: '', el: null, mm: null, dirty: false, saving: false, timer: 0, status: '', level: 2, detail: null }
 const canEditIt = (it) => S.admin || it.by === S.gid
 
 function mapSource(it, s) {
@@ -1214,7 +1214,7 @@ function mapBody(it) {
   return `<div class="mmwrap">
     <div class="acts mmbar">
       <button class="btn sm" data-act="mm-fit">全体を表示</button>
-      ${lv(1, '大項目だけ')}${lv(-1, 'すべて開く')}
+      ${lv(1, '大項目だけ')}${lv(2, '第2階層まで')}${lv(-1, 'すべて開く')}
       ${ed ? keys.map(([k, l, key]) => `<button class="btn sm" data-act="mm-key" data-k="${key}" title="${k}">${l}</button>`).join('') : ''}
       ${ed && saved ? `<button class="btn sm danger" data-act="mm-reset" data-id="${it.id}">要約から作り直す</button>` : ''}
       <span class="muted sm" id="mmStatus" role="status">${esc(MM.id === it.id && MM.status ? MM.status : (saved ? '保存済みのマインドマップ' : '要約の構成から作っています'))}</span>
@@ -1249,7 +1249,7 @@ async function drawMap(it, el, src) {
   const ed = canEditIt(it)
   MM.mm = await renderMindmap(el, src, {
     autoFocus: false,
-    initialExpandLevel: MM.level,   // 1：中心と大項目だけ。-1：すべて開く
+    initialExpandLevel: MM.level,   // 2（初期）：大項目とその下まで。1：大項目だけ。-1：すべて開く
     emptyText: 'マインドマップにする内容がありません。',
     onNodeClick: (i) => { if (MM.el === el) showMapDetail(it, i) },
     onChange: ed ? (md) => {
@@ -1280,7 +1280,7 @@ async function mountMap(it) {
   await drawMap(it, el, src)
 }
 
-/** 「大項目だけ」「すべて開く」。直しかけの内容（MM.md）のまま描き直す */
+/** 「大項目だけ」「第2階層まで」「すべて開く」。直しかけの内容（MM.md）のまま描き直す */
 async function setMapLevel(v) {
   MM.level = v
   $$('[data-act="mm-level"]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.v) === v)))
@@ -2106,7 +2106,7 @@ function openUpload() {
       <div class="lblrow"><label for="upRaw">文字起こし（原文）</label><span class="req">必須</span><span class="grow"></span><span class="muted sm" id="upRawN">0 文字</span></div>
       <textarea id="upRaw" rows="6" placeholder="発言をそのまま貼り付け。行頭の [00:01:12] は時刻として読みます。テキストファイルをドロップしても読み込めます"></textarea>
       <div class="lblrow"><label for="upSum">要約テキスト</label><span class="opt">任意</span></div>
-      <textarea id="upSum" rows="5" placeholder="議事メモ（タイプ1）・会議のメモ:（タイプ2）・会議メモ＋議題の見出し（タイプ3）の要約を貼り付け"></textarea>
+      <textarea id="upSum" rows="5" placeholder="議事メモ（タイプ1）・会議のメモ:（タイプ2）・会議メモ＋議題の見出し（タイプ3）・議題の見出しだけ（タイプ4）の要約を貼り付け"></textarea>
       <p class="sm" id="upSumMsg"></p>
     </div>
     <div class="panel grp"><span class="strong">${LOCK_SVG} 閲覧できる人</span>${groupsPicker([])}</div>
