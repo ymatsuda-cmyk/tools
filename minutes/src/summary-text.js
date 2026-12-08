@@ -13,6 +13,10 @@
 //            議題の下の文章は1文ずつ要点、小見出し「作業計画」「次の対応」などの「- [ ] 」は ToDo、
 //            小見出し「結論」の箇条書きは結論。「今後具体化が必要な事項」「未決事項」などの節は未解決の論点。
 //            例: ## 1. 収支の改善 / 本文 / ### 作業計画 / - [ ] … / ## 7. 今後具体化が必要な事項 / - …
+//   タイプ5: 「#」の無いプレーンテキストで、「概要」「主な課題」「対応事項」「AIによる提案」などの
+//            見出し語だけの行で節を分ける形式。概要はサマリ、対応事項の「- 」は ToDo(末尾の
+//            「提案側。期限未定。」のような短い文は担当・期限)、AIによる提案は論点、それ以外の節は議題。
+//            議題の節の中の「1. 見出し」(句点なし)の下に文章が続くときは、その番号ごとに議題を分ける。
 //
 // 戻り値は summarize.js の generateSummary と同じ形(model を除く):
 //   { cardSummary, agenda: [{topic, points, outcome}], decisions, todos: [{text, done}], topics }
@@ -20,14 +24,14 @@
 
 const CARD_MAX = 100
 
-const TYPE_LABELS = { type1: 'タイプ1', type2: 'タイプ2', type3: 'タイプ3', type4: 'タイプ4' }
+const TYPE_LABELS = { type1: 'タイプ1', type2: 'タイプ2', type3: 'タイプ3', type4: 'タイプ4', type5: 'タイプ5' }
 
 /** 画面に出す形式名(「タイプ1」など) */
 export function summaryTypeLabel(type) {
   return TYPE_LABELS[type] || type
 }
 
-/** 'type1' | 'type2' | 'type3' | 'type4' | null */
+/** 'type1' | 'type2' | 'type3' | 'type4' | 'type5' | null */
 export function detectSummaryType(text) {
   const t = String(text || '')
   // タイプ1 は議事メモの中が「- トピック: 」の箇条書き。それ以外の見出し形式はタイプ3
@@ -36,14 +40,15 @@ export function detectSummaryType(text) {
   if (hasMdHeading) return 'type3'
   if (/^\s*会議の?メモ\s*[:：]/m.test(t) || /^\s*フォローアップ\s*タスク\s*[:：]/m.test(t)) return 'type2'
   if ((t.match(/^#{1,6}\s+\S/gm) || []).length >= 1) return 'type4'   // 見出しで議題を分けただけの Markdown
+  if (t.split('\n').filter(isT5Heading).length >= 2) return 'type5'   // 見出し語だけの行で節を分けたプレーンテキスト
   return null
 }
 
 export function parseSummaryText(text) {
   const src = String(text || '').replace(/\r\n?/g, '\n')
   const type = detectSummaryType(src)
-  if (!type) throw new Error('形式を判別できません。タイプ1(## 議事メモ)・タイプ2(会議のメモ:)・タイプ3(## / ### 会議メモ + 議題の見出し)・タイプ4(## 議題の見出し)のいずれかの要約を貼り付けてください。')
-  const parsed = type === 'type1' ? parseType1(src) : type === 'type2' ? parseType2(src) : type === 'type3' ? parseType3(src) : parseType4(src)
+  if (!type) throw new Error('形式を判別できません。タイプ1(## 議事メモ)・タイプ2(会議のメモ:)・タイプ3(## / ### 会議メモ + 議題の見出し)・タイプ4(## 議題の見出し)・タイプ5(概要／主な課題／対応事項 の見出し行)のいずれかの要約を貼り付けてください。')
+  const parsed = type === 'type1' ? parseType1(src) : type === 'type2' ? parseType2(src) : type === 'type3' ? parseType3(src) : type === 'type4' ? parseType4(src) : parseType5(src)
   if (!parsed.agenda.length && !parsed.todos.length) {
     throw new Error('議題もToDoも読み取れませんでした。貼り付けた内容を確認してください。')
   }
@@ -362,3 +367,115 @@ function parseType4(src) {
 
   return { cardSummary: cardSummaryOf(agenda), agenda, decisions, todos, topics, meetingAt: '' }
 }
+
+// ------------------------------------------------------------ タイプ5
+
+const T5_HEAD_RE = /^(?:概要|サマリ|要約|背景|前提|現状|主な課題|課題|論点|議題|議事|検討内容|期待事項|導入方針|方針|決定事項|合意事項|決まったこと|対応事項|次の段取り|次の対応|次のアクション|アクション|ToDo|TODO|宿題|フォローアップ|AIによる提案|AIからの提案|未決事項|確認事項|今後の課題|その他|補足)/
+const T5_SUMMARY_RE = /^(?:概要|サマリ|要約)/
+const T5_TODO_RE = /対応事項|次の段取り|次の対応|アクション|ToDo|TODO|宿題|フォローアップ/
+const T5_TOPIC_RE = /AIによる提案|AIからの提案|未決事項|確認事項|今後の課題/
+const T5_DECISION_RE = /決定事項|合意事項|決まったこと/
+const T5_NUM_RE = /^(\d+)[.．)）]\s*(.+)$/
+
+/** 「概要」「背景・想定業務フロー」のような、見出し語だけの行か */
+function isT5Heading(line) {
+  const t = String(line).trim()
+  if (!t || t.length > 30 || /^\s/.test(line) || /[。．]$/.test(t)) return false
+  if (/^(?:[-*・>]|\d+[.．)）])/.test(t)) return false
+  return T5_HEAD_RE.test(t.replace(/[:：]\s*$/, ''))
+}
+
+/** ToDo の末尾の「顧客側・開発側。期限未定。」を担当・期限に分ける */
+function splitOwnerDue(text) {
+  const parts = sentences(text)
+  let owner = '', due = ''
+  while (parts.length > 1) {
+    const last = parts[parts.length - 1].replace(/[。．]$/, '')
+    if (last.length > 24) break
+    if (!due && /期限|目安|まで|未定|日程|年内|今週|来週|今月|来月|\d+月|\d+日/.test(last)) { due = last; parts.pop(); continue }
+    if (!owner && /側|担当|さん|氏|部|課|チーム|全員/.test(last)) { owner = last; parts.pop(); continue }
+    break
+  }
+  return { text: parts.join(''), owner, due }
+}
+
+function parseType5(src) {
+  const sections = []
+  let cur = null
+  src.split('\n').forEach((line) => {
+    if (isT5Heading(line)) { cur = { title: line.trim().replace(/[:：]\s*$/, ''), lines: [] }; sections.push(cur); return }
+    if (cur) cur.lines.push(line)
+  })
+
+  let summary = ''
+  const agenda = []
+  const decisions = []
+  const todos = []
+  const topics = []
+  const bodyOf = (t) => stripMd(t.replace(/^(?:[-*・]|\d+[.．)）])\s*/, ''))
+
+  sections.forEach((sec) => {
+    const lines = sec.lines.filter((l) => l.trim() && !/^-{3,}$/.test(l.trim()))
+    if (T5_SUMMARY_RE.test(sec.title)) {
+      summary = lines.map((l) => stripMd(l.trim())).join('\n')
+      return
+    }
+    if (T5_TODO_RE.test(sec.title)) {
+      lines.forEach((l) => {
+        const c = l.match(CHECK_RE)
+        const text = c ? stripMd(c[2]) : bodyOf(l.trim())
+        if (!text || isPlaceholder(text)) return
+        if (/^\s+/.test(l) && !BULLET_RE.test(l) && todos.length) { todos[todos.length - 1].text += ' ' + text; return }
+        todos.push({ ...splitOwnerDue(text), done: c ? c[1].toLowerCase() === 'x' : false })
+      })
+      return
+    }
+    if (T5_TOPIC_RE.test(sec.title) || T5_DECISION_RE.test(sec.title)) {
+      const list = []
+      lines.forEach((l) => {
+        const text = bodyOf(l.trim())
+        if (!text) return
+        if (/^\s+/.test(l) && !BULLET_RE.test(l) && list.length) list[list.length - 1] += ' ' + text
+        else list.push(text)
+      })
+      if (T5_DECISION_RE.test(sec.title)) decisions.push(...list)
+      else topics.push(...list)
+      return
+    }
+
+    // 議題の節。「1. 見出し」(句点なし・字下げなし)の次に字下げのない文章が続くなら、番号ごとに議題を分ける
+    const isSubHead = (i) => {
+      const m = !/^\s/.test(lines[i]) && lines[i].trim().match(T5_NUM_RE)
+      if (!m || /[。．]$/.test(m[2].trim())) return false
+      const next = lines[i + 1]
+      return next != null && !/^\s/.test(next) && !T5_NUM_RE.test(next.trim())
+    }
+    const prefix = sec.title.replace(/^主な/, '')
+    const base = { topic: sec.title, points: [], outcome: '' }
+    let item = base
+    const subs = []
+    lines.forEach((l, i) => {
+      if (isSubHead(i)) {
+        item = { topic: prefix.length <= 6 ? `${prefix}：${stripMd(l.trim().match(T5_NUM_RE)[2])}` : stripMd(l.trim().match(T5_NUM_RE)[2]), points: [], outcome: '' }
+        subs.push(item)
+        return
+      }
+      const t = l.trim()
+      const indented = /^\s+/.test(l)
+      if (BULLET_RE.test(l) && !indented) {
+        item.points.push(bodyOf(t)); return
+      }
+      if (indented && item.points.length) {   // 箇条書きの続き(字下げした説明)は子として並べる
+        item.points.push(`└ ${bodyOf(t)}`); return
+      }
+      sentences(stripMd(t)).forEach((x) => item.points.push(x))
+    })
+    if (base.points.length) agenda.push(base)
+    subs.forEach((x) => { if (x.points.length) agenda.push(x) })
+  })
+
+  const first = sentences(summary.replace(/\n/g, ''))[0] || ''
+  const card = summary ? (first.length > CARD_MAX ? first.slice(0, CARD_MAX - 1) + '…' : first) : cardSummaryOf(agenda)
+  return { cardSummary: card, summary, agenda, decisions, todos, topics, meetingAt: '' }
+}
+
