@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0">
   <title>進捗（AG-49）</title>
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-  <link rel="stylesheet" href="style.css?v=rev_20261209_b">
+  <link rel="stylesheet" href="style.css?v=rev_20261209_c">
 </head>
 <body>
 
@@ -45,10 +45,10 @@
     <div class="chips" id="f-chips"></div>
   </div>
 
-  <div class="count-line"><span id="list-count"></span><button class="link-btn" onclick="clearFilters()">条件クリア</button></div>
+  <div class="count-line"><span id="list-count"></span><span class="mini-seg" id="list-mode"></span><button class="link-btn" onclick="clearFilters()">条件クリア</button></div>
   <div class="scroll" id="list-scroll">
     <div class="table-box" id="list-table"></div>
-    <div class="legend">数字＝バグID ・ 赤枠＝OKからNGに戻ったセル（↘OK→NG で絞り込み） ・ 薄字＝同じ帳票の値（様式〜予定は帳票単位）<br>セルをクリック → 変更と履歴</div>
+    <div class="legend">数字＝バグID（NG1+＝複数） ・ 赤枠＝OKからNGに戻ったセル（↘OK→NG で絞り込み）<br>様式〜予定は帳票の行、商品名・個数は商品の行（並べるだけのときは薄字＝同じ帳票の値）<br>セルをクリック → 変更と履歴</div>
   </div>
 </div>
 
@@ -106,7 +106,7 @@
   <iframe id="dash-frame" title="ダッシュボード"></iframe>
 </div>
 
-<script src="core.js?v=rev_20261209_b"></script>
-<script src="progress.js?v=rev_20261209_b"></script>
+<script src="core.js?v=rev_20261209_c"></script>
+<script src="progress.js?v=rev_20261209_c"></script>
 </body>
 </html>

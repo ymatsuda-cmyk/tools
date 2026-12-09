@@ -14,12 +14,12 @@ button, input, select { font-family: inherit; }
 .muted { color: #6b7280; }
 
 /* ---------- ヘッダー ---------- */
-.header { display: flex; align-items: center; gap: 6px; padding: 8px 10px; background: #fff; border-bottom: 1px solid #e5e7eb; flex: 0 0 auto; }
+.header { display: flex; align-items: center; gap: 4px; padding: 8px 10px; background: #fff; border-bottom: 1px solid #e5e7eb; flex: 0 0 auto; }
 .title-wrap { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; }
-.title { font-weight: bold; font-size: 14px; }
+.title { font-weight: bold; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sub { font-size: 10px; color: #6b7280; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .demo-badge { background: #ed7d31; color: #fff; font-size: 10px; font-weight: bold; padding: 2px 6px; border-radius: 3px; }
-.icon-btn { background: #fff; border: 1px solid #e5e7eb; color: #374151; cursor: pointer; width: 32px; height: 32px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; }
+.icon-btn { background: #fff; border: 1px solid #e5e7eb; color: #374151; cursor: pointer; width: 30px; height: 32px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; }
 .icon-btn:hover { background: #f3f4f6; }
 .icon-btn svg { width: 15px; height: 15px; }
 .btn-primary { background: #0e7a5a; color: #fff; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; height: 44px; font-size: 14px; }
@@ -187,3 +187,17 @@ table.t { width: 100%; table-layout: fixed; border-collapse: separate; border-sp
 .sub-card .muted { font-size: 11px; }
 .btn-outline { height: 40px; border-radius: 8px; border: 1px solid #0e7a5a; background: #fff; color: #0e7a5a; font-weight: bold; cursor: pointer; font-size: 13px; }
 .vfoot { flex: 0 0 auto; background: #fff; border-top: 1px solid #d1d5db; padding: 8px 12px; display: flex; flex-direction: column; gap: 4px; }
+
+/* ---------- ② 顧客・帳票ごと ---------- */
+.mini-seg { display: inline-flex; border: 1px solid #d1d5db; border-radius: 6px; overflow: hidden; }
+.mini-seg button { height: 24px; padding: 0 8px; border: none; border-left: 1px solid #d1d5db; background: #fff; font-size: 10px; color: #4b5563; cursor: pointer; }
+.mini-seg button:first-child { border-left: none; }
+.mini-seg button.on { background: #0e7a5a; color: #fff; font-weight: bold; }
+.t tr.g-cust th { background: #1f2937; padding: 0; text-align: left; position: static; }
+.t tr.g-cust button { width: 100%; display: flex; align-items: center; gap: 6px; padding: 6px 8px; border: none; background: none; color: #fff; font-size: 12px; cursor: pointer; text-align: left; font-family: inherit; }
+.t tr.g-cust b { flex: 1; }
+.t tr.g-cust .g-n { font-size: 10px; color: #d1d5db; }
+.t tr.g-cust em { font-style: normal; color: #fdba74; font-weight: bold; }
+.t tr.g-doc th, .t tr.g-doc td { background: #f3f4f6; }
+.t tr.g-doc .name .p { font-size: 11px; }
+.t tr.g-item .name { padding-left: 16px; }

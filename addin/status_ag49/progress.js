@@ -14,7 +14,7 @@
  * ============================================================ */
 "use strict";
 
-const APP_VERSION = "rev_20261209_b";
+const APP_VERSION = "rev_20261209_c";
 const C = window.ProgressCore;
 const COMMON_BASE = "https://ymatsuda-cmyk.github.io/tools/addin/common";
 const LOG_KEEP_DAYS = 60;      // ダッシュボードに送る日次ログの日数
@@ -27,6 +27,7 @@ let bugs = [];                 // バグシートの全行
 let demoMode = false;
 let busy = false;
 let listF = { cust: "", form: "", text: "", bug: "", ngSteps: [], reg: false };
+let listFlat = false, listClosed = new Set();   // ② 顧客・帳票ごとにまとめる／閉じた顧客
 let bulkF = { step: "I", states: [], cust: "", form: "", text: "", bug: "" };
 let bulkSel = new Set();       // 選択中のセルID（例 "I3"）
 let bulkMode = "";             // "OK" | "NG" | "" | "ID"
@@ -400,20 +401,63 @@ function renderList() {
     return;
   }
   if (!rows.length) { box.innerHTML = `<div class="empty">条件に合う行がありません。</div>`; return; }
-  let h = `<table class="t"><thead><tr><th scope="col" class="name" style="width:34%">商品名</th>` +
-    C.STEPS.map(s => `<th scope="col" style="width:11%">${s.short}</th>`).join("") + `</tr></thead><tbody>`;
-  rows.forEach(row => {
-    h += `<tr data-row="${row.id}"${row.id === focusRowId ? ' class="focus"' : ""}><th scope="row" class="name"><span class="p" title="${esc(row.product)}">${esc(row.product)}</span><span class="m">${esc(row.cust)}・${esc(row.docId)}・様式${esc(row.formId)}</span></th>`;
-    C.STEPS.forEach(s => {
-      const u = row.units[s.key];
-      const dim = s.level === "doc" && u.r !== row.r;
-      h += `<td>${cellHtml(u, dim)}</td>`;
+  const head = `<table class="t"><thead><tr><th scope="col" class="name" style="width:40%">${listFlat ? "商品名" : "帳票／商品名"}</th>` +
+    C.STEPS.map(s => `<th scope="col" style="width:10%">${s.short}</th>`).join("") + `</tr></thead><tbody>`;
+  let h = head;
+  if (listFlat) {
+    rows.forEach(row => {
+      h += `<tr data-row="${row.id}"${row.id === focusRowId ? ' class="focus"' : ""}><th scope="row" class="name"><span class="p" title="${esc(row.product)}">${esc(row.product)}</span><span class="m">${esc(row.cust)}・${esc(row.docId)}・様式${esc(row.formId)}</span></th>`;
+      C.STEPS.forEach(s => {
+        const u = row.units[s.key];
+        h += `<td>${cellHtml(u, s.level === "doc" && u.r !== row.r)}</td>`;
+      });
+      h += `</tr>`;
     });
-    h += `</tr>`;
-  });
+  } else {
+    // 顧客 → 帳票 でまとめる。様式〜予定（帳票単位）は帳票の行に、商品名・個数は商品の行に出す
+    const custs = [];
+    rows.forEach(row => {
+      let c = custs.find(x => x.cust === row.cust);
+      if (!c) { c = { cust: row.cust, docs: [] }; custs.push(c); }
+      let d = c.docs.find(x => x.group === row.group);
+      if (!d) { d = { group: row.group, rows: [] }; c.docs.push(d); }
+      d.rows.push(row);
+    });
+    const docSteps = C.STEPS.filter(s => s.level === "doc"), itemSteps = C.STEPS.filter(s => s.level === "item");
+    custs.forEach(c => {
+      const closed = listClosed.has(c.cust);
+      const us = []; c.docs.forEach(d => { docSteps.forEach(s => us.push(d.group.rows[0].units[s.key])); d.rows.forEach(r => itemSteps.forEach(s => us.push(r.units[s.key]))); });
+      const ng = us.filter(u => u.st === "NG").length, none = us.filter(u => u.st === "" || u.st === "?").length;
+      const nRows = c.docs.reduce((n, d) => n + d.rows.length, 0);
+      h += `<tr class="g-cust"><th colspan="${C.STEPS.length + 1}" scope="rowgroup"><button data-fold="${esc(c.cust)}" aria-expanded="${!closed}"><span>${closed ? "▸" : "▾"}</span><b>${esc(c.cust)}</b><span class="g-n">帳票${c.docs.length}・商品${nRows}${ng ? ` ・ <em>NG ${ng}</em>` : ""}${none ? " ・ 未 " + none : ""}</span></button></th></tr>`;
+      if (closed) return;
+      c.docs.forEach(d => {
+        const g = d.group;
+        h += `<tr class="g-doc"><th scope="row" class="name"><span class="p"><b>帳票${esc(g.docId)}</b> ・ 様式${esc(g.formId)}</span><span class="m">${g.rows.length}商品${d.rows.length < g.rows.length ? `（表示 ${d.rows.length}）` : ""}</span></th>`;
+        C.STEPS.forEach(s => { h += s.level === "doc" ? `<td>${cellHtml(g.rows[0].units[s.key], false)}</td>` : `<td></td>`; });
+        h += `</tr>`;
+        d.rows.forEach(row => {
+          h += `<tr data-row="${row.id}" class="g-item${row.id === focusRowId ? " focus" : ""}"><th scope="row" class="name"><span class="p" title="${esc(row.product)}">${esc(row.product)}</span></th>`;
+          C.STEPS.forEach(s => { h += s.level === "item" ? `<td>${cellHtml(row.units[s.key], false)}</td>` : `<td></td>`; });
+          h += `</tr>`;
+        });
+      });
+    });
+  }
   box.innerHTML = h + `</tbody></table>`;
-  box.onclick = e => { const b = e.target.closest("[data-unit]"); if (b) openCell(b.dataset.unit); };
-  if (focusRowId) { const tr = box.querySelector(`tr[data-row="${focusRowId}"]`); if (tr) tr.scrollIntoView({ block: "center" }); }
+  box.onclick = e => {
+    const f = e.target.closest("[data-fold]");
+    if (f) { const c = f.dataset.fold; if (listClosed.has(c)) listClosed.delete(c); else listClosed.add(c); renderList(); return; }
+    const b = e.target.closest("[data-unit]"); if (b) openCell(b.dataset.unit);
+  };
+  const lm = document.getElementById("list-mode");
+  lm.innerHTML = `<button class="${!listFlat ? "on" : ""}" data-flat="0">顧客・帳票ごと</button><button class="${listFlat ? "on" : ""}" data-flat="1">並べるだけ</button>`;
+  lm.onclick = e => { const b = e.target.closest("button"); if (!b) return; listFlat = b.dataset.flat === "1"; renderList(); };
+  if (focusRowId) {
+    const fr = model.rows.find(r => r.id === focusRowId);
+    if (fr && listClosed.has(fr.cust)) { listClosed.delete(fr.cust); renderList(); return; }
+    const tr = box.querySelector(`tr[data-row="${focusRowId}"]`); if (tr) tr.scrollIntoView({ block: "center" });
+  }
 }
 
 function clearFilters() {
