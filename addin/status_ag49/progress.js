@@ -14,7 +14,7 @@
  * ============================================================ */
 "use strict";
 
-const APP_VERSION = "rev_20261209_c";
+const APP_VERSION = "rev_20261209_d";
 const C = window.ProgressCore;
 const COMMON_BASE = "https://ymatsuda-cmyk.github.io/tools/addin/common";
 const LOG_KEEP_DAYS = 60;      // ダッシュボードに送る日次ログの日数
@@ -27,7 +27,7 @@ let bugs = [];                 // バグシートの全行
 let demoMode = false;
 let busy = false;
 let listF = { cust: "", form: "", text: "", bug: "", ngSteps: [], reg: false };
-let listFlat = false, listClosed = new Set();   // ② 顧客・帳票ごとにまとめる／閉じた顧客
+let listFlat = false, listClosed = new Set(), docClosed = new Set();   // ② 顧客・帳票ごと／閉じた顧客／閉じた帳票（先頭行番号）
 let bulkF = { step: "I", states: [], cust: "", form: "", text: "", bug: "" };
 let bulkSel = new Set();       // 選択中のセルID（例 "I3"）
 let bulkMode = "";             // "OK" | "NG" | "" | "ID"
@@ -391,6 +391,19 @@ function cellHtml(u, dim) {
   return `<button class="${cls}" data-unit="${u.id}" title="${esc(tip)}" aria-label="${esc(tip)}">${esc(label)}</button>`;
 }
 
+/* 帳票を閉じたときの商品名・個数のまとめ：1つでもNGならNG、すべてOKならOK、それ以外は未 */
+function sumCellHtml(units, step, docKey) {
+  const ng = units.filter(u => u.st === "NG"), ok = units.filter(u => u.st === "OK");
+  const reg = ng.some(C.isRegression);
+  const ids = C.parseIds(C.idsText([].concat.apply([], ng.map(u => u.bugs))));
+  let cls = "cell sum", label;
+  if (ng.length) { cls += " ng" + (reg ? " reg" : ""); label = "NG"; }
+  else if (ok.length === units.length) { cls += " ok"; label = "OK"; }
+  else label = "未";
+  const tip = `${step.label}（${units.length}商品）：OK ${ok.length}・NG ${ng.length}・未 ${units.length - ok.length - ng.length}${ids.length ? "／バグ " + ids.join(",") : ""}${reg ? "／OK→NGあり" : ""}`;
+  return `<button class="${cls}" data-docfold="${docKey}" title="${esc(tip)}" aria-label="${esc(tip)}（クリックで商品を開く）">${label}</button>`;
+}
+
 function renderList() {
   renderChips();
   const rows = C.filterRows(model, listF);
@@ -433,9 +446,11 @@ function renderList() {
       if (closed) return;
       c.docs.forEach(d => {
         const g = d.group;
-        h += `<tr class="g-doc"><th scope="row" class="name"><span class="p"><b>帳票${esc(g.docId)}</b> ・ 様式${esc(g.formId)}</span><span class="m">${g.rows.length}商品${d.rows.length < g.rows.length ? `（表示 ${d.rows.length}）` : ""}</span></th>`;
-        C.STEPS.forEach(s => { h += s.level === "doc" ? `<td>${cellHtml(g.rows[0].units[s.key], false)}</td>` : `<td></td>`; });
+        const dc = docClosed.has(g.firstRow);
+        h += `<tr class="g-doc"><th scope="row" class="name"><button class="doc-fold" data-docfold="${g.firstRow}" aria-expanded="${!dc}" title="${dc ? "商品を開く" : "商品を閉じる"}"><span class="arw">${dc ? "▸" : "▾"}</span><span class="dt"><span class="p"><b>帳票${esc(g.docId)}</b> ・ 様式${esc(g.formId)}</span><span class="m">${g.rows.length}商品${d.rows.length < g.rows.length ? `（表示 ${d.rows.length}）` : ""}</span></span></button></th>`;
+        C.STEPS.forEach(s => { h += s.level === "doc" ? `<td>${cellHtml(g.rows[0].units[s.key], false)}</td>` : `<td>${dc ? sumCellHtml(d.rows.map(r => r.units[s.key]), s, g.firstRow) : ""}</td>`; });
         h += `</tr>`;
+        if (dc) return;
         d.rows.forEach(row => {
           h += `<tr data-row="${row.id}" class="g-item${row.id === focusRowId ? " focus" : ""}"><th scope="row" class="name"><span class="p" title="${esc(row.product)}">${esc(row.product)}</span></th>`;
           C.STEPS.forEach(s => { h += s.level === "item" ? `<td>${cellHtml(row.units[s.key], false)}</td>` : `<td></td>`; });
@@ -448,14 +463,24 @@ function renderList() {
   box.onclick = e => {
     const f = e.target.closest("[data-fold]");
     if (f) { const c = f.dataset.fold; if (listClosed.has(c)) listClosed.delete(c); else listClosed.add(c); renderList(); return; }
+    const df = e.target.closest("[data-docfold]");
+    if (df) { const k = +df.dataset.docfold; if (docClosed.has(k)) docClosed.delete(k); else docClosed.add(k); renderList(); return; }
     const b = e.target.closest("[data-unit]"); if (b) openCell(b.dataset.unit);
   };
   const lm = document.getElementById("list-mode");
-  lm.innerHTML = `<button class="${!listFlat ? "on" : ""}" data-flat="0">顧客・帳票ごと</button><button class="${listFlat ? "on" : ""}" data-flat="1">並べるだけ</button>`;
-  lm.onclick = e => { const b = e.target.closest("button"); if (!b) return; listFlat = b.dataset.flat === "1"; renderList(); };
+  lm.innerHTML = `<button class="${!listFlat ? "on" : ""}" data-flat="0">顧客・帳票ごと</button><button class="${listFlat ? "on" : ""}" data-flat="1">並べるだけ</button>` +
+    (listFlat ? "" : `<button data-alldoc="1" title="帳票をすべて開く／閉じる">帳票 開閉</button>`);
+  lm.onclick = e => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.alldoc) {
+      const keys = Array.from(new Set(rows.map(r => r.group.firstRow)));
+      if (keys.every(k => docClosed.has(k))) keys.forEach(k => docClosed.delete(k)); else keys.forEach(k => docClosed.add(k));
+    } else listFlat = b.dataset.flat === "1";
+    renderList();
+  };
   if (focusRowId) {
     const fr = model.rows.find(r => r.id === focusRowId);
-    if (fr && listClosed.has(fr.cust)) { listClosed.delete(fr.cust); renderList(); return; }
+    if (fr && (listClosed.has(fr.cust) || docClosed.has(fr.group.firstRow))) { listClosed.delete(fr.cust); docClosed.delete(fr.group.firstRow); renderList(); return; }
     const tr = box.querySelector(`tr[data-row="${focusRowId}"]`); if (tr) tr.scrollIntoView({ block: "center" });
   }
 }
