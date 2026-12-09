@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0">
+  <title>進捗（AG-49）</title>
+  <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+  <link rel="stylesheet" href="style.css?v=rev_20261209_a">
+</head>
+<body>
+
+<!-- ===== ② 一覧 ===== -->
+<div class="view" id="view-list">
+  <div class="header">
+    <button class="icon-btn" id="menu-btn" title="メニュー" aria-label="メニュー" onclick="openMenu()">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12" stroke-linecap="round"/></svg>
+    </button>
+    <div class="title-wrap">
+      <span class="title">進捗（AG-49）</span>
+      <span class="sub" id="sub-label">読み込み中…</span>
+    </div>
+    <span class="demo-badge" id="demo-badge" hidden>DEMO</span>
+    <button class="icon-btn" title="再読み込み" aria-label="再読み込み" onclick="reload()">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 1.5v3h-3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <button class="icon-btn" title="ダッシュボード" aria-label="ダッシュボードを開く" onclick="openDashboard()">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 13V8M7 13V3M11 13V6M1.5 13.5h13" stroke-linecap="round"/></svg>
+    </button>
+    <button class="btn-primary sm" onclick="openBulk()">一括変更</button>
+  </div>
+
+  <div class="summary" id="summary"></div>
+
+  <div class="filters">
+    <div class="grid2">
+      <label>顧客名<select id="f-cust"></select></label>
+      <label>様式ID<select id="f-form"></select></label>
+      <label>商品名<input id="f-text" type="search" placeholder="例：ハモン"></label>
+      <label>バグID<select id="f-bug"></select></label>
+    </div>
+    <div class="chip-label">工程別NG（タップで絞り込み）</div>
+    <div class="chips" id="f-chips"></div>
+  </div>
+
+  <div class="count-line"><span id="list-count"></span><button class="link-btn" onclick="clearFilters()">条件クリア</button></div>
+  <div class="scroll" id="list-scroll">
+    <div class="table-box" id="list-table"></div>
+    <div class="legend">数字＝バグID ・ 赤枠＝OKからNGに戻ったセル（↘OK→NG で絞り込み） ・ 薄字＝同じ帳票の値（様式〜予定は帳票単位）<br>セルをクリック → 変更と履歴</div>
+  </div>
+</div>
+
+<!-- ===== ④ 一括変更 ===== -->
+<div class="view" id="view-bulk" hidden>
+  <div class="header">
+    <button class="icon-btn" title="戻る" aria-label="一覧に戻る" onclick="closeBulk()">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M10 3L5 8l5 5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <div class="title-wrap"><span class="title">一括変更</span><span class="sub">工程を選ぶ → 絞り込む → 選ぶ → 変更</span></div>
+  </div>
+  <div class="scroll" id="bulk-scroll">
+    <div class="filters">
+      <div class="chip-label">① 工程（1つだけ）</div>
+      <div class="seg" id="b-steps"></div>
+      <div class="chip-label">② 絞り込み</div>
+      <div class="chips" id="b-states"></div>
+      <div class="grid2">
+        <label>顧客名<select id="b-cust"></select></label>
+        <label>様式ID<select id="b-form"></select></label>
+        <label>商品名<input id="b-text" type="search" placeholder="例：ハモン"></label>
+        <label>バグID<select id="b-bug"></select></label>
+      </div>
+    </div>
+    <div class="count-line"><span id="bulk-count"></span><span class="muted" id="bulk-unit-note"></span></div>
+    <div class="table-box" id="bulk-table"></div>
+  </div>
+  <div class="panel" id="bulk-panel" hidden></div>
+</div>
+
+<!-- ===== ③ セル詳細 ===== -->
+<div class="sheet-backdrop" id="sheet-backdrop" hidden onclick="closeCell()"></div>
+<div class="sheet" id="cell-sheet" hidden role="dialog" aria-modal="true" aria-labelledby="cell-title"></div>
+
+<div class="toast" id="toast" hidden></div>
+<div class="busy" id="busy" hidden><span>処理中…</span></div>
+
+<!-- デモ時のダッシュボード表示用 -->
+<div class="dash-overlay" id="dash-overlay" hidden>
+  <iframe id="dash-frame" title="ダッシュボード"></iframe>
+</div>
+
+<script src="core.js?v=rev_20261209_a"></script>
+<script src="progress.js?v=rev_20261209_a"></script>
+</body>
+</html>

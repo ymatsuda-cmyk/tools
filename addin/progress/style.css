@@ -1,0 +1,129 @@
+/* ============================================================
+ * 進捗（AG-49）アドイン style.css
+ * ============================================================ */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body {
+  font-family: "Yu Gothic UI", "Yu Gothic", "Meiryo", sans-serif;
+  font-size: 13px; color: #1f2937; background: #f7f8f7; overflow: hidden;
+}
+button, input, select { font-family: inherit; }
+.view { height: 100%; display: flex; flex-direction: column; position: relative; }
+.scroll { flex: 1 1 auto; overflow-y: auto; padding-bottom: 12px; }
+.muted { color: #6b7280; }
+
+/* ---------- ヘッダー ---------- */
+.header { display: flex; align-items: center; gap: 6px; padding: 8px 10px; background: #fff; border-bottom: 1px solid #e5e7eb; flex: 0 0 auto; }
+.title-wrap { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; }
+.title { font-weight: bold; font-size: 14px; }
+.sub { font-size: 10px; color: #6b7280; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.demo-badge { background: #ed7d31; color: #fff; font-size: 10px; font-weight: bold; padding: 2px 6px; border-radius: 3px; }
+.icon-btn { background: #fff; border: 1px solid #e5e7eb; color: #374151; cursor: pointer; width: 32px; height: 32px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; }
+.icon-btn:hover { background: #f3f4f6; }
+.icon-btn svg { width: 15px; height: 15px; }
+.btn-primary { background: #0e7a5a; color: #fff; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; height: 44px; font-size: 14px; }
+.btn-primary.sm { height: 32px; padding: 0 10px; font-size: 12px; flex: 0 0 auto; }
+.btn-primary:hover { background: #0a5c44; }
+.btn-primary:disabled { background: #9ca3af; cursor: default; }
+.link-btn { border: none; background: none; color: #0e7a5a; font-size: 11px; cursor: pointer; text-decoration: underline; }
+
+/* ---------- サマリ ---------- */
+.summary { padding: 8px 12px; background: #fff; border-bottom: 1px solid #e5e7eb; flex: 0 0 auto; }
+.summary .line { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; }
+.bar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: #e5e7eb; }
+.bar .ok { background: #15803d; } .bar .ng { background: #ea580c; }
+
+/* ---------- フィルタ ---------- */
+.filters { padding: 8px 12px; display: flex; flex-direction: column; gap: 6px; flex: 0 0 auto; }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.grid2 label { display: flex; flex-direction: column; gap: 2px; font-size: 10px; color: #4b5563; min-width: 0; }
+.grid2 select, .grid2 input { height: 30px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 12px; background: #fff; padding: 0 6px; min-width: 0; width: 100%; }
+.chip-label { font-size: 10px; color: #4b5563; font-weight: bold; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.chip { height: 28px; padding: 0 9px; border-radius: 14px; border: 1px solid #d1d5db; background: #fff; font-size: 11px; color: #4b5563; cursor: pointer; }
+.chip.has { border-color: #fdba74; color: #9a3412; }
+.chip.on { border: 1px solid #0e7a5a; background: #e3f1ec; color: #0e7a5a; font-weight: bold; }
+.chip.ng.on { border-color: #ea580c; background: #fde7d9; color: #9a3412; }
+.chip.reg { border: 2px solid #fca5a5; color: #991b1b; }
+.chip.reg.on { border-color: #b91c1c; background: #fef2f2; font-weight: bold; }
+.seg { display: flex; border: 1px solid #d1d5db; border-radius: 6px; overflow: hidden; }
+.seg button { flex: 1; height: 32px; border: none; border-left: 1px solid #d1d5db; background: #fff; font-size: 11px; color: #4b5563; cursor: pointer; padding: 0 2px; }
+.seg button:first-child { border-left: none; }
+.seg button.on { background: #0e7a5a; color: #fff; font-weight: bold; }
+
+.count-line { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 2px 12px 6px; font-size: 11px; color: #4b5563; flex: 0 0 auto; }
+
+/* ---------- 表 ---------- */
+.table-box { margin: 0 12px; background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden; }
+table.t { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; }
+.t th, .t td { border-bottom: 1px solid #e5e7eb; padding: 5px 2px; font-size: 11px; text-align: center; vertical-align: middle; }
+.t thead th { background: #f3f4f6; font-weight: normal; color: #4b5563; position: sticky; top: 0; }
+.t tbody tr:last-child td, .t tbody tr:last-child th { border-bottom: none; }
+.t .name { text-align: left; padding-left: 8px; font-weight: normal; }
+.t .name .p { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t .name .m { display: block; font-size: 9px; color: #6b7280; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t tr.focus { background: #fff7d6; }
+.cell { border: 1px solid transparent; background: none; border-radius: 4px; font-size: 11px; padding: 3px 1px; width: 100%; cursor: pointer; color: #9ca3af; }
+.cell:hover { border-color: #0e7a5a; }
+.cell.ok { color: #166534; }
+.cell.ng { background: #fde7d9; color: #9a3412; font-weight: bold; }
+.cell.reg { border: 2px solid #b91c1c; color: #b91c1c; }
+.cell.unk { color: #7c3aed; }
+.cell.dim { opacity: .45; }
+.t.bulk td { text-align: left; padding: 7px 4px; }
+.t.bulk td.c { text-align: center; }
+.t.bulk tr.sel { background: #e3f1ec; }
+.t input[type=checkbox] { width: 16px; height: 16px; accent-color: #0e7a5a; cursor: pointer; }
+.st-ok { color: #166534; } .st-ng { color: #9a3412; font-weight: bold; } .st-none { color: #9ca3af; } .st-reg { color: #b91c1c; font-weight: bold; }
+.legend { padding: 8px 12px; font-size: 10px; color: #4b5563; line-height: 1.6; }
+.empty { padding: 24px 12px; text-align: center; color: #6b7280; font-size: 12px; }
+
+/* ---------- 下部パネル（一括）・シート（セル詳細） ---------- */
+.panel { flex: 0 0 auto; background: #fff; border-top: 1px solid #d1d5db; border-radius: 14px 14px 0 0; box-shadow: 0 -6px 20px rgba(0,0,0,.08); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; max-height: 62%; overflow-y: auto; }
+.sheet-backdrop { position: fixed; inset: 0; background: rgba(17,24,39,.35); z-index: 10; }
+.sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 11; background: #fff; border-radius: 14px 14px 0 0; box-shadow: 0 -6px 20px rgba(0,0,0,.12); padding: 12px; display: flex; flex-direction: column; gap: 10px; max-height: 88%; overflow-y: auto; }
+.p-title { display: flex; align-items: flex-start; gap: 8px; }
+.p-title .t1 { font-size: 13px; font-weight: bold; }
+.p-title .t2 { font-size: 11px; color: #6b7280; }
+.p-title > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.modes { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 6px; }
+.modes button { height: 40px; border-radius: 8px; border: 1px solid #d1d5db; background: #fff; font-size: 13px; font-weight: bold; cursor: pointer; color: #374151; }
+.modes .m-ok { color: #166534; } .modes .m-ng { color: #9a3412; } .modes .m-none { color: #6b7280; font-weight: normal; } .modes .m-id { font-size: 11px; font-weight: normal; }
+.modes button.on { border: 2px solid #0e7a5a; background: #e3f1ec; }
+.modes .m-ng.on { border-color: #ea580c; background: #fde7d9; }
+.fld { display: flex; flex-direction: column; gap: 2px; font-size: 10px; color: #4b5563; }
+.fld input, .fld select { height: 32px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 12px; padding: 0 8px; background: #fff; }
+.fld-head { display: flex; justify-content: space-between; font-size: 10px; color: #4b5563; }
+.buglist { border: 1px solid #d1d5db; border-radius: 8px; overflow: hidden; display: flex; flex-direction: column; max-height: 190px; overflow-y: auto; }
+.buglist .grp { padding: 3px 10px; font-size: 10px; background: #f3f4f6; color: #6b7280; }
+.buglist .grp.match { color: #0e7a5a; font-weight: bold; }
+.buglist button { display: flex; gap: 8px; align-items: center; padding: 7px 10px; border: none; border-bottom: 1px solid #f0f0f0; background: #fff; font-size: 12px; text-align: left; cursor: pointer; }
+.buglist button:last-child { border-bottom: none; }
+.buglist button .id { width: 26px; color: #9a3412; font-weight: bold; flex: 0 0 auto; }
+.buglist button .ti { flex: 1; min-width: 0; }
+.buglist button .meta { font-size: 10px; color: #6b7280; flex: 0 0 auto; }
+.buglist button.on { background: #e3f1ec; font-weight: bold; }
+.warn { display: flex; gap: 6px; align-items: center; padding: 7px 8px; border-radius: 8px; background: #fef2f2; color: #991b1b; font-size: 11px; }
+.close-x { width: 32px; height: 32px; border: none; background: none; cursor: pointer; color: #6b7280; font-size: 16px; }
+
+/* 履歴 */
+.hist { display: flex; flex-direction: column; padding-top: 8px; border-top: 1px solid #e5e7eb; }
+.hist h3 { font-size: 11px; color: #374151; margin-bottom: 6px; }
+.hist .ev { display: flex; gap: 10px; }
+.hist .dotcol { display: flex; flex-direction: column; align-items: center; }
+.hist .dot { width: 10px; height: 10px; border-radius: 50%; background: #d1d5db; margin-top: 4px; flex: 0 0 auto; }
+.hist .dot.ok { background: #15803d; } .hist .dot.ng { background: #ea580c; } .hist .dot.reg { background: #b91c1c; }
+.hist .line { width: 2px; flex: 1; background: #e5e7eb; }
+.hist .body { display: flex; flex-direction: column; gap: 1px; padding-bottom: 8px; font-size: 12px; min-width: 0; word-break: break-all; }
+.hist .when { font-size: 10px; color: #6b7280; }
+
+/* トースト・処理中 */
+.toast { position: fixed; left: 12px; right: 12px; bottom: 16px; z-index: 30; background: #1f2937; color: #fff; padding: 10px 12px; border-radius: 8px; font-size: 12px; box-shadow: 0 4px 12px rgba(0,0,0,.2); }
+.toast.err { background: #b91c1c; }
+.busy { position: fixed; inset: 0; z-index: 25; background: rgba(255,255,255,.55); display: flex; align-items: center; justify-content: center; }
+.busy span { background: #fff; border: 1px solid #d1d5db; padding: 8px 14px; border-radius: 8px; font-size: 12px; }
+
+/* デモ時ダッシュボード */
+.dash-overlay { position: fixed; inset: 0; z-index: 40; background: rgba(17,24,39,.4); padding: 8px; }
+.dash-overlay iframe { width: 100%; height: 100%; border: none; border-radius: 10px; background: #f7f8f7; }

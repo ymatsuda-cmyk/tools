@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xmlns:bt="http://schemas.microsoft.com/office/officeappbasictypes/1.0"
+  xmlns:ov="http://schemas.microsoft.com/office/taskpaneappversionoverrides"
+  xsi:type="TaskPaneApp">
+
+  <Id>7cbb6c15-3e47-4835-8d0a-ef9b99c8c7cb</Id>
+  <Version>1.0.0.0</Version>
+  <ProviderName>RightArm</ProviderName>
+  <DefaultLocale>ja-JP</DefaultLocale>
+
+  <DisplayName DefaultValue="進捗（AG-49）"/>
+  <Description DefaultValue="進捗_AG-49シートの工程別OK/NG入力・バグID管理・履歴・ダッシュボード"/>
+
+  <!-- 管理センター展開に必須の3要素 -->
+  <IconUrl DefaultValue="https://ymatsuda-cmyk.github.io/tools/addin/progress/icons/icon-32.png"/>
+  <HighResolutionIconUrl DefaultValue="https://ymatsuda-cmyk.github.io/tools/addin/progress/icons/icon-80.png"/>
+  <SupportUrl DefaultValue="https://ymatsuda-cmyk.github.io/tools/addin/progress/"/>
+
+  <!-- 外部ドメイン許可（GitHub Pages用） -->
+  <AppDomains>
+    <AppDomain>ymatsuda-cmyk.github.io</AppDomain>
+  </AppDomains>
+
+  <Hosts>
+    <Host Name="Workbook"/>
+  </Hosts>
+
+  <Requirements>
+    <Sets DefaultMinVersion="1.10">
+      <Set Name="ExcelApi" MinVersion="1.10"/>
+    </Sets>
+  </Requirements>
+
+  <DefaultSettings>
+    <SourceLocation DefaultValue="https://ymatsuda-cmyk.github.io/tools/addin/progress/index.html"/>
+  </DefaultSettings>
+
+  <Permissions>ReadWriteDocument</Permissions>
+
+  <VersionOverrides xmlns="http://schemas.microsoft.com/office/taskpaneappversionoverrides" xsi:type="VersionOverridesV1_0">
+    <Hosts>
+      <Host xsi:type="Workbook">
+        <DesktopFormFactor>
+          <FunctionFile resid="Commands.Html"/>
+          <ExtensionPoint xsi:type="PrimaryCommandSurface">
+            <OfficeTab id="TabHome">
+              <Group id="ProgressGroup">
+                <Label resid="ProgressGroupLabel"/>
+                <Icon>
+                  <bt:Image size="16" resid="Icon.16x16"/>
+                  <bt:Image size="32" resid="Icon.32x32"/>
+                  <bt:Image size="80" resid="Icon.80x80"/>
+                </Icon>
+                <Control xsi:type="Button" id="ShowProgressButton">
+                  <Label resid="ShowProgressButtonLabel"/>
+                  <Supertip>
+                    <Title resid="ShowProgressButtonLabel"/>
+                    <Description resid="ShowProgressButtonTooltip"/>
+                  </Supertip>
+                  <Icon>
+                    <bt:Image size="16" resid="Icon.16x16"/>
+                    <bt:Image size="32" resid="Icon.32x32"/>
+                    <bt:Image size="80" resid="Icon.80x80"/>
+                  </Icon>
+                  <Action xsi:type="ShowTaskpane">
+                    <TaskpaneId>ProgressTaskpane</TaskpaneId>
+                    <SourceLocation resid="Taskpane.Url"/>
+                  </Action>
+                </Control>
+              </Group>
+            </OfficeTab>
+          </ExtensionPoint>
+        </DesktopFormFactor>
+      </Host>
+    </Hosts>
+
+    <Resources>
+      <bt:Images>
+        <bt:Image id="Icon.16x16" DefaultValue="https://ymatsuda-cmyk.github.io/tools/addin/progress/icons/icon-16.png"/>
+        <bt:Image id="Icon.32x32" DefaultValue="https://ymatsuda-cmyk.github.io/tools/addin/progress/icons/icon-32.png"/>
+        <bt:Image id="Icon.80x80" DefaultValue="https://ymatsuda-cmyk.github.io/tools/addin/progress/icons/icon-80.png"/>
+      </bt:Images>
+      <bt:Urls>
+        <bt:Url id="Taskpane.Url" DefaultValue="https://ymatsuda-cmyk.github.io/tools/addin/progress/index.html"/>
+        <bt:Url id="Commands.Html" DefaultValue="https://ymatsuda-cmyk.github.io/tools/addin/progress/commands.html"/>
+        <bt:Url id="Commands.Url" DefaultValue="https://ymatsuda-cmyk.github.io/tools/addin/progress/commands.html"/>
+      </bt:Urls>
+      <bt:ShortStrings>
+        <bt:String id="ProgressGroupLabel" DefaultValue="進捗（AG-49）"/>
+        <bt:String id="ShowProgressButtonLabel" DefaultValue="進捗（AG-49）"/>
+      </bt:ShortStrings>
+      <bt:LongStrings>
+        <bt:String id="ShowProgressButtonTooltip" DefaultValue="進捗（AG-49）の入力・確認を表示します"/>
+      </bt:LongStrings>
+    </Resources>
+  </VersionOverrides>
+
+</OfficeApp>
