@@ -67,7 +67,7 @@
     const prev = log.length >= 2 ? log[log.length - 2] : null;
     const prevRate = prev && prev[1] ? Math.round((prev[2] + prev[3]) / prev[1] * 100) : null;
     const diff = prevRate === null ? "" : `前回記録比 ${t.rate - prevRate >= 0 ? "+" : ""}${t.rate - prevRate}pt`;
-    const ngIds = Array.from(new Set(data.ngList.map(x => x.bug).filter(Boolean))).sort((a, b) => a - b);
+    const ngIds = Array.from(new Set([].concat.apply([], data.ngList.map(x => x.bugs || [])))).sort((a, b) => a - b);
     const noneDoc = data.steps.filter(s => s.none).map(s => `${s.label} ${s.none}`).slice(0, 2).join("・");
     $("kpis").innerHTML =
       kpi("進捗率（OK+NG／全チェック）", t.rate + "%", diff) +
@@ -112,7 +112,7 @@
     $("reg-note").textContent = `非表示列の「OK→NG日時」が直近${data.recentDays}日のもの ・ 行クリックでセルを開く`;
     if (!list.length) { $("reg").innerHTML = `<div class="empty">ありません。</div>`; return; }
     $("reg").innerHTML = `<table><thead><tr><th>OK→NG日時</th><th>顧客名</th><th>帳票ID</th><th>商品名</th><th>工程</th><th>変化</th><th>バグ</th></tr></thead><tbody>` +
-      list.map(x => `<tr data-id="${esc(x.id)}"><td>${esc(x.flip)}</td><td>${esc(x.cust)}</td><td>${esc(x.docId)}</td><td>${esc(x.product)}</td><td>${esc(x.step)}</td><td><span class="okc">OK</span>（${esc(String(x.lastOK).slice(5, 10))}）→ <span class="reg">${x.bug ? "NG" + x.bug : "NG"}</span></td><td>${esc(x.bugTitle)}</td></tr>`).join("") + `</tbody></table>`;
+      list.map(x => `<tr data-id="${esc(x.id)}"><td>${esc(x.flip)}</td><td>${esc(x.cust)}</td><td>${esc(x.docId)}</td><td>${esc(x.product)}</td><td>${esc(x.step)}</td><td><span class="okc">OK</span>（${esc(String(x.lastOK).slice(5, 10))}）→ <span class="reg">${x.bug ? "NG（" + esc(x.bug) + "）" : "NG"}</span></td><td>${esc(x.bugTitle)}</td></tr>`).join("") + `</tbody></table>`;
   }
 
   function renderHeat() {
