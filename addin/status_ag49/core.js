@@ -1,0 +1,307 @@
+/* ============================================================
+ * 進捗（AG-49）アドイン core.js — Excelに依存しない処理
+ * ------------------------------------------------------------
+ * ・「進捗_AG-49」シートの値 → 画面用のモデル
+ * ・OK / NG（バグID）/ 未 の解析と書式化
+ * ・OK→NG（一度OKになった後にNGへ戻った）の判定
+ * ・集計（進捗率・工程別・顧客×工程）とフィルタ
+ * ブラウザでは window.ProgressCore、node では module.exports。
+ * ============================================================ */
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory();
+  else root.ProgressCore = factory();
+})(typeof self !== "undefined" ? self : this, function () {
+  "use strict";
+
+  /* ---------- シート定義 ---------- */
+  const SHEET = "進捗_AG-49";
+  const LOG_SHEET = "進捗_AG-49_log";
+  const BUG_SHEET = "バグ";
+  const HEADER_ROWS = 2;          // 1〜2行目は見出し。3行目からデータ
+  const BUG_HEADER_ROWS = 3;      // バグシートは4行目からデータ
+  const COL = { cust: 0, doc: 1, form: 2, product: 3, note: 10 }; // A,B,C,D,K
+  const HIDDEN_COL0 = 26;         // AA列から：最終OK日時×6、OK→NG日時×6（非表示）
+  const STEPS = [
+    { key: "E", col: 4, label: "様式判定", short: "様式", level: "doc" },
+    { key: "F", col: 5, label: "取引先",   short: "取引", level: "doc" },
+    { key: "G", col: 6, label: "出荷先",   short: "出荷先", level: "doc" },
+    { key: "H", col: 7, label: "出荷予定", short: "予定", level: "doc" },
+    { key: "I", col: 8, label: "商品名",   short: "商品", level: "item" },
+    { key: "J", col: 9, label: "個数",     short: "個数", level: "item" },
+  ];
+  const HIDDEN_HEADERS = STEPS.map(s => "_最終OK_" + s.label).concat(STEPS.map(s => "_OK→NG_" + s.label));
+
+  /* ---------- 小物 ---------- */
+  const str = v => (v === null || v === undefined) ? "" : String(v).trim();
+  const pad = n => String(n).padStart(2, "0");
+  function fmtDate(d) {
+    return d.getFullYear() + "/" + pad(d.getMonth() + 1) + "/" + pad(d.getDate()) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes());
+  }
+  function dayKey(d) { return d.getFullYear() + "/" + pad(d.getMonth() + 1) + "/" + pad(d.getDate()); }
+  /* 非表示列の日時：文字列（推奨）／Excelのシリアル値のどちらでも読む */
+  function readStamp(v) {
+    if (v === null || v === undefined || v === "") return "";
+    if (typeof v === "number" && isFinite(v)) {
+      const ms = Math.round((v - 25569) * 86400000);
+      const d = new Date(ms); // シリアルはローカル時刻相当なのでUTCとして読む
+      return d.getUTCFullYear() + "/" + pad(d.getUTCMonth() + 1) + "/" + pad(d.getUTCDate()) + " " + pad(d.getUTCHours()) + ":" + pad(d.getUTCMinutes());
+    }
+    return str(v);
+  }
+  function parseStamp(s) {
+    const m = /^(\d{4})\/(\d{1,2})\/(\d{1,2})(?:\s+(\d{1,2}):(\d{2}))?/.exec(str(s));
+    if (!m) return null;
+    return new Date(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0));
+  }
+  function colLetter(i) { let s = ""; i++; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
+  function addr(row, col) { return colLetter(col) + (row + 1); }
+
+  /* ---------- セル値 ---------- */
+  /* "OK" / "NG（3）" / "NG(3)" / "NG" / "" を解析 */
+  function parseCell(v) {
+    const s = str(v).replace(/\s/g, "");
+    if (!s) return { st: "", bug: null };
+    if (/^OK$/i.test(s)) return { st: "OK", bug: null };
+    const m = /^NG(?:[（(]([0-9０-９]+)[)）])?/i.exec(s);
+    if (m) {
+      const n = m[1] ? parseInt(m[1].replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)), 10) : null;
+      return { st: "NG", bug: (n === null || isNaN(n)) ? null : n };
+    }
+    return { st: "?", bug: null, raw: str(v) }; // 想定外の値（そのまま表示）
+  }
+  function formatCell(st, bug) {
+    if (st === "OK") return "OK";
+    if (st === "NG") return bug ? "NG（" + bug + "）" : "NG";
+    return "";
+  }
+  function stateLabel(st, bug) {
+    if (st === "OK") return "OK";
+    if (st === "NG") return bug ? "NG" + bug : "NG";
+    if (st === "?") return "?";
+    return "未";
+  }
+
+  /* ---------- モデル ---------- */
+  /* values: シートA列〜L列の2次元配列（1行目から）
+     hidden: AA列〜AL列の2次元配列（1行目から、無ければ空） */
+  function buildModel(values, hidden) {
+    hidden = hidden || [];
+    const rows = [], groups = [];
+    let cur = null, lastCust = "";
+    for (let r = HEADER_ROWS; r < values.length; r++) {
+      const v = values[r] || [];
+      const product = str(v[COL.product]);
+      const docId = str(v[COL.doc]);
+      const cust = str(v[COL.cust]);
+      if (!product && !docId && !cust) continue;           // 空行
+      if (cust) lastCust = cust;                              // 顧客名は結合セル→上の値を引き継ぐ
+      if (docId || !cur) {                                    // 帳票IDのある行が帳票の先頭
+        cur = { g: groups.length, firstRow: r, cust: lastCust, docId: docId, formId: str(v[COL.form]), rows: [] };
+        groups.push(cur);
+      }
+      const row = { id: "r" + r, r: r, group: cur, cust: cur.cust, docId: cur.docId, formId: cur.formId, product: product, note: str(v[COL.note]), units: {} };
+      cur.rows.push(row);
+      rows.push(row);
+    }
+    const units = [];
+    const mkUnit = (step, r, group, row) => {
+      const v = values[r] || [], h = hidden[r] || [];
+      const si = STEPS.indexOf(step);
+      const p = parseCell(v[step.col]);
+      const u = {
+        id: addr(r, step.col), step: step, r: r, c: step.col, group: group, row: row,
+        cust: group.cust, docId: group.docId, formId: group.formId,
+        products: step.level === "doc" ? group.rows.map(x => x.product) : [row.product],
+        st: p.st, bug: p.bug, raw: p.raw || "",
+        lastOK: readStamp(h[si]), flip: readStamp(h[si + STEPS.length]),
+      };
+      units.push(u);
+      return u;
+    };
+    groups.forEach(g => {
+      STEPS.forEach(step => {
+        if (step.level === "doc") {
+          const u = mkUnit(step, g.firstRow, g, g.rows[0]);
+          g.rows.forEach(row => { row.units[step.key] = u; });
+        } else {
+          g.rows.forEach(row => { row.units[step.key] = mkUnit(step, row.r, g, row); });
+        }
+      });
+    });
+    return { rows: rows, groups: groups, units: units, lastRow: values.length - 1 };
+  }
+
+  function isRegression(u) { return u.st === "NG" && !!u.lastOK; }
+
+  /* 読み込み時の整合：手でExcelを直した分も非表示列に反映する
+     ・OKなのに最終OK日時が空 → 今を記録
+     ・NGで最終OK日時あり、OK→NG日時が空 → 今を記録（OK→NG）
+     ・NG以外なのにOK→NG日時あり → 消す */
+  function reconcile(units, now) {
+    const stamp = fmtDate(now || new Date());
+    const dirty = [];
+    units.forEach(u => {
+      let changed = false;
+      if (u.st === "OK" && !u.lastOK) { u.lastOK = stamp; changed = true; }
+      if (u.st === "NG" && u.lastOK && !u.flip) { u.flip = stamp; changed = true; }
+      if (u.st !== "NG" && u.flip) { u.flip = ""; changed = true; }
+      if (changed) dirty.push(u);
+    });
+    return dirty;
+  }
+
+  /* 1セルの変更を計算する。mode: "OK" | "NG" | "" | "ID"（バグIDのみ変更）
+     変更が無ければ null */
+  function planChange(u, mode, bug, now) {
+    const stamp = fmtDate(now || new Date());
+    let st = u.st, b = u.bug;
+    if (mode === "ID") { if (u.st !== "NG") return null; b = bug || null; }
+    else if (mode === "NG") { st = "NG"; b = bug || null; }
+    else if (mode === "OK") { st = "OK"; b = null; }
+    else { st = ""; b = null; }
+    if (st === u.st && b === u.bug) return null;
+    let lastOK = u.lastOK, flip = u.flip;
+    if (st === "OK") { lastOK = stamp; flip = ""; }
+    else if (st === "NG") { flip = lastOK ? (u.st === "NG" && u.flip ? u.flip : stamp) : ""; }
+    else { flip = ""; }
+    return {
+      unit: u, value: formatCell(st, b), st: st, bug: b, lastOK: lastOK, flip: flip,
+      before: stateLabelFull(u.st, u.bug, u.raw), after: stateLabelFull(st, b),
+      regression: st === "NG" && !!lastOK && !(u.st === "NG" && u.flip),
+    };
+  }
+  function stateLabelFull(st, bug, raw) {
+    if (st === "OK") return "OK";
+    if (st === "NG") return bug ? "NG（" + bug + "）" : "NG";
+    if (st === "?") return raw || "?";
+    return "未";
+  }
+  function commentText(ch, reason, bulkCount) {
+    let t = "[進捗] " + ch.before + " → " + ch.after;
+    if (ch.regression) t += " 【OK→NG】";
+    if (reason) t += " ／ " + reason;
+    if (bulkCount > 1) t += " （一括 " + bulkCount + "件）";
+    return t;
+  }
+
+  /* ---------- 集計 ---------- */
+  function stats(model, now, days) {
+    days = days || 7;
+    const t = { total: 0, ok: 0, ng: 0, none: 0, reg: 0, regRecent: 0 };
+    const bySteps = STEPS.map(s => ({ key: s.key, label: s.label, total: 0, ok: 0, ng: 0, none: 0, reg: 0 }));
+    const custs = [];
+    const heat = {}; // cust -> stepKey -> {ng, none, total}
+    const limit = new Date((now || new Date()).getTime() - days * 86400000);
+    model.units.forEach(u => {
+      const s = bySteps[STEPS.indexOf(u.step)];
+      t.total++; s.total++;
+      if (u.st === "OK") { t.ok++; s.ok++; }
+      else if (u.st === "NG") { t.ng++; s.ng++; }
+      else { t.none++; s.none++; }
+      if (isRegression(u)) {
+        t.reg++; s.reg++;
+        const f = parseStamp(u.flip);
+        if (f && f >= limit) t.regRecent++;
+      }
+      if (!heat[u.cust]) { heat[u.cust] = {}; custs.push(u.cust); }
+      const h = heat[u.cust][u.step.key] || (heat[u.cust][u.step.key] = { ng: 0, none: 0, ok: 0, total: 0 });
+      h.total++;
+      if (u.st === "NG") h.ng++; else if (u.st === "OK") h.ok++; else h.none++;
+    });
+    t.done = t.ok + t.ng;
+    t.rate = t.total ? Math.round(t.done / t.total * 100) : 0;
+    t.docs = model.groups.length;
+    t.items = model.rows.length;
+    t.forms = Array.from(new Set(model.groups.map(g => g.formId))).length;
+    return { total: t, steps: bySteps, custs: custs, heat: heat };
+  }
+
+  /* ---------- フィルタ ---------- */
+  /* 一覧（②）：行単位
+     f = { cust, form, text, bug: ""|"none"|数値文字列, ngSteps: [stepKey], reg: bool } */
+  function filterRows(model, f) {
+    const text = str(f.text).toLowerCase();
+    return model.rows.filter(row => {
+      if (f.cust && row.cust !== f.cust) return false;
+      if (f.form && row.formId !== f.form) return false;
+      if (text && row.product.toLowerCase().indexOf(text) < 0) return false;
+      const us = STEPS.map(s => row.units[s.key]);
+      if (f.bug === "none") { if (us.some(u => u.bug)) return false; }
+      else if (f.bug) { if (!us.some(u => String(u.bug) === String(f.bug))) return false; }
+      if (f.ngSteps && f.ngSteps.length) { if (!f.ngSteps.some(k => row.units[k].st === "NG")) return false; }
+      if (f.reg) { if (!us.some(isRegression)) return false; }
+      return true;
+    });
+  }
+  /* 一括変更（④）：1工程のセル単位
+     f = { step, states: ["OK","NG","","REG"], cust, form, text, bug } */
+  function filterUnits(model, f) {
+    const text = str(f.text).toLowerCase();
+    return model.units.filter(u => {
+      if (u.step.key !== f.step) return false;
+      if (f.cust && u.cust !== f.cust) return false;
+      if (f.form && u.formId !== f.form) return false;
+      if (text && !u.products.some(p => p.toLowerCase().indexOf(text) >= 0)) return false;
+      if (f.bug === "none") { if (u.bug) return false; }
+      else if (f.bug) { if (String(u.bug) !== String(f.bug)) return false; }
+      if (f.states && f.states.length) {
+        const hit = f.states.some(s => s === "REG" ? isRegression(u) : (s === "" ? (u.st === "" || u.st === "?") : u.st === s));
+        if (!hit) return false;
+      }
+      return true;
+    });
+  }
+  function bugIdsInUse(model) {
+    const m = {};
+    model.units.forEach(u => { if (u.bug) m[u.bug] = (m[u.bug] || 0) + 1; });
+    return Object.keys(m).map(Number).sort((a, b) => a - b).map(id => ({ id: id, count: m[id] }));
+  }
+
+  /* ---------- バグシート ---------- */
+  /* A:ID B:タイトル C:状況 E:担当者 H:発生起因、4行目から */
+  function parseBugs(values) {
+    const list = [];
+    for (let r = BUG_HEADER_ROWS; r < (values || []).length; r++) {
+      const v = values[r] || [];
+      const id = parseInt(str(v[0]), 10);
+      if (!id || isNaN(id)) continue;
+      list.push({ id: id, title: str(v[1]), status: str(v[2]), owner: str(v[4]), cause: str(v[7]), done: str(v[2]) === "完了" });
+    }
+    return list;
+  }
+  /* 選択肢：完了以外。発生起因が工程と同じものを先に */
+  function bugChoices(bugs, stepLabel) {
+    const open = bugs.filter(b => !b.done);
+    const match = stepLabel ? open.filter(b => b.cause && b.cause.indexOf(stepLabel) >= 0) : [];
+    const rest = open.filter(b => match.indexOf(b) < 0);
+    return { match: match, rest: rest };
+  }
+
+  /* ---------- 日次ログ ---------- */
+  const LOG_HEADERS = ["日付", "全チェック", "OK", "NG", "未", "OK→NG"];
+  function logRow(st, now) {
+    const t = st.total;
+    return [dayKey(now || new Date()), t.total, t.ok, t.ng, t.none, t.reg];
+  }
+  /* ログ（見出し付き2次元配列）に今日の行を入れる／差し替える。行番号(0始まり)を返す */
+  function upsertLog(values, row) {
+    const rows = (values || []).slice(1);
+    const i = rows.findIndex(v => readDay(v[0]) === row[0]);
+    return i >= 0 ? i + 1 : Math.max(1, (values || []).length);
+  }
+  function readDay(v) {
+    if (typeof v === "number" && isFinite(v)) {
+      const d = new Date(Math.round((v - 25569) * 86400000));
+      return d.getUTCFullYear() + "/" + pad(d.getUTCMonth() + 1) + "/" + pad(d.getUTCDate());
+    }
+    const d = parseStamp(v);
+    return d ? dayKey(d) : str(v);
+  }
+
+  return {
+    SHEET, LOG_SHEET, BUG_SHEET, HEADER_ROWS, COL, HIDDEN_COL0, STEPS, HIDDEN_HEADERS, LOG_HEADERS,
+    str, fmtDate, dayKey, readStamp, parseStamp, colLetter, addr, readDay,
+    parseCell, formatCell, stateLabel, stateLabelFull, buildModel, isRegression, reconcile, planChange, commentText,
+    stats, filterRows, filterUnits, bugIdsInUse, parseBugs, bugChoices, logRow, upsertLog,
+  };
+});

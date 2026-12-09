@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-20",
+  "updated": "2026-12-09",
   "sections": [
     {
       "title": "ツール",
@@ -35,6 +35,12 @@
           "label": "週次状況",
           "icon": "",
           "url": "https://ymatsuda-cmyk.github.io/tools/addin/weekly/"
+        },
+        {
+          "id": "status_ag49",
+          "label": "進捗（AG-49）",
+          "icon": "",
+          "url": "https://ymatsuda-cmyk.github.io/tools/addin/status_ag49/"
         }
       ]
     },
