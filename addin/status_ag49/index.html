@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0">
   <title>進捗（AG-49）</title>
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-  <link rel="stylesheet" href="style.css?v=rev_20261209_a">
+  <link rel="stylesheet" href="style.css?v=rev_20261209_e">
 </head>
 <body>
 
@@ -26,26 +26,31 @@
     <button class="icon-btn" title="ダッシュボード" aria-label="ダッシュボードを開く" onclick="openDashboard()">
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 13V8M7 13V3M11 13V6M1.5 13.5h13" stroke-linecap="round"/></svg>
     </button>
+    <button class="icon-btn" title="解消確認（バグ別）" aria-label="解消確認（バグ別）" onclick="openVerify()">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2.5 8.5l3 3 8-8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
     <button class="btn-primary sm" onclick="openBulk()">一括変更</button>
   </div>
 
-  <div class="summary" id="summary"></div>
+  <div class="summary">
+    <label class="cust-pick">顧客名<select id="f-cust"></select></label>
+    <div class="sum-graph" id="summary"></div>
+  </div>
 
   <div class="filters">
     <div class="grid2">
-      <label>顧客名<select id="f-cust"></select></label>
       <label>様式ID<select id="f-form"></select></label>
-      <label>商品名<input id="f-text" type="search" placeholder="例：ハモン"></label>
       <label>バグID<select id="f-bug"></select></label>
+      <label class="span2">商品名<input id="f-text" type="search" placeholder="例：ハモン"></label>
     </div>
     <div class="chip-label">工程別NG（タップで絞り込み）</div>
     <div class="chips" id="f-chips"></div>
   </div>
 
-  <div class="count-line"><span id="list-count"></span><button class="link-btn" onclick="clearFilters()">条件クリア</button></div>
+  <div class="count-line"><span id="list-count"></span><span class="mini-seg" id="list-mode"></span><button class="link-btn" onclick="clearFilters()">条件クリア</button></div>
   <div class="scroll" id="list-scroll">
     <div class="table-box" id="list-table"></div>
-    <div class="legend">数字＝バグID ・ 赤枠＝OKからNGに戻ったセル（↘OK→NG で絞り込み） ・ 薄字＝同じ帳票の値（様式〜予定は帳票単位）<br>セルをクリック → 変更と履歴</div>
+    <div class="legend">数字＝バグID（NG1+＝複数） ・ 赤枠＝OKからNGに戻ったセル（↘OK→NG で絞り込み）<br>様式〜予定は帳票の行、商品名・個数は商品の行。帳票は▸で開閉、閉じると商品名・個数をまとめて表示（1つでもNG→NG、すべてOK→OK、他は未）<br>セルをクリック → 変更と履歴</div>
   </div>
 </div>
 
@@ -76,6 +81,21 @@
   <div class="panel" id="bulk-panel" hidden></div>
 </div>
 
+<!-- ===== ⑥ 解消確認（バグ別） ===== -->
+<div class="view" id="view-verify" hidden>
+  <div class="header">
+    <button class="icon-btn" title="戻る" aria-label="戻る" onclick="closeVerify()">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M10 3L5 8l5 5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <div class="title-wrap"><span class="title" id="v-title">解消確認（バグ別）</span><span class="sub" id="v-sub"></span></div>
+  </div>
+  <div class="scroll" id="verify-scroll"><div id="verify-body"></div></div>
+  <div class="vfoot" id="verify-foot" hidden>
+    <label class="fld">コメントに残す文（毎回同じ・変えられます）<input id="verify-reason"></label>
+    <span class="muted" style="font-size:10px">「OK」はこのバグをセルから外す操作です。他のバグが残ればNGのまま（例 NG（1,3）→ NG（1））、無くなればOKになります。押すとすぐ書き込みます。</span>
+  </div>
+</div>
+
 <!-- ===== ③ セル詳細 ===== -->
 <div class="sheet-backdrop" id="sheet-backdrop" hidden onclick="closeCell()"></div>
 <div class="sheet" id="cell-sheet" hidden role="dialog" aria-modal="true" aria-labelledby="cell-title"></div>
@@ -88,7 +108,7 @@
   <iframe id="dash-frame" title="ダッシュボード"></iframe>
 </div>
 
-<script src="core.js?v=rev_20261209_a"></script>
-<script src="progress.js?v=rev_20261209_a"></script>
+<script src="core.js?v=rev_20261209_e"></script>
+<script src="progress.js?v=rev_20261209_e"></script>
 </body>
 </html>
