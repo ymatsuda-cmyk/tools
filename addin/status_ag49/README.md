@@ -63,8 +63,8 @@ A列 ID・B列 タイトル・C列 状況・E列 担当者・H列 発生起因�
 
 ## デプロイ
 
-1. `progress/` フォルダを `tools/addin/progress/` に配置（GitHub Pages）
-2. `tools/addin/common/menu.json` に `id: progress` を追加済み（他アドインのメニューにも表示されます）
+1. `status_ag49/` フォルダを `tools/addin/status_ag49/` に配置（GitHub Pages）
+2. `tools/addin/common/menu.json` に `id: status_ag49` を追加済み（他アドインのメニューにも表示されます）
 3. 単体で使う場合は `manifest.xml` をサイドロード
 
 ## 動作要件

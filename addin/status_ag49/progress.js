@@ -671,7 +671,7 @@ function openMenu() {
         SlideMenu.init({
           appName: "進捗（AG-49）",
           version: APP_VERSION,
-          currentId: "progress",
+          currentId: "status_ag49",
           menuUrl: COMMON_BASE + "/menu.json",
           localItems: [
             { section: "操作" },

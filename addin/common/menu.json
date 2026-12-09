@@ -37,10 +37,10 @@
           "url": "https://ymatsuda-cmyk.github.io/tools/addin/weekly/"
         },
         {
-          "id": "progress",
+          "id": "status_ag49",
           "label": "進捗（AG-49）",
           "icon": "",
-          "url": "https://ymatsuda-cmyk.github.io/tools/addin/progress/"
+          "url": "https://ymatsuda-cmyk.github.io/tools/addin/status_ag49/"
         }
       ]
     },
