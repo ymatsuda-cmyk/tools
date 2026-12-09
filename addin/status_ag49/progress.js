@@ -14,7 +14,7 @@
  * ============================================================ */
 "use strict";
 
-const APP_VERSION = "rev_20261209_d";
+const APP_VERSION = "rev_20261209_e";
 const C = window.ProgressCore;
 const COMMON_BASE = "https://ymatsuda-cmyk.github.io/tools/addin/common";
 const LOG_KEEP_DAYS = 60;      // ダッシュボードに送る日次ログの日数
@@ -54,7 +54,7 @@ async function init() {
 function bindStatic() {
   if (bindStatic.done) return; bindStatic.done = true;
   const on = (id, ev, fn) => document.getElementById(id).addEventListener(ev, fn);
-  on("f-cust", "change", e => { listF.cust = e.target.value; renderList(); });
+  on("f-cust", "change", e => { listF.cust = e.target.value; renderSummary(); renderList(); });
   on("f-form", "change", e => { listF.form = e.target.value; renderList(); });
   on("f-bug", "change", e => { listF.bug = e.target.value; renderList(); });
   on("f-text", "input", e => { listF.text = e.target.value; renderList(); });
@@ -328,13 +328,20 @@ function renderAll() {
   if (cellUnitId) renderCell();
 }
 
+/* 顧客名で絞った範囲（グラフ・工程別NGの件数に使う） */
+function custScope() {
+  const c = listF.cust;
+  if (!c) return model;
+  return { units: model.units.filter(u => u.cust === c), groups: model.groups.filter(g => g.cust === c), rows: model.rows.filter(r => r.cust === c) };
+}
 function renderSummary() {
-  const s = C.stats(model).total;
+  const s = C.stats(custScope()).total;
   document.getElementById("sub-label").textContent = "シート：" + C.SHEET + " ・ " + APP_VERSION;
   const okW = s.total ? s.ok / s.total * 100 : 0, ngW = s.total ? s.ng / s.total * 100 : 0;
   document.getElementById("summary").innerHTML =
-    `<div class="line"><b>全体 ${s.rate}%</b><span class="muted">OK ${s.ok} ・ NG ${s.ng} ・ 未 ${s.none}（${s.total}チェック）</span></div>` +
-    `<div class="bar" role="img" aria-label="OK ${s.ok}、NG ${s.ng}、未 ${s.none}"><div class="ok" style="width:${okW}%"></div><div class="ng" style="width:${ngW}%"></div></div>`;
+    `<div class="line"><b>${listF.cust ? "" : "全体 "}${s.rate}%</b><span class="muted">OK ${s.ok} ・ NG ${s.ng} ・ 未 ${s.none}</span></div>` +
+    `<div class="bar" role="img" aria-label="${esc(listF.cust || "全体")} OK ${s.ok}、NG ${s.ng}、未 ${s.none}"><div class="ok" style="width:${okW}%"></div><div class="ng" style="width:${ngW}%"></div></div>` +
+    `<div class="sum-sub muted">${esc(listF.cust || "すべての顧客")} ・ 帳票${s.docs}・商品${s.items}・${s.total}チェック</div>`;
 }
 
 function uniq(a) { return Array.from(new Set(a.filter(x => x !== ""))); }
@@ -363,7 +370,7 @@ function fillSelects() {
 }
 
 function renderChips() {
-  const st = C.stats(model);
+  const st = C.stats(custScope());
   let h = `<button class="chip reg${listF.reg ? " on" : ""}" data-act="reg" aria-pressed="${listF.reg}">↘OK→NG ${st.total.reg}</button>`;
   C.STEPS.forEach((s, i) => {
     const on = listF.ngSteps.indexOf(s.key) >= 0, n = st.steps[i].ng;
@@ -488,7 +495,7 @@ function renderList() {
 function clearFilters() {
   listF = { cust: "", form: "", text: "", bug: "", ngSteps: [], reg: false };
   focusRowId = null;
-  fillSelects(); renderList();
+  fillSelects(); renderSummary(); renderList();
 }
 
 /* ============================================================
@@ -948,7 +955,7 @@ function jumpToUnit(id) {
   showView("view-list");
   listF = { cust: u.cust, form: "", text: "", bug: "", ngSteps: [], reg: false };
   focusRowId = u.row.id;
-  fillSelects(); renderList();
+  fillSelects(); renderSummary(); renderList();
   openCell(id);
 }
 

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0">
   <title>進捗（AG-49）</title>
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-  <link rel="stylesheet" href="style.css?v=rev_20261209_d">
+  <link rel="stylesheet" href="style.css?v=rev_20261209_e">
 </head>
 <body>
 
@@ -32,14 +32,16 @@
     <button class="btn-primary sm" onclick="openBulk()">一括変更</button>
   </div>
 
-  <div class="summary" id="summary"></div>
+  <div class="summary">
+    <label class="cust-pick">顧客名<select id="f-cust"></select></label>
+    <div class="sum-graph" id="summary"></div>
+  </div>
 
   <div class="filters">
     <div class="grid2">
-      <label>顧客名<select id="f-cust"></select></label>
       <label>様式ID<select id="f-form"></select></label>
-      <label>商品名<input id="f-text" type="search" placeholder="例：ハモン"></label>
       <label>バグID<select id="f-bug"></select></label>
+      <label class="span2">商品名<input id="f-text" type="search" placeholder="例：ハモン"></label>
     </div>
     <div class="chip-label">工程別NG（タップで絞り込み）</div>
     <div class="chips" id="f-chips"></div>
@@ -106,7 +108,7 @@
   <iframe id="dash-frame" title="ダッシュボード"></iframe>
 </div>
 
-<script src="core.js?v=rev_20261209_d"></script>
-<script src="progress.js?v=rev_20261209_d"></script>
+<script src="core.js?v=rev_20261209_e"></script>
+<script src="progress.js?v=rev_20261209_e"></script>
 </body>
 </html>
