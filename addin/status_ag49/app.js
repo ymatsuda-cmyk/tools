@@ -1,0 +1,715 @@
+/* ============================================================
+ * 進捗（AG-49）アドイン app.js — 画面（履歴・進捗・割り当て・バグ対応・JSON取込）
+ * 画面はモック「（AG-49） 進捗管理について」と同じ。データは Store（store.js）経由でシートに記録する。
+ * ============================================================ */
+(function(){
+"use strict";
+const APP_VERSION="rev_20261210_a";
+const COMMON_BASE="https://ymatsuda-cmyk.github.io/tools/addin/common";
+const {STEPS,SH,str,nowText,dayText}=Store;
+let DOCS=[],OWNERS=[];
+let S={cells:[],rounds:[],links:[],bugs:[],view:"progress",loading:true};
+const EMPTY_ROUND={no:0,ts:"",v:{},d:{}};
+const LS_USER="ag49.user";
+function lsGet(k){try{return localStorage.getItem(k)||"";}catch(e){return "";}}
+function lsSet(k,v){try{localStorage.setItem(k,v);}catch(e){}}
+function fresh(){
+  return {cells:[],view:"progress",cust:"",chips:{},pf:"all",pfng:"all",apick:false,sel:new Set(),acols:new Set(),af:{cust:"",form:"",bug:"",only:"un",text:""},bcols:new Set(),asheet:null,hround:null,hchg:false,hmet:"ng",hstep:"",htab:"round",bsel:new Set(),bug:null,newBug:false,btab:"open",bf:{owner:"",bug:"",cust:"",form:""},toast:"",lastResult:null,
+    rounds:[],cmp:true,bugs:[],links:[],orphans:[],imp:null,busy:0,err:"",user:lsGet(LS_USER),pick:false,dirtyBugs:new Set(),shown:{},pos:{}};
+}
+
+/* ---------------- 参照 ---------------- */
+const cur=()=>S.rounds[S.rounds.length-1]||EMPTY_ROUND;
+const val=id=>cur().v[id]||"";
+const cellBy=id=>S.cells.find(c=>c.id===id);
+const docOf=c=>DOCS[c.g];
+const stepOf=k=>STEPS.find(s=>s.k===k);
+const linksOf=id=>S.links.filter(l=>l.cell===id);
+const bugOf=id=>S.bugs.find(b=>b.id===id)||{id,title:"（バグシートにありません）",status:"",owner:"",cause:""};
+function judgeTip(id,v,ri){const c=cellBy(id),d=(S.rounds[ri]&&S.rounds[ri].d[id])||{},L=[];
+  if(c.item!==null)L.push(["名称",d.name||DOCS[c.g].items[c.item]]);
+  L.push(["正解",d.ans||"—"],["結果",v?(d.res||"—"):"（判定なし）"]);
+  return L.map(([k,x])=>k+"\t"+x).join("\n");}
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const prodOf=c=>c.item===null?`文書内${docOf(c).items.length}商品`:docOf(c).items[c.item];
+/* セルの表示状態 */
+function stateOf(id){
+  const v=val(id),L=linksOf(id).filter(l=>l.st!=="完了");
+  if(v==="OK"){
+    if(L.some(l=>l.st==="未対応"||l.st==="再発")) return {k:"left",t:"OK!"};
+    if(linksOf(id).some(l=>l.st==="完了")) return {k:"done",t:"OK✓"};
+    return {k:"ok",t:"OK"};
+  }
+  if(v==="NG"){
+    const ids=L.map(l=>l.bug).sort((a,b)=>a-b).join(",");
+    if(!L.length) return {k:"un",t:"NG"};
+    if(L.some(l=>l.st==="再発")) return {k:"recur",t:"再発"};
+    if(L.every(l=>l.st==="対応済み")) return {k:"wait",t:"NG"+ids};
+    return {k:"ng",t:"NG"+ids};
+  }
+  return {k:"none",t:"未"};
+}
+const CLS={ok:"c-ok",ng:"c-ng",un:"c-un",wait:"c-wait",done:"c-done",recur:"c-recur",left:"c-left",none:""};
+function counts(cust){
+  const cs=S.cells.filter(c=>!cust||docOf(c).cust===cust);
+  const r={all:cs.length,ok:0,ng:0,none:0,un:0,wait:0,recur:0,left:0,chg:0,ngDone:0,ngTodo:0};
+  const prev=S.rounds.length>1?S.rounds[S.rounds.length-2].v:{};
+  cs.forEach(c=>{const v=val(c.id),st=stateOf(c.id).k;if(v==="OK")r.ok++;else if(v==="NG")r.ng++;else r.none++;
+    if(v==="NG"){if(st==="wait")r.ngDone++;else r.ngTodo++;}if(st==="un")r.un++;if(st==="wait")r.wait++;if(st==="recur")r.recur++;if(st==="left")r.left++;if((prev[c.id]||"")!==v)r.chg++;});
+  return r;
+}
+
+/* ---------------- 読み込み ---------------- */
+const nint=v=>{const n=parseInt(Store.str(v),10);return isNaN(n)?0:n;};
+function linkFromRow(r,kidx){
+  const key=Store.keyFromParts(r[1],r[2],r[3],r[4],r[5]),cell=kidx[key];
+  return {bug:nint(r[0]),cell:cell||null,key,st:str(r[6])||"未対応",at:str(r[7]),by:str(r[8]),fixedAt:str(r[9]),fixedBy:str(r[10]),doneAt:str(r[11]),doneRound:nint(r[12])||"",recurRound:nint(r[13])||"",upd:str(r[14])};
+}
+function linkToRow(l){const p=l.key.split("\u0001");return [l.bug,p[0],p[1],p[2],p[3],p[4],l.st,l.at,l.by,l.fixedAt,l.fixedBy,l.doneAt,l.doneRound,l.recurRound,l.upd];}
+function readBugs(vals){
+  const out=[];
+  for(let r=Store.BUG_HEADER_ROWS;r<vals.length;r++){const v=vals[r]||[];const id=nint(v[0]);if(!id)continue;
+    const cause=str(v[7]);const st=Store.stepByLabel(cause);
+    out.push({id,title:str(v[1]),status:str(v[2]),owner:str(v[4]),cause:st?st.l:cause,row:r});}
+  return out;
+}
+async function load(){
+  const keepView=S.view,keepUser=S.user;
+  S=fresh();S.view=keepView&&keepView!=="import"&&keepView!=="result"?keepView:"progress";S.user=keepUser||S.user;S.loading=true;render();
+  try{
+    let raw=await Store.loadAll();
+    if(!raw.exists.prog){S.loading=false;S.err=`「${SH.prog}」シートがありません。A〜D列（顧客名・文書ID・様式ID・名称）を準備してから開いてください。`;render();return;}
+    if(!raw.exists.round||!raw.exists.judge||!raw.exists.link||!raw.exists.op){await migrate(raw);raw=await Store.loadAll();}
+    apply(raw);
+    S.loading=false;
+    if(!S.user)S.pick=true;
+    render();
+  }catch(e){S.loading=false;S.err="読み込みに失敗しました："+(e&&e.message||e);render();}
+}
+function apply(raw){
+  const V=raw.values;
+  const model=Store.buildModel(V.prog||[]);
+  S.model=model;DOCS=model.docs;S.cells=model.cells;
+  const kidx=Store.keyIndex(model);S.kidx=kidx;
+  // バグ
+  const bv=V.bug||[];S.bugs=readBugs(bv);
+  const e3=str((bv[2]||[])[4]);OWNERS=e3?e3.split(/[\/／]/).map(x=>x.trim()).filter(Boolean):[];
+  if(!OWNERS.length)OWNERS=[...new Set(S.bugs.map(b=>b.owner).filter(Boolean))];
+  S.pos.bugNext=Math.max(Store.BUG_HEADER_ROWS,lastRowWith(bv,0)+1);
+  // 回次
+  const rv=V.round||[];S.rounds=[];S.pos.roundRow={};
+  for(let r=1;r<rv.length;r++){const v=rv[r]||[];const no=nint(v[0]);if(!no)continue;
+    S.rounds.push({no,ts:str(v[1]),at:str(v[2]),by:str(v[3]),file:str(v[4]),version:str(v[5]),re:nint(v[6]),same:str(v[7])==="○",v:{},d:{},
+      res:{done:nint(v[12]),recur:nint(v[13]),left:nint(v[14]),newng:nint(v[15]),skip:nint(v[16])}});S.pos.roundRow[no]=r;}
+  S.rounds.sort((a,b)=>a.no-b.no);
+  S.pos.roundNext=Math.max(1,lastRowWith(rv,0)+1);
+  // 判定
+  const jv=V.judge||[];const byNo={};S.rounds.forEach(x=>byNo[x.no]=x);S.pos.judgeStart={};
+  for(let r=1;r<jv.length;r++){const v=jv[r]||[];const no=nint(v[0]);if(!no)continue;
+    if(S.pos.judgeStart[no]===undefined)S.pos.judgeStart[no]=r;
+    const rd=byNo[no];if(!rd)continue;const id=kidx[Store.keyFromParts(v[1],v[2],v[3],v[4],v[5])];if(!id)continue;
+    const jj=str(v[6]).toUpperCase();rd.v[id]=jj==="OK"||jj==="NG"?jj:"";rd.d[id]={res:str(v[7]),ans:str(v[8]),name:str(v[9]),model:str(v[10])};}
+  S.pos.judgeNext=Math.max(1,lastRowWith(jv,0)+1);
+  // 割当
+  const lv=V.link||[];S.links=[];S.orphans=[];
+  for(let r=1;r<lv.length;r++){const v=lv[r]||[];if(!nint(v[0]))continue;const l=linkFromRow(v,kidx);if(l.cell)S.links.push(l);else S.orphans.push(l);}
+  S.pos.linkCount=S.links.length+S.orphans.length;
+  // 操作
+  S.pos.opNext=Math.max(1,lastRowWith(V.op||[],0)+1);
+  // _log
+  S.logVals=V.log||[];S.logExists=!!raw.exists.log;
+  // 進捗_AG-49 の今の表示（書き込みは変わったセルだけにする）
+  const pv=V.prog||[];S.shown={};S.cells.forEach(c=>{S.shown[c.id]={text:str((pv[c.r]||[])[c.c]),fill:"?"};});
+}
+function lastRowWith(vals,col){for(let r=vals.length-1;r>=0;r--){if(str((vals[r]||[])[col]))return r;}return 0;}
+/* はじめて開いたとき：今のシートの値を回次1・バグIDを割当として取り込み、見出しを新しい呼び方に */
+async function migrate(raw){
+  const V=raw.values,model=Store.buildModel(V.prog||[]),now=nowText(),user=S.user||"（移行）";
+  await Excel.run(async ctx=>{
+    const wss=ctx.workbook.worksheets,ws={};
+    ["round","judge","link","op"].forEach(k=>{ws[k]=raw.exists[k]?wss.getItem(SH[k]):Store.addHiddenSheet(ctx,k);});
+    if(!raw.exists.log){ws.log=Store.addHiddenSheet(ctx,"log");}
+    const prog=wss.getItem(SH.prog),pv=V.prog||[];
+    const opRow=raw.exists.op?lastRowWith(V.op||[],0)+1:1,notes=[];
+    if(!raw.exists.round&&!raw.exists.judge){
+      const jr=[],lr=[];let any=false;
+      model.cells.forEach(c=>{const p=Store.parseCell((pv[c.r]||[])[c.c]);const k=Store.keyOfCell(model,c).split("\u0001");
+        if(p.v)any=true;jr.push([1,k[0],k[1],k[2],k[3],k[4],p.v,"","","",""]);
+        if(!raw.exists.link)p.bugs.forEach(b=>lr.push([b,k[0],k[1],k[2],k[3],k[4],"未対応",now,"（移行）","","","","","",now]));});
+      if(any){
+        Store.writeRows(ws.judge,1,jr,Store.HEAD.judge.length);
+        const ok=jr.filter(r=>r[6]==="OK").length,ng=jr.filter(r=>r[6]==="NG").length;
+        Store.writeRows(ws.round,1,[[1,"",now,user,"（移行：シートの値）","",0,"",ok,ng,jr.length-ok-ng,0,0,0,0,0,0]],Store.HEAD.round.length);
+        notes.push(`回次1＝シートの値（${jr.length}セル）`);
+      }
+      if(lr.length){Store.writeRows(ws.link,1,lr,Store.HEAD.link.length);notes.push(`割当${lr.length}件`);}
+    }
+    // 古い非表示列（AA〜AR：最終OK日時・OK→NG日時・解消済みバグID）は使わないので消す
+    const last=Math.max(pv.length,3);
+    prog.getRange("AA1:AR"+last).clear("Contents");
+    // 見出しを新しい呼び方に
+    const h1=pv[0]||[],h2=pv[1]||[];
+    if(str(h1[1])==="帳票ID")prog.getRange("B1").values=[["文書ID"]];
+    if(str(h2[3])==="商品名"||!str(h2[3]))prog.getRange("D2").values=[["名称"]];
+    prog.getRange("E2:J2").values=[STEPS.map(s=>s.l)];
+    // バグシート H3（発生起因の選択肢）
+    const bv=V.bug||[];
+    if(raw.exists.bug){const h3=str((bv[2]||[])[7]);if(!h3||/様式判定|取引先|出荷予定|商品名|個数/.test(h3))wss.getItem(SH.bug).getRange("H3").values=[["様式/顧客/出荷先/納期/商品/数量"]];}
+    Store.writeRows(ws.op,opRow,[[now,user,"（自動）","移行","","","",model.cells.length,"",1,"新しい記録シートを作成。"+notes.join("・")+"。非表示列AA〜ARを削除、見出しを新しい呼び方に"]],Store.HEAD.op.length);
+    await ctx.sync();
+  });
+}
+
+/* ---------------- 記録（シートへの書き込み） ---------------- */
+/* 進捗_AG-49 のセルの表示：OK / OK（2）＝要確認 / NG / NG（1,3） / 空欄 */
+function displayOf(id){
+  const v=val(id),st=stateOf(id).k,open=linksOf(id).filter(l=>l.st!=="完了").map(l=>l.bug).sort((a,b)=>a-b);
+  const ids=[...new Set(open)].join(",");
+  const text=v==="OK"?(st==="left"?`OK（${ids}）`:"OK"):v==="NG"?(ids?`NG（${ids}）`:"NG"):"";
+  return {text,fill:Store.FILL[st]||"",red:st==="recur"};
+}
+function progChanges(all){
+  const out=[];
+  S.cells.forEach(c=>{const d=displayOf(c.id),o=S.shown[c.id]||{};
+    if(all||o.text!==d.text||o.fill!==d.fill||o.red!==d.red){out.push({r:c.r,c:c.c,text:d.text,fill:d.fill,red:d.red});S.shown[c.id]=d;}});
+  return out;
+}
+const cellKeys=ids=>ids.map(id=>Store.keyText(Store.keyOfCell(S.model,cellBy(id)))).join(";");
+function opRow(m){return [nowText(),S.user,m.screen||"",m.op||"",m.bug==null?"":m.bug,m.from==null?"":m.from,m.to==null?"":m.to,m.count==null?(m.cells||[]).length:m.count,cellKeys(m.cells||[]),cur().no||"",m.note||""];}
+function linkRows(){return S.links.concat(S.orphans).map(linkToRow);}
+function writeCommon(ctx,m,allProg){
+  const wss=ctx.workbook.worksheets;
+  // 割当（全体を書き直す）
+  const lws=wss.getItem(SH.link),rows=linkRows(),n=Store.HEAD.link.length;
+  Store.writeRows(lws,1,rows,n);
+  if(S.pos.linkCount>rows.length)Store.clearRows(lws,1+rows.length,S.pos.linkCount-rows.length,n);
+  S.pos.linkCount=rows.length;
+  // 進捗_AG-49（変わったセルだけ）
+  Store.writeProg(wss.getItem(SH.prog),progChanges(allProg));
+  // バグ（起票・状況）
+  const bws=wss.getItem(SH.bug),today=dayText();
+  S.bugs.forEach(b=>{
+    if(b.isNew){b.row=S.pos.bugNext++;bws.getRangeByIndexes(b.row,0,1,9).values=[[b.id,b.title,b.status,today,"",today,S.user,b.cause,b.docId||""]];b.isNew=false;}
+    else if(S.dirtyBugs.has(b.id)){bws.getCell(b.row,2).values=[[b.status]];bws.getCell(b.row,3).values=[[today]];}
+  });
+  S.dirtyBugs.clear();
+  // 操作
+  if(m){Store.writeRows(wss.getItem(SH.op),S.pos.opNext,[opRow(m)],Store.HEAD.op.length);S.pos.opNext++;}
+}
+let chain=Promise.resolve();
+function commit(m){
+  if(!S.user){S.pick=true;render();}
+  S.busy++;render();
+  chain=chain.then(()=>Excel.run(async ctx=>{writeCommon(ctx,m,false);await ctx.sync();}))
+    .catch(e=>{S.err="シートへの書き込みに失敗しました："+(e&&e.message||e)+"。「再読み込み」でシートの内容に戻してください。";})
+    .then(()=>{S.busy--;render();});
+  return chain;
+}
+function needUser(){if(S.user)return false;S.pick=true;render();return true;}
+
+/* ---------------- 描画 ---------------- */
+const pane=document.getElementById("pane");
+const ICON={menu:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12" stroke-linecap="round"/></svg>',
+  reload:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 1.5v3h-3" stroke-linecap="round" stroke-linejoin="round"/></svg>'};
+function render(){
+  if(S.loading||!S.model){pane.innerHTML=(S.err?`<div class="msg err">${esc(S.err)}</div><div class="sec"><button class="btn" data-act="reload">再読み込み</button></div>`:`<div class="empty">読み込み中…</div>`)+`<div class="ver">${APP_VERSION}</div>`;return;}
+  const v=S.view;
+  let h="";
+  if(v==="history")h=vHistory();else if(v==="progress")h=vProgress();else if(v==="import")h=vImport();else if(v==="result")h=vResult();else if(v==="assign")h=vAssign();else h=vBugs();
+  const un=counts("").un, open=S.links.filter(l=>(l.st==="未対応"||l.st==="再発")&&val(l.cell)!=="OK").length;
+  const tab=(k,l,n)=>`<button data-act="tab" data-v="${k}" aria-current="${(v===k)||(k==="progress"&&(v==="import"||v==="result"))}">${l}${n?`<span class="cnt">${n}</span>`:""}</button>`;
+  // 同じ画面の再描画ではスクロール位置を保つ（画面やタブが変わったときだけ先頭へ）
+  const key=v+"|"+(v==="bugs"?S.btab:v==="history"?S.htab:""),same=key===render.key;
+  const keep=same?[...pane.querySelectorAll(".body,.blist,.sheet>div")].map(el=>el.scrollTop):[];
+  render.key=key;
+  const err=S.err?`<div class="msg err" role="alert" style="margin:6px 12px">${esc(S.err)} <button class="btn" data-act="errclose" style="height:26px;margin-left:6px">閉じる</button></div>`:"";
+  pane.innerHTML=(S.busy?`<div class="busy" aria-label="保存中"></div>`:"")+h+err+`<nav class="tabbar">${tab("history","履歴")}${tab("progress","進捗")}${tab("assign","割り当て",un)}${tab("bugs","バグ対応",open)}</nav>`+(S.asheet?vAsheet():"")+(S.pick?vPick():"")+(S.toast?`<div class="toast" role="status" style="display:flex;gap:8px;align-items:center"><span style="flex:1">${esc(S.toast)}</span>${S.toastUndo&&S.undo?`<button data-act="undo" style="background:none;border:1px solid #fff6;color:#fff;border-radius:6px;padding:4px 10px;font:inherit;cursor:pointer">元に戻す</button>`:""}</div>`:"");
+  if(same)pane.querySelectorAll(".body,.blist,.sheet>div").forEach((el,i)=>{if(keep[i]!=null)el.scrollTop=keep[i];});
+}
+function head(t,sub,back){
+  const right=`<div class="ibs"><button class="who${S.user?"":" none"}" data-act="who" title="操作者（シートに記録する名前）">${S.user?esc(S.user):"担当者を選ぶ"}</button><button class="ib" data-act="reload" title="再読み込み" aria-label="再読み込み">${ICON.reload}</button></div>`;
+  return `<div class="ph">${back?`<button class="ib" data-act="tab" data-v="${back}" aria-label="戻る">‹</button>`:`<button class="ib" data-act="menu" aria-label="メニュー" title="メニュー">${ICON.menu}</button>`}<div class="t"><b>${t}</b><small>${sub}</small></div>${right}</div>`;}
+/* 操作者の選択（バグシート E3 を「/」で区切った名前） */
+function vPick(){
+  return `<div class="sheet" data-act="closepick"><div data-stop="1"><div style="display:flex;gap:8px;align-items:center"><b style="flex:1">操作者を選んでください</b>${S.user?`<button class="ib" data-act="closepick" aria-label="閉じる">✕</button>`:""}</div>
+   <small style="color:var(--sub)">割り当て・対応済み・取込などの記録に残す名前です（バグシート E3 の担当者）。次回からはこの名前を使います。</small>
+   <div class="blist" role="listbox" aria-label="操作者">${OWNERS.length?OWNERS.map(n=>`<button role="option" aria-selected="${S.user===n}" data-act="setuser" data-k="${esc(n)}"><span style="flex:1">${esc(n)}</span></button>`).join(""):`<div class="empty">バグシートの E3 に担当者がありません（例：紺谷/小川）</div>`}</div></div></div>`;
+}
+/* 共通メニュー（☰） */
+let menuReady=null;
+function openMenu(){
+  if(!menuReady){menuReady=new Promise((resolve,reject)=>{const s=document.createElement("script");s.src=COMMON_BASE+"/slide-menu.js";
+    s.onload=()=>{try{SlideMenu.init({appName:"進捗（AG-49）",version:APP_VERSION,currentId:"status_ag49",menuUrl:COMMON_BASE+"/menu.json",
+      localItems:[{section:"操作"},{label:"再読み込み",icon:"🔄",onClick:()=>load()},{label:"JSON取込",icon:"📥",onClick:()=>{S.view="import";render();}},{label:"操作者を変える",icon:"👤",onClick:()=>{S.pick=true;render();}}]});resolve();}catch(e){reject(e);}};
+    s.onerror=e=>{menuReady=null;reject(e);};document.head.appendChild(s);});}
+  menuReady.then(()=>SlideMenu.open()).catch(()=>{menuReady=null;toast("メニューの読み込みに失敗しました。通信環境をご確認ください。");});
+}
+
+/* 一覧（顧客 → 様式ID → 文書ID → 商品）。進捗・割り当て・バグ対応で共通
+   o = { cols, hit(id)→bool, td(id)→html, cust, form, allItems } */
+/* 一覧（顧客 → 様式ID → 文書ID → 商品）。進捗・割り当て・バグ対応で共通
+   o = { cols, hit(id)→bool, td(id)→html, cust, form, allItems } */
+function grid(o){
+  const cols=o.cols,custs=[...new Set(DOCS.map(d=>d.cust))];
+  let body="";
+  custs.filter(cu=>!o.cust||cu===o.cust).forEach(cu=>{
+    let cpart="";
+    const forms=[...new Set(DOCS.filter(d=>d.cust===cu).map(d=>d.form))].sort((a,b)=>(+a-+b)||String(a).localeCompare(String(b)));
+    forms.filter(f=>!o.form||f===o.form).forEach(fm=>{
+      let fpart="";
+      DOCS.forEach((d,gi)=>{
+        if(d.cust!==cu||d.form!==fm)return;
+        const ids=S.cells.filter(c=>c.g===gi&&cols.some(s=>s.k===c.step)).map(c=>c.id);
+        if(!ids.some(o.hit))return;
+        fpart+=`<tr class="dc"><th class="nm" scope="row">文書${esc(d.doc)}<small style="color:var(--sub);font-weight:400"> ・ ${d.items.length}商品</small></th>${cols.map(s=>s.doc?o.td(`${d.key}-${s.k}`):"<td></td>").join("")}</tr>`;
+        const itemCols=cols.filter(s=>!s.doc);
+        if(itemCols.length)d.items.forEach((it,ii)=>{
+          if(!o.allItems&&!itemCols.some(s=>o.hit(`${d.key}-${s.k}${ii}`)))return;
+          fpart+=`<tr class="it"><th class="nm" scope="row" title="${esc(it)}">${esc(it)}</th>${cols.map(s=>s.doc?"<td></td>":o.td(`${d.key}-${s.k}${ii}`)).join("")}</tr>`;
+        });
+      });
+      if(fpart)cpart+=`<tr class="fm"><th colspan="${cols.length+1}">様式${fm}</th></tr>`+fpart;
+    });
+    if(cpart)body+=`<tr class="cu"><th colspan="${cols.length+1}">${esc(cu)}</th></tr>`+cpart;
+  });
+  if(!body)return `<div class="empty">条件に合うものはありません</div>`;
+  return `<table class="t"><thead><tr><th class="nm" style="width:${cols.length<=2?50:37}%">文書／名称</th>${cols.map(s=>`<th>${s.s}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table>`;
+}
+function stepChips(set){
+  return `<div style="font-size:11px;color:var(--sub);margin-top:2px">工程（1つ選ぶとその工程だけ表示）</div><div style="display:flex;flex-wrap:wrap;gap:4px"><button class="chip" data-act="scol" data-k="" aria-pressed="${!set.size}">すべて</button>${STEPS.map(s=>`<button class="chip" data-act="scol" data-k="${s.k}" aria-pressed="${set.has(s.k)}">${s.l}</button>`).join("")}</div>`;
+}
+function vProgress(){
+  const r=cur(),c=counts(S.cust),k=counts("");
+  const custs=[...new Set(DOCS.map(d=>d.cust))];
+  const rate=c.all?Math.round(c.ok/c.all*100):0;
+  const w=n=>(c.all?n/c.all*100:0).toFixed(1)+"%";
+  const pchip=(act,key,l,n,on)=>`<button class="chip" data-act="${act}" data-k="${key}" aria-pressed="${on}">${l}${n==null?"":" "+n}</button>`;
+  let h=head("進捗（AG-49）",`シート：${SH.prog} ・ ${APP_VERSION}`)+
+   `<div class="round"><div class="r"><small>回次</small>${S.rounds.length?`<b>回次${r.no}（最新）</b><small>更新日時 ${tsLong(r.ts)}${r.re?` ・ 再反映 ${r.re}回`:""}${r.same?" ・ ＝前回と同じ内容":""}</small>`:`<b>まだありません</b><small>判定結果のJSONを取り込んでください</small>`}</div><button class="btn j" data-act="tab" data-v="import">JSON取込</button></div>`+
+   `<div class="sum"><label>顧客名<select data-act="cust"><option value="">すべて</option>${custs.map(x=>`<option${x===S.cust?" selected":""}>${esc(x)}</option>`).join("")}</select></label>`+
+   `<div class="g"><div class="l"><b>OK ${rate}%</b><span>全${c.all}</span></div><div class="bar" role="img" aria-label="OK ${c.ok}、NG（済）${c.ngDone}、NG（未）${c.ngTodo}、未 ${c.none}"><div style="width:${w(c.ok)};background:var(--done)"></div><div style="width:${w(c.ngDone)};background:var(--wait)"></div><div style="width:${w(c.ngTodo)};background:var(--ng)"></div><div style="width:${w(c.none)};background:var(--line)"></div></div>`+
+   `<div class="gl"><span><i style="background:var(--done)"></i>OK ${c.ok}</span><span><i style="background:var(--wait)"></i>NG（済）${c.ngDone}</span><span><i style="background:var(--ng)"></i>NG（未）${c.ngTodo}</span><span><i style="background:var(--line)"></i>未 ${c.none}</span></div></div></div>`+
+   `<div class="chips" role="group" aria-label="絞り込み">${pchip("pf","all","すべて",c.all,S.pf==="all")}${pchip("pf","ng","NG",c.ng,S.pf==="ng")}${pchip("pf","none","未",c.none,S.pf==="none")}<span style="flex:1"></span><button class="chip" data-act="cmp" aria-pressed="${S.cmp}">前回と比較</button></div>`+
+   (S.pf==="ng"?`<div class="chips sub" role="group" aria-label="NGの絞り込み"><small style="color:var(--sub);align-self:center">NGのうち</small>${pchip("pfng","all","すべて",c.ng,S.pfng==="all")}${pchip("pfng","done","対応済み",c.ngDone,S.pfng==="done")}${pchip("pfng","todo","未対応",c.ngTodo,S.pfng==="todo")}</div>`:"");
+  const prev=S.rounds.length>1?S.rounds[S.rounds.length-2].v:{};
+  const keep=id=>{const v=val(id);if(S.pf==="all")return true;if(S.pf==="none")return v!=="OK"&&v!=="NG";if(v!=="NG")return false;
+    if(S.pfng==="all")return true;const done=stateOf(id).k==="wait";return S.pfng==="done"?done:!done;};
+  const td=id=>{if(!keep(id))return `<td></td>`;const st=stateOf(id),hasPrev=S.rounds.length>1,b=prev[id]||"",v=val(id),ch=hasPrev&&b!==v;
+    const mark=!S.cmp||!hasPrev?"":ch?"●":"<span style='color:var(--sub);font-weight:400'>＝</span>";
+    const tip=hasPrev?(ch?`回次${S.rounds[S.rounds.length-2].no}：${b||"未"} → 回次${cur().no}：${v||"未"}`:"前回と同じ"):"";
+    return `<td><span class="cell ${CLS[st.k]}" title="${esc(tip)}" style="display:block;cursor:default;${S.cmp&&ch?"box-shadow:inset 0 0 0 2px #7c3aed":""}">${mark}${st.t}</span></td>`;};
+  h+=grid({cols:STEPS,hit:keep,td,cust:S.cust,allItems:S.pf==="all"});
+  h+=`<div class="legend"><span><i class="c-un">NG</i>未割当</span><span><i class="c-ng">NG3</i>未対応</span><span><i class="c-wait">NG3</i>対応済み＝再確認待ち</span><span><i class="c-done">OK✓</i>完了</span><span><i class="c-recur">再発</i>対応済みなのにNG</span><span><i class="c-left">OK!</i>要確認（対応していないのにOK）</span><span><i style="box-shadow:inset 0 0 0 2px #7c3aed">●OK</i>前の回次から変わった</span><span><i>＝OK</i>前回と同じ</span></div>`;
+  return `<div class="body">${h}</div>`;
+}
+function plan(next,reNo,baseV){
+  const p={done:[],recur:[],left:[],newng:[],same:0,chg:0},bv=baseV||cur().v;
+  const eff=l=>reNo&&(l.doneRound===reNo||l.recurRound===reNo)?"対応済み":l.st;
+  S.cells.forEach(c=>{
+    const before=bv[c.id]||"",after=next[c.id]||"",L=linksOf(c.id).filter(l=>eff(l)!=="完了");
+    if(before!==after)p.chg++;else p.same++;
+    L.forEach(l=>{const st=eff(l);if(st==="対応済み"){if(after==="OK")p.done.push(l);else if(after==="NG")p.recur.push(l);}
+      else if((st==="未対応"||st==="再発")&&after==="OK")p.left.push(l);});
+    if(after==="NG"&&before!=="NG"&&!L.length)p.newng.push(c.id);
+  });
+  return p;
+}
+const tsLong=ts=>{if(!ts)return "（移行時のシートの値）";const m=ts.match(/(\d+)-(\d+)-(\d+)T(\d+:\d+:\d+\.\d+)/);return m?`${m[1]}/${m[2]}/${m[3]} ${m[4]}`:ts;};
+const tsShow=ts=>{if(!ts)return "移行時";const m=ts.match(/\d+-(\d+)-(\d+)T(\d+:\d+:\d+\.\d+)/);return m?`${m[1]}/${m[2]} ${m[3]}`:ts;};
+/* ---------------- JSON取込 ---------------- */
+/* S.imp = {name, text, p:parseImport結果} */
+function impPlan(){
+  const r=cur(),p=S.imp&&S.imp.p;if(!p||p.fatal.length||!p.ts)return null;
+  const mode=!S.rounds.length||p.ts>r.ts?"new":p.ts===r.ts?"re":"old";
+  const base=mode==="re"?(S.rounds.length>1?S.rounds[S.rounds.length-2]:EMPTY_ROUND):r;
+  const next={},det={};let missing=0;
+  S.cells.forEach(c=>{const x=p.set[c.id];
+    if(x){next[c.id]=x.v;det[c.id]={res:x.res,ans:x.ans,name:x.name,model:x.model};}
+    else{missing++;next[c.id]=base.v[c.id]||"";det[c.id]=base.d[c.id]||{res:"",ans:"",name:"",model:""};}});
+  const identical=S.rounds.length>0&&S.cells.every(c=>(next[c.id]||"")===(r.v[c.id]||""));
+  return {ts:p.ts,mode,next,det,identical,missing,base};
+}
+function vImport(){
+  const r=cur(),im=S.imp,p=im&&im.p,ip=impPlan();
+  const pl=ip&&ip.mode!=="old"?plan(ip.next,ip.mode==="re"?r.no:0):null;
+  let h=`<div class="body">${head("JSON取込","更新日時を最新回次と比べて取り込み方を決めます","progress")}<div class="sec">`+
+   `<div class="card"><h3><span>1 ファイル</span></h3><div style="padding:8px 10px;display:flex;flex-direction:column;gap:6px"><input type="file" accept=".json,application/json" data-act="impfile" aria-label="判定結果のJSONファイル">`+
+   (im?`<small style="color:var(--sub)">${esc(im.name)}${p&&p.ts?` ・ 更新日時 <b style="color:var(--ink)">${p.ts}</b>`:""}${p&&p.version?` ・ version ${esc(p.version)}`:""}</small>`:`<small style="color:var(--sub)">判定結果のJSON（JSON定義に沿ったもの）を選んでください。</small>`)+`</div></div>`;
+  if(p&&p.fatal.length)h+=`<div class="msg err"><b>このファイルは取り込めません</b><br>${p.fatal.map(esc).join("<br>")}</div>`;
+  if(ip){
+    const cmpTxt=ip.mode==="new"?`<b style="color:var(--done)">新しい</b> → <b>回次${r.no+1}</b>として取り込みます`:ip.mode==="re"?`<b style="color:var(--jba)">同じ日時</b> → <b>回次${r.no}に再反映</b>します（回次${r.no}を置き換え）`:`<b style="color:var(--recur)">古い</b> → 取り込めません（最新回次より前の結果）`;
+    const sign=ip.mode==="new"?"＞":ip.mode==="re"?"＝":"＜";
+    h+=`<div class="card" style="border:2px solid ${ip.mode==="old"?"var(--recur)":"var(--jba)"}"><h3><span>2 日時の比較</span></h3>
+     <div style="display:grid;grid-template-columns:1fr auto 1fr;gap:6px;align-items:center;padding:10px;text-align:center">
+       <div><small style="color:var(--sub)">JSON</small><br><b>${tsShow(ip.ts)}</b></div><b style="font-size:22px">${sign}</b><div><small style="color:var(--sub)">${S.rounds.length?`最新 回次${r.no}`:"回次なし"}</small><br><b>${S.rounds.length?tsShow(r.ts):"—"}</b></div></div>
+     <div style="padding:0 10px 10px;font-size:13px">${cmpTxt}</div>
+     ${ip.identical&&ip.mode!=="old"?`<div style="margin:0 10px 10px;padding:8px;border-radius:6px;background:light-dark(#f3f4f6,#1b2134);font-size:12px">＝ 中身は回次${r.no}と<b>まったく同じ</b>です（全${S.cells.length}セル変化なし）。取り込むと「前回と同じ」として記録されます。</div>`:""}</div>`;
+    if(p.issues.length||ip.missing)h+=`<div class="card"><h3><span>取り込まないもの</span><small>${p.skipped}件</small></h3>`+
+      (ip.missing?`<div class="stat"><b style="color:var(--sub)">${ip.missing}</b><span>JSONに無いセル</span><small>前の回次の値を残す</small></div>`:"")+
+      (p.issues.length?`<div class="issues">${p.issues.map(x=>`<div><b>${esc(x.kind)}</b> ${esc(x.msg)}</div>`).join("")}</div>`:"")+`</div>`;
+    if(pl)h+=`<div class="card"><h3><span>3 プレビュー（${S.rounds.length?`回次${ip.mode==="re"?r.no-1:r.no}との比較`:"最初の回次"}）</span></h3>
+     <div class="stat"><b style="color:var(--done)">${pl.done.length}</b><span>対応済み → OK</span><small>完了</small></div>
+     <div class="stat"><b style="color:var(--recur)">${pl.recur.length}</b><span>対応済み → NG</span><small>再発</small></div>
+     <div class="stat"><b style="color:var(--wait)">${pl.left.length}</b><span>未対応のまま OK</span><small>要確認</small></div>
+     <div class="stat"><b style="color:var(--ng)">${pl.newng.length}</b><span>新しいNG</span><small>割り当て</small></div>
+     <div class="stat"><b style="color:#7c3aed">${pl.chg}</b><span>● 値が変わる</span><small></small></div>
+     <div class="stat"><b style="color:var(--sub)">${pl.same}</b><span>＝ 前回と同じ</span><small></small></div></div>`;
+    h+=`<button class="btn j big" data-act="doimport"${ip.mode==="old"||S.busy?" disabled":""}>${ip.mode==="new"?`回次${r.no+1}として取り込む`:ip.mode==="re"?`回次${r.no}に再反映する`:"取り込めません"}</button>`;
+  }
+  h+=`<div class="card"><h3><span>回次の履歴</span></h3>${S.rounds.length?S.rounds.slice().reverse().map(x=>`<div class="stat"><b style="font-size:13px;width:52px">回次${x.no}</b><span>${tsLong(x.ts)}</span><small>${x.re?`再反映${x.re}回`:""}${x.same?" ・ ＝前回と同じ":""}</small></div>`).join(""):`<div class="empty">まだありません</div>`}</div>`;
+  return h+`</div></div>`;
+}
+async function doImport(){
+  if(needUser())return;
+  const ip=impPlan();if(!ip||ip.mode==="old")return;
+  const r=cur(),now=nowText(),p=S.imp.p;
+  const undoLinks=S.links.map(l=>Object.assign({},l)),undoRounds=S.rounds.slice(),undoBugs=S.bugs.map(b=>[b,b.status]);
+  // 再反映：その回次で行った完了・再発をいったん戻す
+  if(ip.mode==="re")S.links.forEach(l=>{if(l.doneRound===r.no||l.recurRound===r.no){l.st="対応済み";l.doneRound="";l.recurRound="";l.doneAt="";l.upd=now;}});
+  const no=ip.mode==="re"?r.no:r.no+1;
+  const pl=plan(ip.next,0);
+  pl.done.forEach(l=>{l.st="完了";l.doneAt=now;l.doneRound=no;l.upd=now;});
+  pl.recur.forEach(l=>{l.st="再発";l.recurRound=no;l.upd=now;});
+  const prevV=(ip.mode==="re"?ip.base:r).v;
+  let ok=0,ng=0,none=0,chg=0,flip=0;S.cells.forEach(c=>{const v=ip.next[c.id]||"";if(v==="OK")ok++;else if(v==="NG")ng++;else none++;const b=prevV[c.id]||"";if(S.rounds.length&&b!==v)chg++;if(v==="NG"&&b==="OK")flip++;});
+  const round={no,ts:ip.ts,at:now,by:S.user,file:S.imp.name,version:p.version,re:ip.mode==="re"?(r.re||0)+1:0,same:ip.identical,v:ip.next,d:ip.det,
+    res:{done:pl.done.length,recur:pl.recur.length,left:pl.left.length,newng:pl.newng.length,skip:p.skipped}};
+  if(ip.mode==="re")S.rounds[S.rounds.length-1]=round;else S.rounds.push(round);
+  bugAutoDone();bugReopen();
+  S.busy++;S.view="result";S.lastResult=pl;S.hround=null;render();
+  try{
+    await (chain=chain.then(()=>Excel.run(async ctx=>{
+      const wss=ctx.workbook.worksheets;
+      // 判定：回次×セル
+      const jws=wss.getItem(SH.judge),jn=Store.HEAD.judge.length;
+      const rows=S.cells.map(c=>{const k=Store.keyOfCell(S.model,c).split("\u0001"),d=round.d[c.id]||{};return [no,k[0],k[1],k[2],k[3],k[4],round.v[c.id]||"",d.res||"",d.ans||"",d.name||"",d.model||""];});
+      let start=S.pos.judgeNext;
+      if(ip.mode==="re"&&S.pos.judgeStart[no]!==undefined){start=S.pos.judgeStart[no];const oldEnd=S.pos.judgeNext;Store.writeRows(jws,start,rows,jn);if(start+rows.length<oldEnd)Store.clearRows(jws,start+rows.length,oldEnd-start-rows.length,jn);}
+      else Store.writeRows(jws,start,rows,jn);
+      S.pos.judgeStart[no]=start;S.pos.judgeNext=start+rows.length;
+      // 回次
+      const rws=wss.getItem(SH.round),rr=S.pos.roundRow[no]!==undefined?S.pos.roundRow[no]:S.pos.roundNext++;S.pos.roundRow[no]=rr;
+      Store.writeRows(rws,rr,[[no,round.ts,now,S.user,round.file,round.version,round.re,round.same?"○":"",ok,ng,none,chg,round.res.done,round.res.recur,round.res.left,round.res.newng,round.res.skip]],Store.HEAD.round.length);
+      // _log：その日の件数
+      const lws=wss.getItem(SH.log),day=dayText(),lv=S.logVals;let lr=-1;
+      for(let i=1;i<lv.length;i++){const a=(lv[i]||[])[0];const t=typeof a==="number"?Store.serialToDay(a):str(a);if(t===day){lr=i;break;}}
+      if(lr<0){lr=Math.max(1,lastRowWith(lv,0)+1);}
+      const lrow=[day,S.cells.length,ok,ng,none,flip];lv[lr]=lrow;
+      Store.writeRows(lws,lr,[lrow],6);
+      lws.getRangeByIndexes(lr,1,1,5).numberFormat=[["0","0","0","0","0"]];lws.getRangeByIndexes(lr,1,1,5).values=[lrow.slice(1)];
+      writeCommon(ctx,{screen:"進捗",op:ip.mode==="re"?"JSON再反映":"JSON取込",count:S.cells.length-ip.missing,note:`${round.file} ・ 更新日時 ${round.ts} ・ 完了${round.res.done} 再発${round.res.recur} 要確認${round.res.left} 新しいNG${round.res.newng} ・ 取り込まなかった${p.skipped}件`},true);
+      await ctx.sync();
+      // コメント：最新回次の結果／正解
+      const map={};S.cells.forEach(c=>{const d=round.d[c.id]||{};if(d.res||d.ans)map[c.r+","+c.c]=`結果 ${d.res||"—"} ／ 正解 ${d.ans||"—"}`;});
+      const okc=await Store.rewriteComments(ctx,wss.getItem(SH.prog),map,Math.max(...S.cells.map(c=>c.r)));
+      if(!okc)S.lastResult.noComment=true;
+    })));
+    S.imp=null;
+  }catch(e){
+    S.links=undoLinks;S.rounds=undoRounds;undoBugs.forEach(([b,st])=>b.status=st);
+    S.err="取り込みに失敗しました："+(e&&e.message||e)+"。「再読み込み」でシートの内容を確かめてから、もう一度取り込んでください。";S.view="import";
+  }
+  S.busy--;render();
+}
+
+function vResult(){
+  const p=S.lastResult; if(!p)return vProgress();
+  const blk=(color,n,t,d,btn,act)=>`<div class="card" style="border-color:${color}"><div class="stat" style="border-top:none"><b style="color:${color}">${n}</b><span><b>${t}</b><br><small>${d}</small></span></div>${btn?`<div style="padding:0 10px 10px"><button class="btn" style="width:100%;border-color:${color};color:${color}" data-act="tab" data-v="${act}">${btn}</button></div>`:""}</div>`;
+  return `<div class="body">${head(`回次${cur().no}を反映しました`,`${esc(cur().at)} ・ 変化 ${p.chg}件`,"progress")}<div class="sec">
+   ${blk("var(--done)",p.done.length,"⑥ 完了（対応済み → OK）","該当のバグ×セルを完了にしました。全セル完了のバグは完了扱いになります。","バグ対応タブ（完了）を見る","bugsdone")}
+   ${blk("var(--recur)",p.recur.length,"再発（対応済み → NG）","もう一度対応が必要です。","バグ対応タブ（再発）で見る","bugsrecur")}
+   ${blk("var(--wait)",p.left.length,"要確認（対応していないのにOK）","バグは未対応のまま、判定はOKになったセル。","バグ対応タブ（要確認）で確認","bugs7")}
+   ${blk("var(--ng)",p.newng.length,"新しいNG（未割当）","この回次で初めてNGになったセル。","② バグIDを割り当てる","assign")}
+   <div style="font-size:11px;color:var(--sub)">記録先：進捗_AG-49（E〜J列${p.noComment?"":"・コメント"}）・_回次・_判定・_割当・_操作・_log・バグ${p.noComment?"<br>このExcelではコメントを書けませんでした（結果／正解は _判定 シートにあります）":""}</div>
+   <button class="btn big" data-act="tab" data-v="progress">進捗タブに戻る</button></div></div>`;
+}
+/* 割り当て：進捗と同じ一覧（NGのみ）。セルは常に複数選択（同じ工程だけ）。割り当てボタンでバグを設定 */
+function aMatch(c){
+  if(val(c.id)!=="NG")return false;
+  const f=S.af,L=linksOf(c.id).filter(l=>l.st!=="完了"),d=docOf(c);
+  if(S.acols.size&&!S.acols.has(c.step))return false;
+  if(f.only==="un"&&L.length)return false;
+  if(f.cust&&d.cust!==f.cust)return false;
+  if(f.form&&d.form!==f.form)return false;
+  if(f.text){const ps=c.item===null?d.items:[d.items[c.item]];if(!ps.some(p=>p.toLowerCase().includes(f.text.toLowerCase())))return false;}
+  if(f.bug==="none"&&L.length)return false;
+  if(f.bug&&f.bug!=="none"&&!L.some(l=>String(l.bug)===f.bug))return false;
+  return true;
+}
+function vAssign(){
+  const hits=S.cells.filter(aMatch),hitSet=new Set(hits.map(c=>c.id));
+  S.sel=new Set([...S.sel].filter(id=>hitSet.has(id)));
+  const selStep=S.sel.size?cellBy([...S.sel][0]).step:"";
+  const allNg=S.cells.filter(c=>val(c.id)==="NG").length,un=S.cells.filter(c=>stateOf(c.id).k==="un").length;
+  const custs=[...new Set(DOCS.map(d=>d.cust))];
+  const cols=STEPS.filter(s=>!S.acols.size||S.acols.has(s.k));
+  const f=S.af;
+  const opt=(arr,cur)=>arr.map(([v,l])=>`<option value="${v}"${String(cur)===String(v)?" selected":""}>${esc(l)}</option>`).join("");
+  let h=head("バグID割り当て",`NG ${allNg}件 ・ 未割当 ${un}件 ・ 回次${cur().no}`)+`<div class="body">`+
+   `<div class="sec" style="gap:6px;background:light-dark(#fff,#151a2b);border-bottom:1px solid var(--line)">`+
+   `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px">`+
+     `<label style="font-size:11px;color:var(--sub)">顧客名<select data-act="af" data-k="cust">${opt([["","すべて"]].concat(custs.map(x=>[x,x])),f.cust)}</select></label>`+
+     `<label style="font-size:11px;color:var(--sub)">様式ID<select data-act="af" data-k="form">${opt([["","すべて"]].concat([...new Set(DOCS.filter(d=>!f.cust||d.cust===f.cust).map(d=>d.form))].sort((a,b)=>+a-+b).map(x=>[x,"様式"+x])),f.form)}</select></label>`+
+     `<label style="font-size:11px;color:var(--sub)">バグID<select data-act="af" data-k="bug">${opt([["","すべて"],["none","バグIDなし"]].concat(S.bugs.filter(b=>b.status!=="完了").map(b=>[b.id,b.id+" "+b.title])),f.bug)}</select></label>`+
+     `<label style="font-size:11px;color:var(--sub)">対象<select data-act="af" data-k="only">${opt([["un","未割当のNGだけ"],["all","NGすべて"]],f.only)}</select></label>`+
+     `<label style="font-size:11px;color:var(--sub)">名称<input type="text" data-act="af" data-k="text" value="${esc(f.text)}" placeholder="例：ハモン"></label></div>`+
+   stepChips(S.acols)+
+   `<div style="display:flex;gap:6px;align-items:center;margin-top:2px"><span style="flex:1;font-size:11px;color:var(--sub)">条件に合うNG ${hits.length}件${selStep?` ・ 選択中の工程：<b style="color:var(--rtm)">${stepOf(selStep).l}</b>`:""}</span><button class="btn" data-act="aall"${hits.length?"":" disabled"}>すべて選択</button></div>`+
+   (S.apick?`<div class="card" style="margin-top:4px;border-color:var(--rtm)"><h3><span>どの工程を選びますか</span><button class="ib" data-act="apickclose" aria-label="閉じる">✕</button></h3><div style="padding:8px 10px;display:flex;flex-wrap:wrap;gap:6px">${STEPS.map(st=>{const n=hits.filter(c=>c.step===st.k).length;return `<button class="chip" data-act="apick" data-k="${st.k}"${n?"":" disabled"}>${st.l} ${n}</button>`;}).join("")}</div><div style="padding:0 10px 8px;font-size:11px;color:var(--sub)">表示しているその工程のNGをすべて選びます（列をまたいだ選択はできません）。</div></div>`:"")+`</div>`;
+  const tdA=id=>{const c=cellBy(id);const st=stateOf(id);
+    if(!hitSet.has(id))return `<td><span class="cell" style="opacity:.35;display:block;padding:4px 0;cursor:default">${val(id)==="NG"?st.t:val(id)||"未"}</span></td>`;
+    const on=S.sel.has(id),other=selStep&&c.step!==selStep;
+    return `<td><button class="cell ${CLS[st.k]}" data-act="acell" data-id="${id}" aria-pressed="${on}"${other?` aria-disabled="true" title="列をまたいだ選択はできません"`:""} style="${on?"outline:3px solid var(--rtm);outline-offset:-1px":""}${other?"opacity:.4;cursor:not-allowed":""}" aria-label="${esc(stepOf(c.step).l)} ${esc(st.t)}">${on?"✓":""}${st.t}</button></td>`;};
+  const body=grid({cols,hit:id=>hitSet.has(id),td:tdA,cust:f.cust,form:f.form});
+  h+=body+
+     `<div class="legend"><span><i class="c-un">NG</i>未割当</span><span><i class="c-ng">NG3</i>割当済み</span><span style="grid-column:1/-1">セルを押すたびに選択／解除。選べるのは1つの工程（列）だけ。選んだら「割り当て」でバグを選んで設定。</span></div></div>`;
+  if(S.sel.size){const eb=editBugs([...S.sel]);
+    h+=`<div class="foot"><div style="display:flex;gap:8px;align-items:center"><b style="flex:1">${stepOf(selStep).l}を${S.sel.size}件選択中</b><button class="btn" data-act="aclear">選択を解除</button></div>`+
+     `<div style="display:flex;gap:8px"><button class="btn big" style="flex:1" data-act="aedit"${eb.length?"":" disabled"} title="${eb.length?`今のバグ（${eb.join(",")}）を別のバグに変える`:"選んだセルのバグIDがすべて同じときに使えます"}">修正${eb.length?`（バグ${eb.join(",")}）`:""}</button><button class="btn p big" style="flex:1" data-act="aopen">割り当て（${S.sel.size}件）</button></div>`+
+     (eb.length?"":`<small style="color:var(--sub)">修正は、選んだセルのバグIDがすべて同じときに使えます。</small>`)+`</div>`;}
+  return h;
+}
+/* 割り当てシート（1件／選択／一括） */
+/* 選んだセルのバグID（完了以外）がすべて同じならその一覧、違えば空 */
+function editBugs(ids){let key=null,list=[];
+  for(const id of ids){const L=[...new Set(linksOf(id).filter(l=>l.st!=="完了").map(l=>l.bug))].sort((a,b)=>a-b),k=L.join(",");
+    if(!L.length)return [];if(key===null){key=k;list=L;}else if(key!==k)return [];}
+  return list;}
+function vAsheet(){
+  const ids=S.asheet.ids,one=ids.length===1,c0=cellBy(ids[0]);
+  const edit=S.asheet.kind==="edit",eb=edit?editBugs(ids):[];if(edit&&!eb.includes(S.efrom))S.efrom=eb[0];
+  const steps=[...new Set(ids.map(id=>cellBy(id).step))],cause=steps.length===1?stepOf(steps[0]).l:"";
+  const open=S.bugs.filter(b=>b.status!=="完了"),m=open.filter(b=>b.cause===cause),o=open.filter(b=>b.cause!==cause);
+  const it=b=>`<button role="option" aria-selected="${S.bug===b.id}" data-act="pickbug" data-id="${b.id}"><span class="id">${b.id}</span><span style="flex:1">${esc(b.title)}</span><small style="color:var(--sub)">${b.status}・${esc(b.owner)}</small></button>`;
+  const title=edit?`バグIDの修正（${ids.length}件）`:one?`${esc(stepOf(c0.step).l)} ・ ${esc(docOf(c0).cust)} 文書${esc(docOf(c0).doc)}`:`選んだ${ids.length}件にまとめて割り当て`;
+  const sub=one?esc(prodOf(c0)):(cause?`工程：${cause}`:`工程：${steps.map(k=>stepOf(k).l).join("・")}`);
+  const cur1=one?linksOf(c0.id).filter(l=>l.st!=="完了"):[];
+  return `<div class="sheet" data-act="closeas"><div data-stop="1"><div style="display:flex;gap:8px"><div style="flex:1;display:flex;flex-direction:column"><b>${title}</b><small style="color:var(--sub)">${sub}</small></div><button class="ib" data-act="closeas" aria-label="閉じる">✕</button></div>`+
+   (edit?`<div class="card"><h3><span>変更前のバグ</span></h3><div style="padding:8px 10px;display:flex;flex-wrap:wrap;gap:6px">${eb.map(id=>{const b=bugOf(id);return `<button class="chip" data-act="efrom" data-k="${id}" aria-pressed="${S.efrom===id}">${id} ${esc(b.title)}</button>`;}).join("")}</div>${eb.length>1?`<div style="padding:0 10px 8px;font-size:11px;color:var(--sub)">変えるバグを1つ選んでください</div>`:""}</div><div style="font-size:12px;color:var(--sub)">変更後のバグを選んで付け替えるか、「外す」で削除します。付け替えた状況は「未対応」、すべて外したセルは未割当に戻ります。</div>`:
+   one?`<div class="card"><h3><span>今付いているバグ</span></h3>${cur1.length?cur1.map(l=>{const b=bugOf(l.bug);return `<div class="row" style="cursor:default"><div class="x"><span>バグ${b.id} ${esc(b.title)}</span><small>${l.st}</small></div>${l.st==="未対応"?`<button class="btn" data-act="unlink" data-k="${l.bug}:${l.cell}">外す</button>`:""}</div>`;}).join(""):`<div class="empty" style="padding:10px">まだありません</div>`}</div>`:
+     `<div style="font-size:12px;color:var(--sub)">今のバグIDは残したまま、選んだバグを追加します。</div>`)+
+   `<div class="blist" role="listbox" aria-label="追加するバグ">${m.length?`<div class="grp">発生起因＝${cause}</div>`+m.map(it).join(""):""}${o.length?`<div class="grp">${m.length?"その他":"未完了のバグ"}</div>`+o.map(it).join(""):""}</div>`+
+   (S.newBug?`<div style="display:flex;flex-direction:column;gap:6px;border:1px dashed var(--rtm);border-radius:8px;padding:8px"><label style="font-size:11px;color:var(--sub)">新しいバグのタイトル<input type="text" id="nb-title" placeholder="例：名称の全角数字が変換されない"></label><small style="color:var(--sub)">発生起因：${cause||"（工程が1つのとき自動）"} ・ ID ${Math.max(...S.bugs.map(b=>b.id))+1}（自動採番）・ 状況：新規</small><button class="btn p" data-act="createbug">起票して${ids.length}件に割り当て</button></div>`:`<button class="btn" data-act="newbug" style="border-style:dashed;color:var(--rtm);border-color:var(--rtm)">＋ 新しいバグを起票して割り当て</button>`)+
+   (edit?`<button class="btn big" data-act="aeditdel" style="color:var(--recur);border-color:var(--recur)">バグ${S.efrom}を外す（${ids.length}件）</button><button class="btn p big" data-act="aeditdo"${S.bug&&S.bug!==S.efrom?"":" disabled"}>${S.bug&&S.bug!==S.efrom?`バグ${S.efrom} → バグ${S.bug} に修正（${ids.length}件）`:"変更後のバグを選んでください"}</button>`:
+   `<button class="btn p big" data-act="assign"${S.bug?"":" disabled"}>${S.bug?`バグ${S.bug}を${ids.length}件に割り当て`:"バグを選んでください"}</button>`)+`</div></div>`;
+}
+function bTab(l){const v=val(l.cell),t=S.btab;
+  if(t==="open")return l.st==="未対応"&&v!=="OK";
+  if(t==="recur")return l.st==="再発"&&v!=="OK";
+  if(t==="fixed")return l.st==="対応済み";
+  if(t==="left")return (l.st==="未対応"||l.st==="再発")&&v==="OK";
+  return l.st==="完了";}
+function bMatch(l){const b=bugOf(l.bug);return bTab(l)&&(!S.bf.owner||b.owner===S.bf.owner)&&(!S.bf.bug||String(b.id)===S.bf.bug);}
+function bHitLinks(id){const c=cellBy(id),d=docOf(c);
+  if(S.bcols.size&&!S.bcols.has(c.step))return [];
+  if(S.bf.cust&&d.cust!==S.bf.cust)return [];
+  if(S.bf.form&&d.form!==S.bf.form)return [];
+  return linksOf(id).filter(bMatch);}
+/* 履歴：回次ごとの結果 */
+function roundDiff(i){
+  const r=S.rounds[i],p=i>0?S.rounds[i-1].v:null;
+  const d={ok:0,ng:0,none:0,toOk:0,toNg:0,chg:0};
+  S.cells.forEach(c=>{const v=r.v[c.id]||"";if(v==="OK")d.ok++;else if(v==="NG")d.ng++;else d.none++;
+    if(p){const b=p[c.id]||"";if(b!==v){d.chg++;if(v==="OK"&&b==="NG")d.toOk++;if(v==="NG"&&b!=="NG")d.toNg++;}}});
+  return d;
+}
+function vHistory(){
+  const n=S.rounds.length,all=S.cells.length;
+  if(!n)return head("履歴","回次ごとの判定結果")+`<div class="body"><div class="empty">まだ回次がありません。進捗タブの「JSON取込」で判定結果を取り込んでください。</div></div>`;
+  if(S.hround==null||S.hround>=n)S.hround=n-1;
+  const i=S.hround,r=S.rounds[i],p=i>0?S.rounds[i-1].v:null,d=roundDiff(i);
+  const tabs=`<div class="rtabs" role="tablist"><button role="tab" aria-selected="${S.htab==="round"}" data-act="htab" data-k="round">回次別</button><button role="tab" aria-selected="${S.htab==="step"}" data-act="htab" data-k="step">工程別</button></div>`;
+  let h=head("履歴","回次ごとの判定結果")+tabs+`<div class="body"><div class="sec">`;
+  const shown=S.rounds.map((x,k)=>k).slice(-4);
+  const stepVal=(k,ri)=>{const cs=S.cells.filter(c=>c.step===k),v=S.rounds[ri].v;const ng=cs.filter(c=>v[c.id]==="NG").length,ok=cs.filter(c=>v[c.id]==="OK").length;return {ng,ok,all:cs.length,rate:Math.round(ok/cs.length*100)};};
+  const valCell=(v,ch,tip,hasPrev)=>{const cls=v==="OK"?"c-ok":v==="NG"?"c-ng":"";return `<td><span class="cell ${cls}" tabindex="0" style="display:block;padding:4px 0;cursor:default;${ch?"box-shadow:inset 0 0 0 2px #7c3aed":""}" data-tip="${esc(tip)}">${ch?"●":hasPrev?"<span style='color:var(--sub);font-weight:400'>＝</span>":""}${v||"未"}</span></td>`;};
+  if(S.htab==="round"){
+    h+=`<div class="card"><h3><span>回次</span><small>押すと下に結果</small></h3>`+S.rounds.map((x,k)=>{const dd=roundDiff(k),rate=Math.round((dd.ok+dd.ng)/all*100);
+      return `<button class="row${k===i?" on":""}" data-act="hpick" data-i="${k}" style="width:100%;border:none;border-top:1px solid var(--line);background:${k===i?"":"none"};color:inherit;text-align:left;font:inherit"><div class="x"><span><b>回次${x.no}</b>${k===n-1?"（最新）":""} ・ ${tsLong(x.ts)}${x.re?` ・ 再反映${x.re}回`:""}${x.same?` ・ <b style="color:var(--sub)">＝前回と同じ</b>`:""}</span><small>OK ${dd.ok}・NG ${dd.ng}・未 ${dd.none}${k?` ・ 変化 ${dd.chg}`:""}</small></div><span style="width:64px"><span class="bar" style="display:flex"><span style="width:${dd.ok/all*100}%;background:var(--done)"></span><span style="width:${dd.ng/all*100}%;background:var(--ng)"></span></span><small style="color:var(--sub)">${rate}%</small></span></button>`;}).join("")+`</div>`;
+    const res=r.res;
+    h+=`<div class="card"><h3><span>回次${r.no}の結果</span></h3>`+
+     `<div class="stat"><b style="color:var(--done)">${d.toOk}</b><span>NG → OK</span><small>前の回次から</small></div>`+
+     `<div class="stat"><b style="color:var(--ng)">${d.toNg}</b><span>→ NG</span><small>前の回次から</small></div>`+
+     (res?`<div class="stat"><b style="color:var(--done)">${res.done}</b><span>⑥ 完了（対応済み→OK）</span><small></small></div><div class="stat"><b style="color:var(--recur)">${res.recur}</b><span>再発（対応済み→NG）</span><small></small></div><div class="stat"><b style="color:var(--wait)">${res.left}</b><span>要確認（対応していないのにOK）</span><small></small></div><div class="stat"><b style="color:var(--ng)">${res.newng}</b><span>新しいNG</span><small></small></div>`:`<div class="stat"><span style="color:var(--sub)">${i?"この回次はバグ対応の判定前（サンプル）":"最初の回次"}</span></div>`)+`</div>`;
+    h+=`<div style="display:flex;gap:6px;align-items:center"><button class="chip" data-act="hchg" aria-pressed="${S.hchg}"${i?"":" disabled"}>前の回次から変わったセルだけ</button></div></div>`;
+    const td=id=>{const v=r.v[id]||"",b=p?(p[id]||""):v,ch=p&&b!==v;return valCell(v,ch,judgeTip(id,v,i),!!p);};
+    h+=grid({cols:STEPS,hit:id=>!S.hchg||!p||(p[id]||"")!==(r.v[id]||""),td,allItems:!S.hchg});
+  } else {
+    if(!S.hstep){const last=S.rounds[n-1].v;S.hstep=(STEPS.find(st=>S.cells.some(c=>c.step===st.k&&last[c.id]==="NG"))||STEPS[0]).k;}
+    const met=S.hmet;
+    h+=`<div class="card"><h3><span>工程ごとの推移</span><span style="flex:0 0 auto;display:flex;gap:4px"><button class="chip" style="height:26px" data-act="hmet" data-k="ng" aria-pressed="${met==="ng"}">NG件数</button><button class="chip" style="height:26px" data-act="hmet" data-k="rate" aria-pressed="${met==="rate"}">OK率</button></span></h3>`+
+     `<div class="scroll"><table class="t" style="font-size:12px"><thead><tr><th class="nm" style="width:28%">工程</th>${shown.map(k=>`<th>回次${S.rounds[k].no}</th>`).join("")}</tr></thead><tbody>`+
+     STEPS.map(st=>{const on=S.hstep===st.k;return `<tr${on?' style="background:light-dark(#e3f1ec,#10372b)"':""}><th class="nm" scope="row"><button data-act="hstep" data-k="${st.k}" aria-pressed="${on}" style="border:none;background:none;color:inherit;font:inherit;font-weight:${on?700:400};cursor:pointer;padding:6px 0">${on?"▶ ":""}${st.l}</button></th>`+shown.map((k,j)=>{
+       const x=stepVal(st.k,k),pv=j>0?stepVal(st.k,shown[j-1]):null;
+       const val=met==="ng"?x.ng:x.rate,pval=pv?(met==="ng"?pv.ng:pv.rate):null;
+       const better=pval==null||val===pval?0:(met==="ng"?(val<pval?1:-1):(val>pval?1:-1));
+       const arrow=better>0?`<span style="color:var(--done)">${met==="ng"?"↓":"↑"}</span>`:better<0?`<span style="color:var(--recur)">${met==="ng"?"↑":"↓"}</span>`:"";
+       const w=met==="ng"?Math.min(100,x.ng/Math.max(1,x.all)*100*3):x.rate;
+       return `<td style="text-align:left;padding:4px 6px"><div style="display:flex;justify-content:space-between;gap:2px"><b>${met==="ng"?x.ng:x.rate+"%"}</b>${arrow}</div><div style="height:4px;border-radius:2px;background:var(--line)"><div style="height:4px;border-radius:2px;width:${w}%;background:${met==="ng"?"var(--ng)":"var(--done)"}"></div></div></td>`;}).join("")+`</tr>`;}).join("")+
+     `</tbody></table></div><div style="padding:6px 10px;font-size:11px;color:var(--sub)">工程を押すと、下にその工程のセルを回次ごとに並べます。緑の矢印＝良くなった、赤＝悪くなった。${n>4?"直近4回次を表示。":""}</div></div>`;
+    h+=`<div style="display:flex;gap:6px;align-items:center"><b style="font-size:13px;flex:1">${stepOf(S.hstep).l}：回次ごとの判定</b><button class="chip" data-act="hchg" aria-pressed="${S.hchg}">変化のあったセルだけ</button></div></div>`;
+    // 行：文書（文書単位の工程）または商品、列：回次
+    const st=stepOf(S.hstep),cs=S.cells.filter(c=>c.step===st.k);
+    const changed=id=>shown.some((k,j)=>j>0&&(S.rounds[k].v[id]||"")!==(S.rounds[shown[j-1]].v[id]||""));
+    let body="";const custs=[...new Set(DOCS.map(x=>x.cust))];
+    custs.forEach(cu=>{let cp="";
+      [...new Set(DOCS.filter(x=>x.cust===cu).map(x=>x.form))].sort((a,b)=>+a-+b).forEach(fm=>{let fp="";
+        DOCS.forEach((dd,gi)=>{if(dd.cust!==cu||dd.form!==fm)return;
+          cs.filter(c=>c.g===gi&&(!S.hchg||changed(c.id))).forEach(c=>{
+            fp+=`<tr class="${st.doc?"dc":"it"}"><th class="nm" scope="row" title="${esc(prodOf(c))}">${st.doc?`文書${dd.doc}`:`文書${dd.doc}・${esc(dd.items[c.item])}`}</th>`+shown.map((k,j)=>{const v=S.rounds[k].v[c.id]||"",b=j>0?(S.rounds[shown[j-1]].v[c.id]||""):v;return valCell(v,j>0&&b!==v,judgeTip(c.id,v,k),j>0);}).join("")+`</tr>`;});
+        });
+        if(fp)cp+=`<tr class="fm"><th colspan="${shown.length+1}">様式${fm}</th></tr>`+fp;});
+      if(cp)body+=`<tr class="cu"><th colspan="${shown.length+1}">${esc(cu)}</th></tr>`+cp;});
+    h+=body?`<table class="t"><thead><tr><th class="nm" style="width:46%">${st.doc?"文書":"文書・商品"}</th>${shown.map(k=>`<th>回次${S.rounds[k].no}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table>`:`<div class="empty">変化のあったセルはありません</div>`;
+  }
+  h+=`<div class="legend"><span style="grid-column:1/-1"><i style="box-shadow:inset 0 0 0 2px #7c3aed;width:22px">●</i>前の回次から変わったセル ・ ＝ 前回と同じ ・ 判定にマウスを重ねると正解と結果（商品明細は名称も）</span></div></div>`;
+  return h;
+}
+/* バグ対応：タブごとに、セルを押したときの変更 */
+const BACT={open:{st:"対応済み",to:"対応済みにする"},recur:{st:"対応済み",to:"対応済みにする"},fixed:{st:"未対応",to:"未対応に戻す"},left:{st:"完了",to:"完了にする"}};
+function bApply(ids){if(needUser())return;const t=S.btab,A=BACT[t];if(!A)return;const undo=[],now=nowText(),cells=[];
+  ids.forEach(id=>bHitLinks(id).forEach(l=>{undo.push([l,Object.assign({},l)]);cells.push(id);l.st=A.st;l.upd=now;
+    if(A.st==="対応済み"){l.fixedAt=now;l.fixedBy=S.user;}else if(A.st==="未対応"){l.fixedAt="";l.fixedBy="";}else if(A.st==="完了"){l.doneAt=now;}}));
+  if(!undo.length)return;const bs=S.bugs.map(b=>[b,b.status]);bugAutoDone();
+  const lab=A.st==="対応済み"?"対応済みにしました（進捗タブで青表示）":A.st==="未対応"?"未対応に戻しました":"完了にしました";
+  S.undo={links:undo,bugs:bs,label:A.to};
+  const bugsTouched=[...new Set(undo.map(([l])=>l.bug))];
+  commit({screen:"バグ対応",op:A.to,bug:bugsTouched.join(","),from:t==="open"?"未対応":t==="recur"?"再発":t==="fixed"?"対応済み":"要確認",to:A.st,cells:[...new Set(cells)],count:undo.length});
+  toast(`${undo.length}件を${lab}`,true);}
+
+function vBugs(){
+  const t=S.btab;
+  const tabN=k=>{const o=S.btab;S.btab=k;const n=S.links.filter(bTab).length;S.btab=o;return n;};
+  const TABTIP={open:"バグ対応待ち",recur:"対応済みにしたのに再確認でNGになったもの",fixed:"再確認でOKになれば完了",left:"対応していないのにOKになったので確認すること",done:"再確認でOKになったもの"};
+  const tb=(k,l)=>`<button role="tab" aria-selected="${t===k}" data-act="btab" data-k="${k}" data-tip="${TABTIP[k]}" aria-description="${TABTIP[k]}">${l} ${tabN(k)}</button>`;
+  const hits=S.cells.filter(c=>bHitLinks(c.id).length),hitSet=new Set(hits.map(c=>c.id));
+  S.bsel=new Set([...S.bsel].filter(id=>hitSet.has(id)));
+  const nLinks=hits.reduce((n,c)=>n+bHitLinks(c.id).length,0);
+  const custs=[...new Set(DOCS.map(d=>d.cust))];
+  const opt=(arr,cur)=>`<option value="">すべて</option>`+arr.map(([v,l])=>`<option value="${v}"${String(cur)===String(v)?" selected":""}>${esc(l)}</option>`).join("");
+  const cols=STEPS.filter(s=>!S.bcols.size||S.bcols.has(s.k));
+  const CLS_T={open:"c-ng",recur:"c-recur",fixed:"c-wait",left:"c-left",done:"c-done"};
+  const ACT=BACT;
+  const td=id=>{
+    const L=bHitLinks(id);
+    if(!L.length){const st=stateOf(id);return `<td><span class="cell" style="opacity:.35;display:block;padding:4px 0;cursor:default">${st.t}</span></td>`;}
+    const recur=L.some(l=>l.st==="再発");
+    const lab=(t==="done"||t==="left"?"OK ":"")+L.map(l=>l.bug).join(",");
+    const tip=L.map(l=>{const b=bugOf(l.bug);return `バグ${b.id} ${b.title}（${l.st}・${b.owner}）`;}).join("／");
+    return `<td><button class="cell ${recur?"c-recur":CLS_T[t]}" data-act="bcell" data-id="${id}" title="${esc(tip+(ACT[t]?` ・ 押すと${ACT[t].to}`:""))}" aria-label="${esc(tip+(ACT[t]?`。押すと${ACT[t].to}`:""))}"${t==="done"?" disabled":""}>${lab}</button></td>`;};
+  const sb=S.bf.bug?S.bugs.find(b=>String(b.id)===S.bf.bug):null;
+  let h=head("バグ対応","バグ（1事象）ごとに、該当セルを横並びで対応")+`<div class="rtabs" role="tablist">${tb("open","未対応")}${tb("recur","再発")}${tb("fixed","対応済み")}${tb("left","要確認")}${tb("done","完了")}</div><div class="body">`+
+   `<div class="sec" style="gap:6px;background:light-dark(#fff,#151a2b);border-bottom:1px solid var(--line)"><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px">`+
+   `<label style="font-size:11px;color:var(--sub)">顧客名<select data-act="bf" data-k="cust">${opt(custs.map(x=>[x,x]),S.bf.cust)}</select></label>`+
+   `<label style="font-size:11px;color:var(--sub)">様式ID<select data-act="bf" data-k="form">${opt([...new Set(DOCS.filter(d=>!S.bf.cust||d.cust===S.bf.cust).map(d=>d.form))].sort((a,b)=>+a-+b).map(x=>[x,"様式"+x]),S.bf.form)}</select></label>`+
+   `<label style="font-size:11px;color:var(--sub)">バグID<select data-act="bf" data-k="bug">${opt(S.bugs.map(b=>[b.id,b.id+" "+b.title]),S.bf.bug)}</select></label>`+
+   `<label style="font-size:11px;color:var(--sub)">担当者<select data-act="bf" data-k="owner">${opt(OWNERS.map(o=>[o,o]),S.bf.owner)}</select></label></div>`+
+   stepChips(S.bcols)+
+   (sb?`<div style="font-size:12px;padding:6px 8px;border-radius:6px;background:var(--panel)"><b>バグ${sb.id} ${esc(sb.title)}</b> ・ ${sb.status} ・ ${esc(sb.owner)} ・ 発生起因 ${esc(sb.cause||"—")}</div>`:"")+
+   `<div style="display:flex;gap:6px;align-items:center"><span style="flex:1;font-size:11px;color:var(--sub)">該当 ${hits.length}セル（バグ×セル ${nLinks}件）</span>${t==="done"?"":`<button class="btn" data-act="bselall"${hits.length?"":" disabled"}>表示中をすべて${ACT[t].to}</button>`}</div></div>`;
+  h+=`${grid({cols,hit:id=>hitSet.has(id),td,cust:S.bf.cust,form:S.bf.form})}<div class="legend"><span style="grid-column:1/-1">セルの数字＝バグID。押すとすぐに「${ACT[t]?ACT[t].to:"—"}」になります（トーストの「元に戻す」で取り消し）。</span></div></div>`;
+  return h;
+}
+
+/* ---------------- 操作 ---------------- */
+let tt=null;
+function toast(m,canUndo){S.toast=m;S.toastUndo=!!canUndo;if(!canUndo)S.undo=null;render();clearTimeout(tt);tt=setTimeout(()=>{S.toast="";S.undo=null;render();},canUndo?6000:2600);}
+function bugAutoDone(){S.bugs.forEach(b=>{const ls=S.links.filter(l=>l.bug===b.id);if(b.status!=="完了"&&ls.length&&ls.every(l=>l.st==="完了")){b.status="完了";S.dirtyBugs.add(b.id);}});}
+/* 完了にしたバグに再発（または未対応）のセルが出たら、バグを「修正」に戻す */
+function bugReopen(){S.bugs.forEach(b=>{if(b.status==="完了"&&S.links.some(l=>l.bug===b.id&&(l.st==="再発"||l.st==="未対応"))){b.status="修正";S.dirtyBugs.add(b.id);}});}
+function newLink(bug,cellId,now){return {bug,cell:cellId,key:Store.keyOfCell(S.model,cellBy(cellId)),st:"未対応",at:now,by:S.user,fixedAt:"",fixedBy:"",doneAt:"",doneRound:"",recurRound:"",upd:now};}
+pane.addEventListener("click",e=>{
+  const t=e.target.closest("[data-act]"); if(!t)return;
+  if(t.dataset.stop)return;
+  const a=t.dataset.act;
+  if(a==="menu"){openMenu();return;}
+  if(a==="reload"){load();return;}
+  if(a==="who"){S.pick=true;render();return;}
+  if(a==="setuser"){S.user=t.dataset.k;lsSet(LS_USER,S.user);S.pick=false;render();return;}
+  if(a==="closepick"){if(e.target.closest("[data-stop]")&&t.classList.contains("sheet"))return;S.pick=false;render();return;}
+  if(a==="errclose"){S.err="";render();return;}
+  if(a==="tab"){const v=t.dataset.v;
+    if(v==="bugs7"){S.view="bugs";S.btab="left";}else if(v==="bugsrecur"){S.view="bugs";S.btab="recur";}else if(v==="bugsdone"){S.view="bugs";S.btab="done";}else if(v==="bugs"){S.view="bugs";if(e.target.closest(".tabbar"))S.btab=S.btab||"open";else S.btab="open";}else S.view=v;render();return;}
+  if(a==="cmp"){S.cmp=!S.cmp;render();return;}
+  if(a==="pf"){S.pf=t.dataset.k;if(S.pf!=="ng")S.pfng="all";render();return;}
+  if(a==="pfng"){S.pfng=t.dataset.k;render();return;}
+  if(a==="closeas"){if(e.target.closest("[data-stop]")&&t.classList.contains("sheet"))return;S.asheet=null;S.newBug=false;render();return;}
+  if(a==="scol"){const set=S.view==="bugs"?S.bcols:S.acols,k=t.dataset.k,was=set.has(k);set.clear();if(k&&!was)set.add(k);if(S.view==="bugs")S.bsel.clear();render();return;}
+  if(a==="aclear"){S.sel.clear();render();return;}
+  if(a==="acell"){const id=t.dataset.id,st=cellBy(id).step;
+    if(S.sel.size&&cellBy([...S.sel][0]).step!==st){toast(`列をまたいだ選択はできません（${stepOf(cellBy([...S.sel][0]).step).l}を選択中）`);return;}
+    S.sel.has(id)?S.sel.delete(id):S.sel.add(id);S.apick=false;render();return;}
+  if(a==="aopen"){if(!S.sel.size)return;S.asheet={ids:[...S.sel],kind:S.sel.size===1?"one":"sel"};S.bug=null;S.newBug=false;render();return;}
+  if(a==="aall"){if(S.acols.size===1){const k=[...S.acols][0];S.sel=new Set(S.cells.filter(c=>aMatch(c)&&c.step===k).map(c=>c.id));S.apick=false;}else S.apick=!S.apick;render();return;}
+  if(a==="apick"){const k=t.dataset.k;S.sel=new Set(S.cells.filter(c=>aMatch(c)&&c.step===k).map(c=>c.id));S.apick=false;render();return;}
+  if(a==="apickclose"){S.apick=false;render();return;}
+  if(a==="unlink"){if(needUser())return;const [b,c]=t.dataset.k.split(":");S.links=S.links.filter(l=>!(String(l.bug)===b&&l.cell===c));
+    commit({screen:"割り当て",op:"外す",bug:+b,cells:[c]});toast(`バグ${b}を外しました`);return;}
+  if(a==="doimport"){doImport();return;}
+  if(a==="pickbug"){S.bug=+t.dataset.id;render();return;}
+  if(a==="aedit"){const ids=[...S.sel];if(!editBugs(ids).length)return;S.asheet={ids,kind:"edit"};S.efrom=editBugs(ids)[0];S.bug=null;S.newBug=false;render();return;}
+  if(a==="efrom"){S.efrom=+t.dataset.k;if(S.bug===S.efrom)S.bug=null;render();return;}
+  if(a==="aeditdel"){if(needUser())return;const ids=S.asheet.ids,from=S.efrom;let n=0;
+    S.links=S.links.filter(l=>{if(ids.includes(l.cell)&&l.bug===from&&l.st!=="完了"){n++;return false;}return true;});
+    S.asheet=null;S.sel.clear();S.bug=null;commit({screen:"割り当て",op:"外す",bug:from,cells:ids,count:n});toast(`${n}件からバグ${from}を外しました`);return;}
+  if(a==="aeditdo"){if(needUser())return;const ids=S.asheet.ids,from=S.efrom,to=S.bug,now=nowText();let n=0;
+    ids.forEach(c=>{const has=S.links.some(l=>l.bug===to&&l.cell===c&&l.st!=="完了");
+      S.links=S.links.filter(l=>{if(l.cell===c&&l.bug===from&&l.st!=="完了"){n++;return false;}return true;});
+      if(!has)S.links.push(newLink(to,c,now));});
+    S.asheet=null;S.sel.clear();S.bug=null;commit({screen:"割り当て",op:"修正",bug:to,from:"バグ"+from,to:"バグ"+to,cells:ids,count:n});toast(`${n}件をバグ${from} → バグ${to}に修正しました`);return;}
+  if(a==="newbug"){S.newBug=true;render();const el=document.getElementById("nb-title");if(el)el.focus();return;}
+  if(a==="createbug"){if(needUser())return;const ti=document.getElementById("nb-title").value.trim();if(!ti){document.getElementById("nb-title").focus();return;}
+    const ids=S.asheet?S.asheet.ids:[];const st=[...new Set(ids.map(id=>cellBy(id).step))];const id=Math.max(0,...S.bugs.map(b=>b.id))+1,now=nowText();
+    const docs=[...new Set(ids.map(x=>docOf(cellBy(x)).doc))];
+    S.bugs.push({id,title:ti,status:"新規",owner:"",cause:st.length===1?stepOf(st[0]).l:"",isNew:true,docId:docs.length===1?docs[0]:""});
+    const edit=S.asheet&&S.asheet.kind==="edit",from=S.efrom;
+    if(edit)S.links=S.links.filter(l=>!(ids.includes(l.cell)&&l.bug===from&&l.st!=="完了"));
+    ids.forEach(c=>{if(!S.links.some(l=>l.bug===id&&l.cell===c))S.links.push(newLink(id,c,now));});
+    S.asheet=null;S.newBug=false;S.sel.clear();S.bug=null;
+    commit({screen:"割り当て",op:edit?"起票して修正":"起票して割り当て",bug:id,from:edit?"バグ"+from:"",to:"バグ"+id,cells:ids,note:ti});toast(`バグ${id}を起票して${ids.length}件に割り当てました`);return;}
+  if(a==="assign"){if(needUser())return;const ids=S.asheet?S.asheet.ids:[],now=nowText();let n=0;ids.forEach(c=>{if(!S.links.some(l=>l.bug===S.bug&&l.cell===c&&l.st!=="完了")){S.links.push(newLink(S.bug,c,now));n++;}});
+    const bg=S.bug;S.asheet=null;S.sel.clear();S.bug=null;commit({screen:"割り当て",op:"割り当て",bug:bg,to:"バグ"+bg,cells:ids,count:n});
+    toast(`バグ${bg}を${n}件に割り当てました${n<ids.length?`（${ids.length-n}件は割当済み）`:""}`);return;}
+  if(a==="hpick"){S.hround=+t.dataset.i;render();return;}
+  if(a==="hmet"){S.hmet=t.dataset.k;render();return;}
+  if(a==="hstep"){S.hstep=t.dataset.k;render();return;}
+  if(a==="htab"){S.htab=t.dataset.k;S.hchg=false;render();return;}
+  if(a==="hchg"){S.hchg=!S.hchg;render();return;}
+  if(a==="btab"){S.btab=t.dataset.k;S.bsel.clear();render();return;}
+  if(a==="bcell"){bApply([t.dataset.id]);return;}
+  if(a==="bselall"){bApply(S.cells.filter(c=>bHitLinks(c.id).length).map(c=>c.id));return;}
+  if(a==="undo"){if(S.undo){const u=S.undo;u.links.forEach(([l,snap])=>Object.assign(l,snap));u.bugs.forEach(([b,st])=>{if(b.status!==st){b.status=st;S.dirtyBugs.add(b.id);}});S.undo=null;
+      commit({screen:"バグ対応",op:"元に戻す",note:u.label,cells:[...new Set(u.links.map(([l])=>l.cell))],count:u.links.length});}
+    S.toast="";render();return;}
+});
+pane.addEventListener("change",e=>{
+  const t=e.target,a=t.dataset.act;
+  if(a==="cust"){S.cust=t.value;render();}
+  else if(a==="impfile"){const f=t.files&&t.files[0];if(!f)return;const rd=new FileReader();
+    rd.onload=()=>{S.imp={name:f.name,text:String(rd.result),p:Store.parseImport(String(rd.result),S.model)};render();};
+    rd.onerror=()=>{S.err="ファイルを読めませんでした";render();};rd.readAsText(f,"utf-8");}
+  else if(a==="bf"){S.bf[t.dataset.k]=t.value;if(t.dataset.k==="cust")S.bf.form="";S.bsel.clear();render();}
+  else if(a==="af"){S.af[t.dataset.k]=t.value;if(t.dataset.k==="cust")S.af.form="";render();}
+});
+pane.addEventListener("keydown",e=>{if(e.key==="Escape"&&(S.asheet||S.pick)){S.asheet=null;S.pick=false;render();}});
+
+/* ---------------- 吹き出し ---------------- */
+
+(()=>{const tip=document.getElementById("jtip");let cur=null;const esc=t=>String(t??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const show=el=>{const t=el.dataset.tip;if(!t)return;cur=el;
+    tip.innerHTML=t.split("\n").map(l=>{const [k,...v]=l.split("\t");return v.length?`<div><span>${esc(k)}</span><b>${esc(v.join(" "))}</b></div>`:`<div><b>${esc(k)}</b></div>`;}).join("");
+    tip.hidden=false;const r=el.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight;
+    let x=r.left+r.width/2-w/2;x=Math.max(6,Math.min(x,innerWidth-w-6));
+    let y=r.top-h-10,below=false;if(y<6){y=r.bottom+10;below=true;}
+    tip.style.left=x+"px";tip.style.top=y+"px";tip.classList.toggle("below",below);
+    tip.style.setProperty("--ax",(r.left+r.width/2-x)+"px");};
+  const hide=()=>{tip.hidden=true;cur=null;};
+  document.addEventListener("mouseover",e=>{const el=e.target.closest("[data-tip]");if(el&&el!==cur)show(el);else if(!el&&cur)hide();});
+  document.addEventListener("focusin",e=>{const el=e.target.closest("[data-tip]");el?show(el):hide();});
+  addEventListener("scroll",hide,true);
+})();
+
+
+/* ---------------- 起動 ---------------- */
+Office.onReady(()=>{load().catch(e=>{S.loading=false;S.err="起動に失敗しました："+(e&&e.message||e);render();});});
+})();
