@@ -2106,7 +2106,7 @@ function openUpload() {
       <div class="lblrow"><label for="upRaw">文字起こし（原文）</label><span class="req">必須</span><span class="grow"></span><span class="muted sm" id="upRawN">0 文字</span></div>
       <textarea id="upRaw" rows="6" placeholder="発言をそのまま貼り付け。行頭の [00:01:12] は時刻として読みます。テキストファイルをドロップしても読み込めます"></textarea>
       <div class="lblrow"><label for="upSum">要約テキスト</label><span class="opt">任意</span></div>
-      <textarea id="upSum" rows="5" placeholder="議事メモ（タイプ1）・会議のメモ:（タイプ2）・会議メモ＋議題の見出し（タイプ3）・議題の見出しだけ（タイプ4）・概要／主な課題／対応事項の見出し行（タイプ5）の要約を貼り付け"></textarea>
+      <textarea id="upSum" rows="5" placeholder="議事メモ（タイプ1）・会議のメモ:（タイプ2）・会議メモ＋議題の見出し（タイプ3）・議題の見出しだけ（タイプ4）・概要／主な課題／対応事項の見出し行（タイプ5）・アクションアイテム／主要な決定事項／詳細議事録（タイプ6）の要約を貼り付け"></textarea>
       <p class="sm" id="upSumMsg"></p>
     </div>
     <div class="panel grp"><span class="strong">${LOCK_SVG} 閲覧できる人</span>${groupsPicker([])}</div>

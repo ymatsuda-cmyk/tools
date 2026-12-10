@@ -17,6 +17,9 @@
 //            見出し語だけの行で節を分ける形式。概要はサマリ、対応事項の「- 」は ToDo(末尾の
 //            「提案側。期限未定。」のような短い文は担当・期限)、AIによる提案は論点、それ以外の節は議題。
 //            議題の節の中の「1. 見出し」(句点なし)の下に文章が続くときは、その番号ごとに議題を分ける。
+//   タイプ6: 「アクションアイテム / 主要な決定事項 / 詳細議事録」の会議議事録形式。
+//            「- @担当 - 内容 - 期限」は ToDo、「- 決定 - 理由」は決定事項、
+//            詳細議事録の「[00:08-00:25] 見出し」は時刻つきの議題、その下の「- 」が要点。
 //
 // 戻り値は summarize.js の generateSummary と同じ形(model を除く):
 //   { cardSummary, agenda: [{topic, points, outcome}], decisions, todos: [{text, done}], topics }
@@ -24,20 +27,21 @@
 
 const CARD_MAX = 100
 
-const TYPE_LABELS = { type1: 'タイプ1', type2: 'タイプ2', type3: 'タイプ3', type4: 'タイプ4', type5: 'タイプ5' }
+const TYPE_LABELS = { type1: 'タイプ1', type2: 'タイプ2', type3: 'タイプ3', type4: 'タイプ4', type5: 'タイプ5', type6: 'タイプ6' }
 
 /** 画面に出す形式名(「タイプ1」など) */
 export function summaryTypeLabel(type) {
   return TYPE_LABELS[type] || type
 }
 
-/** 'type1' | 'type2' | 'type3' | 'type4' | 'type5' | null */
+/** 'type1' | 'type2' | 'type3' | 'type4' | 'type5' | 'type6' | null */
 export function detectSummaryType(text) {
   const t = String(text || '')
   // タイプ1 は議事メモの中が「- トピック: 」の箇条書き。それ以外の見出し形式はタイプ3
   const hasMdHeading = /^#{2,6}\s*(会議情報|会議メモ|議事メモ)/m.test(t)
   if (hasMdHeading && /^\s*[-*・]\s*トピック\s*[:：]/m.test(t)) return 'type1'
   if (hasMdHeading) return 'type3'
+  if (T6_SEC_RE.test(t) && (/^\s*(?:アクションアイテム|主要な決定事項)\s*$/m.test(t) || T6_TIME_RE.test(t))) return 'type6'
   if (/^\s*会議の?メモ\s*[:：]/m.test(t) || /^\s*フォローアップ\s*タスク\s*[:：]/m.test(t)) return 'type2'
   if ((t.match(/^#{1,6}\s+\S/gm) || []).length >= 1) return 'type4'   // 見出しで議題を分けただけの Markdown
   if (t.split('\n').filter(isT5Heading).length >= 2) return 'type5'   // 見出し語だけの行で節を分けたプレーンテキスト
@@ -47,8 +51,8 @@ export function detectSummaryType(text) {
 export function parseSummaryText(text) {
   const src = String(text || '').replace(/\r\n?/g, '\n')
   const type = detectSummaryType(src)
-  if (!type) throw new Error('形式を判別できません。タイプ1(## 議事メモ)・タイプ2(会議のメモ:)・タイプ3(## / ### 会議メモ + 議題の見出し)・タイプ4(## 議題の見出し)・タイプ5(概要／主な課題／対応事項 の見出し行)のいずれかの要約を貼り付けてください。')
-  const parsed = type === 'type1' ? parseType1(src) : type === 'type2' ? parseType2(src) : type === 'type3' ? parseType3(src) : type === 'type4' ? parseType4(src) : parseType5(src)
+  if (!type) throw new Error('形式を判別できません。タイプ1(## 議事メモ)・タイプ2(会議のメモ:)・タイプ3(## / ### 会議メモ + 議題の見出し)・タイプ4(## 議題の見出し)・タイプ5(概要／主な課題／対応事項 の見出し行)・タイプ6(アクションアイテム／主要な決定事項／詳細議事録)のいずれかの要約を貼り付けてください。')
+  const parsed = type === 'type1' ? parseType1(src) : type === 'type2' ? parseType2(src) : type === 'type3' ? parseType3(src) : type === 'type4' ? parseType4(src) : type === 'type5' ? parseType5(src) : parseType6(src)
   if (!parsed.agenda.length && !parsed.todos.length) {
     throw new Error('議題もToDoも読み取れませんでした。貼り付けた内容を確認してください。')
   }
@@ -370,12 +374,15 @@ function parseType4(src) {
 
 // ------------------------------------------------------------ タイプ5
 
-const T5_HEAD_RE = /^(?:概要|サマリ|要約|背景|前提|現状|主な課題|課題|論点|議題|議事|検討内容|期待事項|導入方針|方針|決定事項|合意事項|決まったこと|対応事項|次の段取り|次の対応|次のアクション|アクション|ToDo|TODO|宿題|フォローアップ|AIによる提案|AIからの提案|未決事項|確認事項|今後の課題|その他|補足)/
-const T5_SUMMARY_RE = /^(?:概要|サマリ|要約)/
+const T5_HEAD_RE = /^(?:概要|サマリ|要約|背景|前提|現状|主な課題|課題|論点|議題|議事|検討内容|期待事項|導入方針|方針|決定事項|合意事項|決まったこと|対応事項|次の段取り|次の対応|次のアクション|アクション|ToDo|TODO|宿題|フォローアップ|AIによる提案|AIからの提案|未決事項|確認事項|今後の課題|今後確定が必要な事項|今後の確認事項|検討事項|その他|補足)/
+const T5_SUMMARY_RE = /^(?:概要|サマリ|要約)$|^(?:概要|サマリ)/
 const T5_TODO_RE = /対応事項|次の段取り|次の対応|アクション|ToDo|TODO|宿題|フォローアップ/
-const T5_TOPIC_RE = /AIによる提案|AIからの提案|未決事項|確認事項|今後の課題/
+const T5_TOPIC_RE = /AIによる提案|AIからの提案|未決|確認事項|今後の課題|確定が必要|未確定|検討事項/
 const T5_DECISION_RE = /決定事項|合意事項|決まったこと/
 const T5_NUM_RE = /^(\d+)[.．)）]\s*(.+)$/
+/** 議題の文章のうち、決まったこと(方針)として読む文 */
+const T5_DECIDE_RE = /当面|まず|を優先し|優先する|方針|こととする|ことにする|とする。|目指す|決定|合意|再検討する|として管理する|管理する。|バックアップする/
+const T5_UNDECIDED_RE = /未確定|未定|案がある|可能性|場合がある|起こり得る|課題となる|必要となる|必要がある|必要。|検討課題|明確でない|分からない|不明/
 
 /** 「概要」「背景・想定業務フロー」のような、見出し語だけの行か */
 function isT5Heading(line) {
@@ -385,25 +392,63 @@ function isT5Heading(line) {
   return T5_HEAD_RE.test(t.replace(/[:：]\s*$/, ''))
 }
 
-/** ToDo の末尾の「顧客側・開発側。期限未定。」を担当・期限に分ける */
+/** 見出し語でなくても、短く句点が無く、次に本文が続く行は議題の見出しとみなす */
+function isT5GenericHeading(lines, i) {
+  const line = lines[i]
+  const t = line.trim()
+  if (!t || t.length > 40 || /^\s/.test(line) || /[。．、,，:：]$/.test(t)) return false
+  if (/^(?:[-*・>]|\d+[.．)）])/.test(t)) return false
+  let j = i + 1
+  while (j < lines.length && !lines[j].trim()) j++
+  if (j >= lines.length) return false
+  const next = lines[j].trim()
+  return next.length > t.length || /[。．]$/.test(next) || isT5Heading(lines[j])
+}
+
+/** 「1行目のタイトル」(「12-10 会議：…-要約」など)か */
+const isT5Title = (t) => /要約\s*$|議事録\s*$|^\d{1,2}[-/]\d{1,2}\s/.test(t)
+
+/** ToDo の末尾の「 -- 当社側（2026-12-14）」「顧客側・開発側。期限未定。」を担当・期限に分ける */
 function splitOwnerDue(text) {
-  const parts = sentences(text)
   let owner = '', due = ''
+  const dueLike = (x) => /期限|目安|まで|未定|日程|年内|今週|来週|今月|来月|\d+月|\d+日|\d{4}[-/]\d{1,2}|の週/.test(x)
+  const dash = text.match(/^(.*?)\s*(?:--|—|――|──)\s*(.+)$/)
+  if (dash) {
+    text = dash[1].trim()
+    let tail = dash[2].trim()
+    const paren = tail.match(/^(.*?)[（(]([^）)]+)[）)]\s*$/)
+    if (paren) { due = paren[2].trim(); tail = paren[1].trim() }
+    if (tail) { if (!due && dueLike(tail) && !/側|話者|担当|さん|氏/.test(tail)) due = tail; else owner = tail }
+  }
+  const parts = sentences(text)
   while (parts.length > 1) {
     const last = parts[parts.length - 1].replace(/[。．]$/, '')
     if (last.length > 24) break
-    if (!due && /期限|目安|まで|未定|日程|年内|今週|来週|今月|来月|\d+月|\d+日/.test(last)) { due = last; parts.pop(); continue }
+    if (!due && dueLike(last)) { due = last; parts.pop(); continue }
     if (!owner && /側|担当|さん|氏|部|課|チーム|全員/.test(last)) { owner = last; parts.pop(); continue }
     break
   }
-  return { text: parts.join(''), owner, due }
+  return { text: parts.join('') || text, owner, due }
 }
 
 function parseType5(src) {
+  const all = src.split('\n')
+  // 1行目のタイトルは読み飛ばす
+  const firstIdx = all.findIndex((l) => l.trim())
+  if (firstIdx !== -1 && isT5Title(all[firstIdx].trim()) && !isT5Heading(all[firstIdx])) all[firstIdx] = ''
+
   const sections = []
   let cur = null
-  src.split('\n').forEach((line) => {
-    if (isT5Heading(line)) { cur = { title: line.trim().replace(/[:：]\s*$/, ''), lines: [] }; sections.push(cur); return }
+  let lastTopic = ''
+  all.forEach((line, i) => {
+    const kw = isT5Heading(line)
+    if (kw || isT5GenericHeading(all, i)) {
+      const title = line.trim().replace(/[:：]\s*$/, '')
+      if (!kw) lastTopic = title
+      cur = { title, keyword: kw, parent: kw ? lastTopic : '', lines: [] }
+      sections.push(cur)
+      return
+    }
     if (cur) cur.lines.push(line)
   })
 
@@ -413,14 +458,15 @@ function parseType5(src) {
   const todos = []
   const topics = []
   const bodyOf = (t) => stripMd(t.replace(/^(?:[-*・]|\d+[.．)）])\s*/, ''))
+  const byTopic = new Map() // 議題名 → agenda item(対応事項を結び付けない。結論の付け先にだけ使う)
 
   sections.forEach((sec) => {
     const lines = sec.lines.filter((l) => l.trim() && !/^-{3,}$/.test(l.trim()))
-    if (T5_SUMMARY_RE.test(sec.title)) {
-      summary = lines.map((l) => stripMd(l.trim())).join('\n')
+    if (sec.keyword && T5_SUMMARY_RE.test(sec.title)) {
+      summary = lines.map((l) => stripMd(l.trim())).join('')
       return
     }
-    if (T5_TODO_RE.test(sec.title)) {
+    if (sec.keyword && T5_TODO_RE.test(sec.title)) {
       lines.forEach((l) => {
         const c = l.match(CHECK_RE)
         const text = c ? stripMd(c[2]) : bodyOf(l.trim())
@@ -430,7 +476,7 @@ function parseType5(src) {
       })
       return
     }
-    if (T5_TOPIC_RE.test(sec.title) || T5_DECISION_RE.test(sec.title)) {
+    if (sec.keyword && (T5_TOPIC_RE.test(sec.title) || T5_DECISION_RE.test(sec.title))) {
       const list = []
       lines.forEach((l) => {
         const text = bodyOf(l.trim())
@@ -456,26 +502,125 @@ function parseType5(src) {
     const subs = []
     lines.forEach((l, i) => {
       if (isSubHead(i)) {
-        item = { topic: prefix.length <= 6 ? `${prefix}：${stripMd(l.trim().match(T5_NUM_RE)[2])}` : stripMd(l.trim().match(T5_NUM_RE)[2]), points: [], outcome: '' }
+        const name = stripMd(l.trim().match(T5_NUM_RE)[2])
+        item = { topic: sec.keyword && prefix.length <= 6 ? `${prefix}：${name}` : name, points: [], outcome: '' }
         subs.push(item)
         return
       }
       const t = l.trim()
       const indented = /^\s+/.test(l)
-      if (BULLET_RE.test(l) && !indented) {
-        item.points.push(bodyOf(t)); return
-      }
-      if (indented && item.points.length) {   // 箇条書きの続き(字下げした説明)は子として並べる
-        item.points.push(`└ ${bodyOf(t)}`); return
-      }
+      if (BULLET_RE.test(l) && !indented) { item.points.push(bodyOf(t)); return }
+      if (indented && item.points.length) { item.points.push(`└ ${bodyOf(t)}`); return }   // 箇条書きの続きは子として並べる
       sentences(stripMd(t)).forEach((x) => item.points.push(x))
     })
-    if (base.points.length) agenda.push(base)
-    subs.forEach((x) => { if (x.points.length) agenda.push(x) })
+    ;[base, ...subs].forEach((x) => {
+      if (!x.points.length) return
+      // 方針・決まったことを表す文は、その議題の結論と決定事項にする
+      const decided = x.points.filter((p) => !p.startsWith('└') && T5_DECIDE_RE.test(p) && !T5_UNDECIDED_RE.test(p))
+      if (decided.length) {
+        x.outcome = decided.join('')
+        decided.forEach((d) => decisions.push(`${x.topic}: ${d}`))
+      }
+      agenda.push(x)
+      byTopic.set(x.topic, x)
+    })
   })
 
-  const first = sentences(summary.replace(/\n/g, ''))[0] || ''
-  const card = summary ? (first.length > CARD_MAX ? first.slice(0, CARD_MAX - 1) + '…' : first) : cardSummaryOf(agenda)
+  // 概要の節が無ければ、各議題の最初の文をつないでサマリにする
+  if (!summary) summary = agenda.filter((a) => !a.topic.includes('：')).map((a) => a.points.find((p) => !p.startsWith('└')) || '').filter(Boolean).join('')
+  const first = sentences(summary)[0] || ''
+  const hasOverview = sections.some((x) => x.keyword && T5_SUMMARY_RE.test(x.title))
+  const card = hasOverview ? (first.length > CARD_MAX ? first.slice(0, CARD_MAX - 1) + '…' : first) : cardSummaryOf(agenda)
   return { cardSummary: card, summary, agenda, decisions, todos, topics, meetingAt: '' }
+}
+
+// ------------------------------------------------------------ タイプ6
+
+const T6_SEC_RE = /^\s*(?:アクションアイテム|主要な決定事項|詳細議事録)\s*$/m
+const T6_TIME_RE = /^\s*\[(\d{1,2}:\d{2}(?::\d{2})?)\s*[-–〜~]\s*\d{1,2}:\d{2}(?::\d{2})?\]\s*(.+)$/m
+const T6_INLINE_RE = /^(?:主要な決定事項|アクションアイテム)\s*[:：]\s*(.*)$/
+const T6_NO_OWNER_RE = /^(?:担当者(?:不明|未特定|未定)?|不明|未定|なし)$/
+const SUMMARY_MAX = 400
+
+/** 「- 内容 - 理由」「- @担当 - 内容 - 期限」を「 - 」で分ける(内容の中の「 - 」は残す) */
+const splitDash = (s) => s.split(/\s+[-–—]\s+/)
+
+function parseType6(src) {
+  const sections = {}
+  let cur = null
+  src.split('\n').forEach((line) => {
+    const m = line.match(/^\s*(アクションアイテム|主要な決定事項|詳細議事録)\s*$/)
+    if (m) { cur = m[1]; sections[cur] = []; return }
+    if (cur) sections[cur].push(line)
+  })
+
+  // アクションアイテム: 「- @Speaker 1 - 内容 - 期限なし」
+  const todos = []
+  ;(sections['アクションアイテム'] || []).forEach((line) => {
+    const b = line.match(BULLET_RE)
+    if (!b) return
+    let parts = splitDash(stripMd(b[1]))
+    let owner = ''
+    if (parts[0].startsWith('@')) owner = parts.shift().replace(/^@\s*/, '').trim()
+    let due = ''
+    if (parts.length > 1 && /期限|まで|未定|\d{4}年|\d+月\d+日|\d{4}[-/]\d{1,2}|の週|年内|今週|来週/.test(parts[parts.length - 1])) due = parts.pop().trim()
+    const text = parts.join(' - ').trim()
+    if (!text) return
+    if (/^期限(?:なし|無し|未定)$/.test(due)) due = ''
+    if (T6_NO_OWNER_RE.test(owner)) owner = ''
+    todos.push({ text, owner, due, done: false })
+  })
+
+  // 詳細議事録: 「[00:08-00:25] 見出し」の下の箇条書き。字下げした子は「└ 」、
+  // 議事録の中に重ねて書かれた「主要な決定事項:」「アクションアイテム:」の行は、決定事項の時刻にだけ使う
+  const agenda = []
+  const decidedAt = new Map()
+  let item = null
+  ;(sections['詳細議事録'] || []).forEach((line) => {
+    const h = line.match(/^\s*\[(\d{1,2}:\d{2}(?::\d{2})?)\s*[-–〜~]\s*\d{1,2}:\d{2}(?::\d{2})?\]\s*(.+)$/)
+    if (h) { item = { topic: stripMd(h[2]), t: h[1], points: [], outcome: '' }; agenda.push(item); return }
+    if (!item) return
+    const b = line.match(BULLET_RE)
+    const body = stripMd(b ? b[1] : line.trim())
+    if (!body) return
+    const inl = body.match(T6_INLINE_RE)
+    if (inl) {
+      if (body.startsWith('主要な決定事項')) {
+        const d = splitDash(inl[1])[0].replace(/[。．]$/, '').trim()
+        if (d && !decidedAt.has(d)) decidedAt.set(d, { t: item.t, item })
+      }
+      return
+    }
+    item.points.push({ text: /^\s{2,}|^\t/.test(line) && item.points.length ? `└ ${body}` : body, t: '' })
+  })
+
+  // 主要な決定事項: 「- 決定 - 理由」。理由は括弧で添え、議事録で決まった時刻と議題の結論にも付ける
+  const decisions = []
+  ;(sections['主要な決定事項'] || []).forEach((line) => {
+    const b = line.match(BULLET_RE)
+    if (!b) return
+    const parts = splitDash(stripMd(b[1]))
+    const what = parts.shift().trim()
+    const why = parts.join(' - ').trim().replace(/[。．]$/, '')
+    if (!what) return
+    const text = why && !/理由の言及なし|言及なし/.test(why) ? `${what.replace(/[。．]$/, '')}（${why}）` : what
+    const at = decidedAt.get(what.replace(/[。．]$/, ''))
+    decisions.push({ text, t: at?.t || '' })
+    if (at) at.item.outcome = at.item.outcome ? `${at.item.outcome} ${what}` : what
+  })
+
+  // サマリ: 議題の見出し(1文の要約)を、挨拶や画面確認などを除いてつなぐ
+  const pick = agenda.filter((a) => !/自己紹介|挨拶|画面が共有|画面表示/.test(a.topic))
+  let summary = ''
+  for (const a of pick) {
+    const add = /[。．]$/.test(a.topic) ? a.topic : a.topic + '。'
+    if ((summary + add).length > SUMMARY_MAX) break
+    summary += add
+  }
+
+  const agendaOut = agenda.filter((a) => a.points.length || a.outcome)
+  const first = sentences(summary)[0] || ''
+  const card = first ? (first.length > CARD_MAX ? first.slice(0, CARD_MAX - 1) + '…' : first) : cardSummaryOf(agendaOut)
+  return { cardSummary: card, summary, agenda: agendaOut, decisions, todos, topics: [], meetingAt: '' }
 }
 
