@@ -27,7 +27,7 @@
 
 const CARD_MAX = 100
 
-const TYPE_LABELS = { type1: 'タイプ1', type2: 'タイプ2', type3: 'タイプ3', type4: 'タイプ4', type5: 'タイプ5', type6: 'タイプ6' }
+const TYPE_LABELS = { type1: 'タイプ1', type2: 'タイプ2', type3: 'タイプ3', type4: 'タイプ4', type5: 'タイプ5', type6: 'タイプ6', json: 'Claude.ai の要約（JSON）' }
 
 /** 画面に出す形式名(「タイプ1」など) */
 export function summaryTypeLabel(type) {
@@ -50,13 +50,38 @@ export function detectSummaryType(text) {
 
 export function parseSummaryText(text) {
   const src = String(text || '').replace(/\r\n?/g, '\n')
+  const json = parseSummaryJson(src)
+  if (json) return json
   const type = detectSummaryType(src)
-  if (!type) throw new Error('形式を判別できません。タイプ1(## 議事メモ)・タイプ2(会議のメモ:)・タイプ3(## / ### 会議メモ + 議題の見出し)・タイプ4(## 議題の見出し)・タイプ5(概要／主な課題／対応事項 の見出し行)・タイプ6(アクションアイテム／主要な決定事項／詳細議事録)のいずれかの要約を貼り付けてください。')
+  if (!type) throw new Error('形式を判別できません。タイプ1(## 議事メモ)・タイプ2(会議のメモ:)・タイプ3(## / ### 会議メモ + 議題の見出し)・タイプ4(## 議題の見出し)・タイプ5(概要／主な課題／対応事項 の見出し行)・タイプ6(アクションアイテム／主要な決定事項／詳細議事録)・Claude.ai の要約(JSON)のいずれかを貼り付けてください。')
   const parsed = type === 'type1' ? parseType1(src) : type === 'type2' ? parseType2(src) : type === 'type3' ? parseType3(src) : type === 'type4' ? parseType4(src) : type === 'type5' ? parseType5(src) : parseType6(src)
   if (!parsed.agenda.length && !parsed.todos.length) {
     throw new Error('議題もToDoも読み取れませんでした。貼り付けた内容を確認してください。')
   }
   return { type, ...parsed }
+}
+
+/**
+ * Claude.ai などで作った要約 JSON（{"cardSummary": …, "summary": …, "agenda": […], …}）。
+ * 前後の説明文や ```json の囲みがあってもよい。JSON でなければ null
+ */
+function parseSummaryJson(src) {
+  const t = src.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '')
+  const a = t.indexOf('{'), b = t.lastIndexOf('}')
+  if (a === 0 && b <= a) throw new Error('JSON として読み取れませんでした。{ から } までを、欠けずに貼り付けてください。')
+  if (a < 0 || b <= a) return null
+  // 「{」で始まるか、要約の項目名を含むときだけ JSON とみなす（本文中の {} を誤って拾わない）
+  if (a !== 0 && !/"(?:cardSummary|summary|agenda)"\s*:/.test(t)) return null
+  let o
+  try { o = JSON.parse(t.slice(a, b + 1)) } catch {
+    if (a === 0 || /"agenda"\s*:/.test(t)) throw new Error('JSON として読み取れませんでした。{ から } までを、欠けずに貼り付けてください。')
+    return null
+  }
+  if (!o || typeof o !== 'object' || Array.isArray(o) || !('agenda' in o || 'summary' in o || 'todos' in o)) return null
+  const arr = (x) => (Array.isArray(x) ? x : [])
+  const r = { ...o, type: 'json', agenda: arr(o.agenda), decisions: arr(o.decisions), todos: arr(o.todos), topics: arr(o.topics), meetingAt: o.meetingAt || '' }
+  if (!r.agenda.length && !r.todos.length && !String(o.summary || '').trim()) throw new Error('要約の中身が空です。返事全体を貼り付けてください。')
+  return r
 }
 
 /** 議題名を並べた一覧カード用の短い要約。長すぎる場合は切る */

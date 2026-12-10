@@ -1695,7 +1695,7 @@ function openSumText(id) {
     <p class="muted sm">ほかで作った要約テキストを貼り付けると、「${esc(it.title)}」の要約（サマリ・論点別・決定事項・ToDo）だけを${has ? '入れ替え' : '登録し'}ます。文字起こしとメモはそのままです。</p>
     ${has ? '<p class="sm">今の要約は置き換わります（本文の手直しも含む）。ToDo の完了・経過は、同じ内容の ToDo に引き継ぎます。マーカーは、同じ文字が残っていれば付け直します。</p>' : ''}
     <label for="stxIn" class="sr">要約テキスト</label>
-    <textarea id="stxIn" class="ccbox" rows="10" placeholder="タイプ1〜6の要約を貼り付け（議事メモ・会議のメモ:・会議メモ＋議題の見出し・議題の見出し・概要／主な課題／対応事項・アクションアイテム／主要な決定事項／詳細議事録）"></textarea>
+    <textarea id="stxIn" class="ccbox" rows="10" placeholder="タイプ1〜6の要約を貼り付け（議事メモ・会議のメモ:・会議メモ＋議題の見出し・議題の見出し・概要／主な課題／対応事項・アクションアイテム／主要な決定事項／詳細議事録・Claude.ai の要約 JSON）"></textarea>
     <p class="sm" id="stxRes"></p>
     <div class="dlg-foot"><span class="grow"></span><button class="btn" data-act="close">キャンセル</button><button class="btn main" data-act="sum-text-save" data-id="${id}" id="stxGo" disabled>${has ? '入れ替える' : '登録する'}</button></div>
     <p class="msg" id="stxMsg" role="alert"></p>`, { wide: true })
@@ -2161,7 +2161,7 @@ function openUpload() {
       <div class="lblrow"><label for="upRaw">文字起こし（原文）</label><span class="req">必須</span><span class="grow"></span><span class="muted sm" id="upRawN">0 文字</span></div>
       <textarea id="upRaw" rows="6" placeholder="発言をそのまま貼り付け。行頭の [00:01:12] は時刻として読みます。テキストファイルをドロップしても読み込めます"></textarea>
       <div class="lblrow"><label for="upSum">要約テキスト</label><span class="opt">任意</span></div>
-      <textarea id="upSum" rows="5" placeholder="議事メモ（タイプ1）・会議のメモ:（タイプ2）・会議メモ＋議題の見出し（タイプ3）・議題の見出しだけ（タイプ4）・概要／主な課題／対応事項の見出し行（タイプ5）・アクションアイテム／主要な決定事項／詳細議事録（タイプ6）の要約を貼り付け"></textarea>
+      <textarea id="upSum" rows="5" placeholder="議事メモ（タイプ1）・会議のメモ:（タイプ2）・会議メモ＋議題の見出し（タイプ3）・議題の見出しだけ（タイプ4）・概要／主な課題／対応事項の見出し行（タイプ5）・アクションアイテム／主要な決定事項／詳細議事録（タイプ6）・Claude.ai の要約（JSON）を貼り付け"></textarea>
       <p class="sm" id="upSumMsg"></p>
     </div>
     <div class="panel grp"><span class="strong">${LOCK_SVG} 閲覧できる人</span>${groupsPicker([])}</div>
