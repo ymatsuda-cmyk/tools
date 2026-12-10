@@ -1098,6 +1098,7 @@ function detailHTML(it) {
     `<button class="btn sm" data-act="fav" data-id="${it.id}" aria-pressed="${S.fav.has(it.id)}">${S.fav.has(it.id) ? '★ お気に入り' : '☆ お気に入り'}</button>`,
     hasT ? `<button class="btn sm" data-act="summarize" data-id="${it.id}" ${S.busy[it.id] ? 'disabled' : ''}>${it.st === 'ok' ? '再要約' : '要約する'}</button>` : '',
     hasT ? `<button class="btn sm" data-act="claude" data-id="${it.id}">Claude.ai で${it.st === 'ok' ? '再要約' : '要約'}</button>` : '',
+    hasT && canEditBody(it) ? `<button class="btn sm" data-act="sum-text" data-id="${it.id}" title="ほかで作った要約テキストを貼り付けて、要約だけを入れ替えます">要約テキストで${it.st === 'ok' ? '入れ替え' : '登録'}</button>` : '',
     S.admin ? `<button class="btn sm" data-act="groups" data-id="${it.id}">閲覧グループ</button>` : '',
     canDel ? `<button class="btn sm danger" data-act="delete" data-id="${it.id}">削除</button>` : '',
   ].join('')
@@ -1150,7 +1151,7 @@ function bodyAll(it) {
     let wait
     if (['tw', 'tr'].includes(it.st)) wait = '<p class="muted">Mac の文字起こしが終わると、要約できるようになります。</p>'
     else if (it.st === 'err') wait = `<p class="muted">処理に失敗しました${it.err ? `（${esc(it.err)}）` : ''}。変換管理から再実行できます。</p>`
-    else wait = `<div class="sumwait"><p>まだ要約されていません。</p><div class="acts"><button class="btn main" data-act="summarize" data-id="${it.id}" ${S.busy[it.id] ? 'disabled' : ''}>${S.busy[it.id] ? esc(S.busy[it.id]) : '要約する（' + esc(activeModelName(loadSettings()) || 'AI未設定') + '）'}</button><button class="btn" data-act="claude" data-id="${it.id}">Claude.ai で要約</button></div></div>`
+    else wait = `<div class="sumwait"><p>まだ要約されていません。</p><div class="acts"><button class="btn main" data-act="summarize" data-id="${it.id}" ${S.busy[it.id] ? 'disabled' : ''}>${S.busy[it.id] ? esc(S.busy[it.id]) : '要約する（' + esc(activeModelName(loadSettings()) || 'AI未設定') + '）'}</button><button class="btn" data-act="claude" data-id="${it.id}">Claude.ai で要約</button><button class="btn" data-act="sum-text" data-id="${it.id}">要約テキストを貼り付け</button></div></div>`
     return `<div class="read body">${wait}${memo}</div>`
   }
   if (S.edit && S.edit.id === it.id && S.edit.kind === 'sum') return `<div class="read body">${editorHTML(S.edit.draft)}${memo}</div>`
@@ -1682,6 +1683,60 @@ async function claudeTake(id) {
   } catch (e) {
     m.textContent = e.message
     $$('.csteps button').forEach((b) => { b.disabled = false })
+  }
+}
+
+/* ---------- 要約テキストで入れ替え（ほかで作った要約を貼り付けて、要約だけを差し替える。文字起こし・メモはそのまま） ---------- */
+function openSumText(id) {
+  const it = S.byId.get(id)
+  if (!it || it.locked) return
+  const has = it.st === 'ok'
+  modal(has ? '要約テキストで入れ替え' : '要約テキストを登録', `
+    <p class="muted sm">ほかで作った要約テキストを貼り付けると、「${esc(it.title)}」の要約（サマリ・論点別・決定事項・ToDo）だけを${has ? '入れ替え' : '登録し'}ます。文字起こしとメモはそのままです。</p>
+    ${has ? '<p class="sm">今の要約は置き換わります（本文の手直しも含む）。ToDo の完了・経過は、同じ内容の ToDo に引き継ぎます。マーカーは、同じ文字が残っていれば付け直します。</p>' : ''}
+    <label for="stxIn" class="sr">要約テキスト</label>
+    <textarea id="stxIn" class="ccbox" rows="10" placeholder="タイプ1〜6の要約を貼り付け（議事メモ・会議のメモ:・会議メモ＋議題の見出し・議題の見出し・概要／主な課題／対応事項・アクションアイテム／主要な決定事項／詳細議事録）"></textarea>
+    <p class="sm" id="stxRes"></p>
+    <div class="dlg-foot"><span class="grow"></span><button class="btn" data-act="close">キャンセル</button><button class="btn main" data-act="sum-text-save" data-id="${id}" id="stxGo" disabled>${has ? '入れ替える' : '登録する'}</button></div>
+    <p class="msg" id="stxMsg" role="alert"></p>`, { wide: true })
+  const ta = $('#stxIn')
+  ta.addEventListener('input', paintSumText)
+  ta.addEventListener('dragover', (e) => e.preventDefault())
+  ta.addEventListener('drop', async (e) => { e.preventDefault(); const fl = e.dataTransfer.files[0]; if (fl) { ta.value = await fl.text(); paintSumText() } })
+}
+
+/** 貼り付けた要約を読み取れるかを、その場で表示する */
+function paintSumText() {
+  const txt = $('#stxIn')?.value.trim() || ''
+  const res = $('#stxRes'), go = $('#stxGo')
+  if (!res) return
+  if (!txt) { res.textContent = ''; go.disabled = true; return }
+  try {
+    const r = parseSummaryText(txt)
+    res.className = 'sm okmsg'
+    res.textContent = `${summaryTypeLabel(r.type)}として読み取りました：議題 ${r.agenda.length} 件・決定事項 ${r.decisions.length} 件・ToDo ${r.todos.length} 件・論点 ${r.topics.length} 件`
+    go.disabled = false
+  } catch (e) {
+    res.className = 'sm errmsg'; res.textContent = e.message
+    go.disabled = true
+  }
+}
+
+async function saveSumText(id) {
+  const it = S.byId.get(id)
+  const m = $('#stxMsg'), go = $('#stxGo')
+  let s
+  try { s = normalizeSummary(parseSummaryText($('#stxIn').value), 'テキスト取り込み') } catch (e) { m.textContent = e.message; return }
+  m.textContent = '保存しています…'
+  go.disabled = true
+  try {
+    const [prevS, prevN] = await Promise.all([file(it, 's'), file(it, 'n')])
+    await storeSummary(id, s, prevS, prevN)
+    closeModal()
+    toast(`「${it.title}」の要約を${prevS ? '入れ替え' : '登録し'}ました。`)
+  } catch (e) {
+    m.textContent = e.message
+    go.disabled = false
   }
 }
 
@@ -2548,6 +2603,8 @@ const ACT = {
   },
   summarize: (a) => runSummary(a.dataset.id),
   claude: openClaude,
+  'sum-text': (a) => openSumText(a.dataset.id),
+  'sum-text-save': (a) => saveSumText(a.dataset.id),
   'claude-copy': (a) => claudeCopy(a.dataset.id),
   'claude-take': (a) => claudeTake(a.dataset.id),
   'claude-notion': (a) => { closeModal(); a.dataset.notion = '1'; openClaude(a) },
