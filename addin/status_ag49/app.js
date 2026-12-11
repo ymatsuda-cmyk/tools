@@ -4,7 +4,7 @@
  * ============================================================ */
 (function(){
 "use strict";
-const APP_VERSION="rev_20261211_k";
+const APP_VERSION="rev_20261211_l";
 const COMMON_BASE="https://ymatsuda-cmyk.github.io/tools/addin/common";
 const {STEPS,SH,str,nowText,dayText}=Store;
 let DOCS=[],OWNERS=[];
@@ -404,18 +404,20 @@ const tsShow=ts=>{if(!ts)return "移行時";const m=ts.match(/\d+-(\d+)-(\d+)T(\
 function impPlan(){
   const p=S.imp&&S.imp.p;if(!p||p.fatal.length||!p.ts)return null;
   const last=lastImp();
-  const mode=!last||p.ts>last.ts?"new":p.ts===last.ts?"re":"old";
+  let mode=!last||p.ts>last.ts?"new":p.ts===last.ts?"re":"old";
+  // 同じ日時でも、予定の回次・新しい回次へなら「新しい取込」として扱う（中身が同じでも回次を分けられる）
+  const sameTs=mode==="re",pl0=planned()[0];
+  let target=sameTs?(S.imp.target&&S.imp.target!=="update"?S.imp.target:"re"):(S.imp.target||(S.rounds.length?"update":pl0?"planned":"newround"));
+  if(target==="planned"&&!pl0)target=sameTs?"re":S.rounds.length?"update":"newround";
+  if(target==="update"&&!S.rounds.length)target=pl0?"planned":"newround";
+  if(sameTs&&target!=="re")mode="new";
   const base=mode==="re"?(prevImp()||EMPTY_ROUND):(last||EMPTY_ROUND);
   const next={},det={};let missing=0;
   S.cells.forEach(c=>{const x=p.set[c.id];
     if(x){next[c.id]=x.v;det[c.id]={res:x.res,ans:x.ans,name:x.name,model:x.model};}
     else{missing++;next[c.id]=base.v[c.id]||"";det[c.id]=base.d[c.id]||{res:"",ans:"",name:"",model:""};}});
   const identical=!!last&&S.cells.every(c=>(next[c.id]||"")===(last.v[c.id]||""));
-  const pl0=planned()[0];
-  let target=mode==="re"?"re":(S.imp.target||(S.rounds.length?"update":pl0?"planned":"newround"));
-  if(target==="planned"&&!pl0)target=S.rounds.length?"update":"newround";
-  if(target==="update"&&!S.rounds.length)target=pl0?"planned":"newround";
-  return {ts:p.ts,mode,next,det,identical,missing,base,target};
+  return {ts:p.ts,mode,sameTs,next,det,identical,missing,base,target};
 }
 const nextRoundNo=()=>Math.max(0,...S.rmeta.map(x=>x.no),...S.rounds.map(x=>x.no))+1;
 function vImport(){
@@ -426,18 +428,18 @@ function vImport(){
    (im?`<small style="color:var(--sub)">${esc(im.name)}${p&&p.ts?` ・ 更新日時 <b style="color:var(--ink)">${p.ts}</b>`:""}${p&&p.version?` ・ version ${esc(p.version)}`:""}</small>`:`<small style="color:var(--sub)">判定結果のJSON（JSON定義に沿ったもの）を選んでください。</small>`)+`</div></div>`;
   if(p&&p.fatal.length)h+=`<div class="msg err"><b>このファイルは取り込めません</b><br>${p.fatal.map(esc).join("<br>")}</div>`;
   if(ip){
-    const cmpTxt=ip.mode==="new"?`<b style="color:var(--done)">新しい</b>結果です`:ip.mode==="re"?`<b style="color:var(--jba)">同じ日時</b> → 最新の取込（${rlabel(r)}）を<b>置き換えます</b>（再反映）`:`<b style="color:var(--recur)">古い</b> → 取り込めません（最新の取込より前の結果）`;
-    const sign=ip.mode==="new"?"＞":ip.mode==="re"?"＝":"＜";
+    const cmpTxt=ip.sameTs?`<b style="color:var(--jba)">同じ日時</b> → 最新の取込を<b>置き換える</b>か、<b>別の回次</b>に取り込むかを選べます`:ip.mode==="new"?`<b style="color:var(--done)">新しい</b>結果です`:ip.mode==="re"?`<b style="color:var(--jba)">同じ日時</b> → 最新の取込（${rlabel(r)}）を<b>置き換えます</b>（再反映）`:`<b style="color:var(--recur)">古い</b> → 取り込めません（最新の取込より前の結果）`;
+    const sign=ip.sameTs?"＝":ip.mode==="new"?"＞":"＜";
     h+=`<div class="card" style="border:2px solid ${ip.mode==="old"?"var(--recur)":"var(--jba)"}"><h3><span>2 日時の比較</span></h3>
      <div style="display:grid;grid-template-columns:1fr auto 1fr;gap:6px;align-items:center;padding:10px;text-align:center">
        <div><small style="color:var(--sub)">JSON</small><br><b>${tsShow(ip.ts)}</b></div><b style="font-size:22px">${sign}</b><div><small style="color:var(--sub)">${last?`最新の取込（${rlabel(r)}）`:"取込なし"}</small><br><b>${last?tsShow(last.ts):"—"}</b></div></div>
      <div style="padding:0 10px 10px;font-size:13px">${cmpTxt}</div>
      ${ip.identical&&ip.mode!=="old"?`<div style="margin:0 10px 10px;padding:8px;border-radius:6px;background:light-dark(#f3f4f6,#1b2134);font-size:12px">＝ 中身は最新の取込と<b>まったく同じ</b>です（全${S.cells.length}セル変化なし）。取り込むと「前回と同じ」として記録されます。</div>`:""}</div>`;
-    if(ip.mode==="new"){
+    if(ip.mode==="new"||ip.sameTs){
       const nn=nextRoundNo(),pl1=planned()[0],t=ip.target;
       const opt=(v,html,sub)=>`<label style="display:flex;gap:8px;align-items:flex-start"><input type="radio" name="tgt" data-act="tgt" value="${v}"${t===v?" checked":""}><span>${html}<br><small style="color:var(--sub)">${sub}</small></span></label>`;
       h+=`<div class="card"><h3><span>3 取り込む回次</span></h3><div style="padding:8px 10px;display:flex;flex-direction:column;gap:8px;font-size:13px">`+
-        (S.rounds.length?opt("update",`<b>${rlabel(r)}</b> を更新する`,"いつもはこちら。今の回次の結果を新しくします"):"")+
+        (ip.sameTs?opt("re",`最新の取込（<b>${rlabel(r)}</b>）を置き換える（再反映）`,"同じ日時の結果を取り込み直します"):S.rounds.length?opt("update",`<b>${rlabel(r)}</b> を更新する`,"いつもはこちら。今の回次の結果を新しくします"):"")+
         (pl1?opt("planned",`<b>${rlabel(pl1)}</b>（予定）に進む`,"フェーズを変えるとき。先に名前を付けておいた回次に取り込みます"):"")+
         opt("newround",`<b>新しい回次（回次${nn}）</b>を作る`,pl1?"予定の回次とは別に、もう1つ回次を作ります":"フェーズを変えるとき。回次ごとの比較は履歴タブで見られます")+
         (t==="newround"?`<label style="display:flex;flex-direction:column;gap:3px"><small style="color:var(--sub)">回次${nn}の名前（あとで変えられます）</small><input type="text" id="rn-new" data-act="tgtname" value="${esc(S.imp.rname||"")}" placeholder="例：フェーズ2" maxlength="40" style="height:34px;border:1px solid var(--line);border-radius:6px;padding:0 8px"></label>`:"")+`</div></div>`;
