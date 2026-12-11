@@ -4,7 +4,7 @@
  * ============================================================ */
 (function(){
 "use strict";
-const APP_VERSION="rev_20261211_t";
+const APP_VERSION="rev_20261211_x";
 const COMMON_BASE="https://ymatsuda-cmyk.github.io/tools/addin/common";
 const {STEPS,SH,str,nowText,dayText}=Store;
 let DOCS=[],OWNERS=[];
@@ -14,7 +14,7 @@ const LS_USER="ag49.user";
 function lsGet(k){try{return localStorage.getItem(k)||"";}catch(e){return "";}}
 function lsSet(k,v){try{localStorage.setItem(k,v);}catch(e){}}
 function fresh(){
-  return {cells:[],view:"progress",cust:"",chips:{},pf:"all",pfng:"all",apick:false,sel:new Set(),acols:new Set(),af:{cust:"",form:"",bug:"",only:"un",text:""},bcols:new Set(),asheet:null,hround:null,hchg:false,hmet:"ng",hstep:"",htab:"round",bsel:new Set(),bug:null,newBug:false,btab:"open",bf:{owner:"",bug:"",cust:"",form:""},toast:"",lastResult:null,
+  return {cells:[],view:"progress",cust:"",chips:{},pf:"all",pfng:"all",apick:false,sel:new Set(),acols:new Set(),af:{cust:"",form:"",bug:"",only:"un",text:""},bcols:new Set(),pcols:new Set(),asheet:null,hround:null,hchg:false,hmet:"ng",hstep:"",htab:"round",bsel:new Set(),bug:null,newBug:false,btab:"open",bf:{owner:"",bug:"",cust:"",form:""},toast:"",lastResult:null,
     rounds:[],imps:[],rmeta:[],acc:{},cmp:true,bugs:[],links:[],orphans:[],imp:null,busy:0,err:"",user:lsGet(LS_USER),pick:false,dirtyBugs:new Set(),shown:{},pos:{}};
 }
 
@@ -342,7 +342,7 @@ function render(){
   const keep=same?[...pane.querySelectorAll(".body,.blist,.sheet>div")].map(el=>el.scrollTop):[];
   render.key=key;
   const err=S.err?`<div class="msg err" role="alert" style="margin:6px 12px">${esc(S.err)} <button class="btn" data-act="errclose" style="height:26px;margin-left:6px">閉じる</button></div>`:"";
-  pane.innerHTML=(S.busy?`<div class="busy" aria-label="保存中"></div>`:"")+h+err+`<nav class="tabbar">${tab("history","履歴")}${tab("progress","進捗")}${tab("assign","割り当て",un)}${tab("bugs","バグ対応",open)}</nav>`+(S.asheet?vAsheet():"")+(S.pick?vPick():"")+(S.sum?vSummary():"")+(S.confirm?vConfirm():"")+(S.toast?`<div class="toast" role="status" style="display:flex;gap:8px;align-items:center"><span style="flex:1">${esc(S.toast)}</span>${S.toastUndo&&S.undo?`<button data-act="undo" style="background:none;border:1px solid #fff6;color:#fff;border-radius:6px;padding:4px 10px;font:inherit;cursor:pointer">元に戻す</button>`:""}</div>`:"");
+  pane.innerHTML=(S.busy?`<div class="busy" aria-label="保存中"></div>`:"")+h+err+`<nav class="tabbar">${tab("history","履歴")}${tab("progress","進捗")}${tab("assign","割り当て",un)}${tab("bugs","バグ対応",open)}</nav>`+(S.asheet?vAsheet():"")+(S.pick?vPick():"")+(S.sum?vSummary():"")+(S.stepbar?vStepBar():"")+(S.confirm?vConfirm():"")+(S.toast?`<div class="toast" role="status" style="display:flex;gap:8px;align-items:center"><span style="flex:1">${esc(S.toast)}</span>${S.toastUndo&&S.undo?`<button data-act="undo" style="background:none;border:1px solid #fff6;color:#fff;border-radius:6px;padding:4px 10px;font:inherit;cursor:pointer">元に戻す</button>`:""}</div>`:"");
   stickyTops();
   if(same)pane.querySelectorAll(".body,.blist,.sheet>div").forEach((el,i)=>{if(keep[i]!=null)el.scrollTop=keep[i];});
 }
@@ -375,6 +375,9 @@ function openMenu(){
    o = { cols, hit(id)→bool, td(id)→html, cust, form, allItems } */
 function grid(o){
   const cols=o.cols,custs=[...new Set(DOCS.map(d=>d.cust))];
+  /* 見出し行の工程ごとのOK率（その顧客／様式の、その工程のセルのうちOKの割合） */
+  const rt=(s,pred,low)=>{const z=S.cells.filter(c=>c.step===s.k&&pred(docOf(c)));const ok=z.filter(c=>val(c.id)==="OK").length;const p=z.length?Math.round(ok/z.length*100):null;
+    return `<th class="rt" title="${esc(s.l)}：OK ${ok}／${z.length}" style="text-align:center;font-weight:600;${p!==null&&p<80?"color:"+(low||"#fca5a5"):""}">${p===null?"－":p+"%"}</th>`;};
   let body="";
   custs.filter(cu=>!o.cust||cu===o.cust).filter(cu=>!o.vis||o.vis(cu)).forEach(cu=>{
     let cpart="";
@@ -392,9 +395,9 @@ function grid(o){
           fpart+=`<tr class="it"><th class="nm" scope="row" title="${esc(it)}">${esc(it)}</th>${cols.map(s=>s.doc?"<td></td>":o.td(`${d.key}-${s.k}${ii}`)).join("")}</tr>`;
         });
       });
-      if(fpart)cpart+=`<tr class="fm"><th colspan="${cols.length+1}">様式${fm}</th></tr>`+fpart;
+      if(fpart)cpart+=`<tr class="fm"><th${o.rate?"":` colspan="${cols.length+1}"`}>様式${fm}</th>${o.rate?cols.map(s=>rt(s,d=>d.cust===cu&&d.form===fm,"var(--recur)")).join(""):""}</tr>`+fpart;
     });
-    if(cpart){const sh=shareOf(cu);body+=`<tr class="cu"><th colspan="${cols.length+1}">${custLabel(cu)}${sh&&!sh.c.on?` <small style="font-weight:400;opacity:.85">（対象外）</small>`:""}</th></tr>`+cpart;}
+    if(cpart){const sh=shareOf(cu);body+=`<tr class="cu"><th${o.rate?"":` colspan="${cols.length+1}"`}>${custLabel(cu)}${sh&&!sh.c.on?` <small style="font-weight:400;opacity:.85">（対象外）</small>`:""}</th>${o.rate?cols.map(s=>rt(s,d=>d.cust===cu)).join(""):""}</tr>`+cpart;}
   });
   if(!body)return `<div class="empty">条件に合うものはありません</div>`;
   return `<table class="t"><thead><tr><th class="nm" style="width:${cols.length<=2?50:37}%">文書／名称</th>${cols.map(s=>`<th>${s.s}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table>`;
@@ -406,9 +409,25 @@ function stepChips(set){
 /* 進捗に出す顧客：シェア表にあって上位N社の外のものだけ隠す（表にない顧客は出す） */
 function custVisible(cu){const s=shareOf(cu);return !s||s.c.on;}
 /* 顧客の表示名：順位 顧客名（シェア率） */
+function custText(name){const s=shareOf(name);return s?`${s.c.rank||"－"} ${name}（${(s.share*100).toFixed(1)}%）`:name;}
+/* 顧客の並び：シェア表の順位順、表にない顧客は最後 */
+function custSort(list){const rk=n=>{const s=shareOf(n);return s&&s.c.rank?s.c.rank:1e9;};return list.map((x,i)=>[x,i]).sort((p,q)=>(rk(p[0])-rk(q[0]))||(p[1]-q[1])).map(p=>p[0]);}
 function custLabel(name){const s=shareOf(name);return s?`${s.c.rank||"－"} ${esc(name)}（${(s.share*100).toFixed(1)}%）`:esc(name);}
 function shareOf(name){const c=(S.cust2&&S.cust2.list||[]).find(x=>x.name===name||x.names.includes(name));if(!c)return null;
   const tot=S.cust2.total||0;return {c,share:tot?c.cnt/tot:0};}
+/* グラフをクリック：全工程のOK／NG／未を棒グラフ1つで */
+function vStepBar(){
+  const cs=S.cells.filter(c=>S.cust?docOf(c).cust===S.cust:custVisible(docOf(c).cust));
+  const stat=z=>{const o={ok:0,ngDone:0,ngTodo:0,none:0,n:z.length};z.forEach(c=>{const v=val(c.id);if(v==="OK")o.ok++;else if(v==="NG"){if(stateOf(c.id).k==="wait")o.ngDone++;else o.ngTodo++;}else o.none++;});return o;};
+  const COL=[["ok","OK","var(--done)","#fff"],["ngDone","NG（済）","var(--wait)","#fff"],["ngTodo","NG（未）","var(--ng)","#fff"],["none","未","var(--line)","var(--sub)"]];
+  const row=(k,l,z,bold)=>{const o=stat(z),t=o.n||1;
+    return `<button data-act="stepsel" data-k="${k}" style="all:unset;display:contents;cursor:pointer"><span style="font-size:13px;${bold?"font-weight:600":""}">${esc(l)}</span><span style="display:flex;height:${bold?18:16}px;border-radius:4px;overflow:hidden;background:var(--line)" role="img" aria-label="${esc(l)}：OK ${o.ok}、NG（済）${o.ngDone}、NG（未）${o.ngTodo}、未 ${o.none}">${COL.map(([f,,bg,fg])=>o[f]?`<span style="width:${(o[f]/t*100).toFixed(1)}%;background:${bg};color:${fg};font-size:11px;display:flex;align-items:center;justify-content:center;overflow:hidden">${o[f]/t>0.06?o[f]:""}</span>`:"").join("")}</span><b style="text-align:right;font-size:13px">${o.n?Math.round(o.ok/o.n*100)+"%":"－"}</b></button>`;};
+  const title=S.cust?custText(S.cust):"すべての顧客";
+  return `<div class="sheet" data-act="stepbarclose"><div data-stop="1"><div style="display:flex;gap:8px;align-items:center"><b style="flex:1">工程別の進み具合（${esc(title)}）</b><button class="ib" data-act="stepbarclose" aria-label="閉じる">✕</button></div>`+
+   `<div style="display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:var(--sub)">${COL.map(([,l,bg])=>`<span><i style="display:inline-block;width:10px;height:10px;background:${bg};border-radius:2px;margin-right:4px"></i>${l}</span>`).join("")}</div>`+
+   `<div style="display:grid;grid-template-columns:56px minmax(0,1fr) 40px;gap:8px;align-items:center">${row("","全体",cs,true)}${STEPS.map(s=>row(s.k,s.l,cs.filter(c=>c.step===s.k))).join("")}</div>`+
+   `<div style="font-size:11px;color:var(--sub)">棒の中は件数。工程の行を押すと、その工程だけに絞って一覧に戻ります（「全体」で絞り込みを解除）。</div></div></div>`;
+}
 function vSummary(){
   const L=S.cust2&&S.cust2.list||[];if(!L.length)return "";
   const tot=S.cust2.total||0,N=S.cust2.topN,pct=v=>(v*100).toFixed(1)+"%",pc0=(o,t)=>t?Math.round(o/t*100)+"%":"－";
@@ -427,14 +446,15 @@ function vSummary(){
   const known=new Set();L.forEach(x=>{known.add(x.name);x.names.forEach(n=>known.add(n));});
   const extra=[...new Set(DOCS.map(d=>d.cust))].filter(cu=>!known.has(cu)).map(cu=>({x:{rank:0,name:cu,names:[cu],on:false,br:0,cnt:0,note:""},share:0,st:stat(S.cells.filter(c=>docOf(c).cust===cu)),extra:true}));
   const list=all.concat(extra);
-  const rate=(o,t)=>{const bad=t&&o/t<0.8?"color:var(--recur);font-weight:700":"";return `<td style="text-align:right;${bad}">${t?Math.round(o/t*100)+"%":"－"}</td>`;};
+  const cntMode=S.convMode==="cnt";
+  const rate=(o,t)=>{const bad=t&&o/t<0.8?"color:var(--recur);font-weight:700":"";return `<td style="text-align:right;white-space:nowrap;${bad}">${t?(cntMode?`${o}/${t}`:Math.round(o/t*100)+"%"):"－"}</td>`;};
   const lastTop=Math.max(-1,...list.map((r,i)=>r.x.on?i:-1));
   const RED="2px solid #e53935";
   const body=list.map((r,i)=>{const on=r.x.on,first=on&&!list.slice(0,i).some(z=>z.x.on),last=i===lastTop;
     const edge=(k,n)=>on?`border-${"left"}:${k===0?RED:"0"};border-right:${k===n-1?RED:"0"};`+(first?`border-top:${RED};`:"")+(last?`border-bottom:${RED};`:""):"";
     const cells=[`<td style="text-align:left;white-space:nowrap;${on?"font-weight:600":""}" title="${tip(r)}"><div style="width:190px;overflow:hidden;text-overflow:ellipsis">${r.extra?"－":r.x.rank} ${esc(r.x.name)}${r.extra?"":`（${pct(r.share)}）`}</div></td>`,rate(r.st.ok,r.st.all)].concat(STEPS.map(s=>rate(r.st.by[s.k][0],r.st.by[s.k][1])));
     return `<tr>${cells.map((c,k)=>c.replace("<td ",`<td data-e="1" `).replace(/style="/,`style="${edge(k,cells.length)}padding:4px 6px;`)).join("")}</tr>`;}).join("");
-  const conv=`<div style="font-size:11px;color:var(--sub);padding:4px 0"><span style="display:inline-block;width:12px;height:12px;border:2px solid #e53935;border-radius:3px;vertical-align:-2px"></span> 今回のサンプリング対象（上位${N}社） ・ OK率＝OKのセル／全セル。80%未満は赤字</div>`+
+  const conv=`<div style="display:flex;gap:6px;align-items:center;padding:2px 0 4px"><small style="color:var(--sub)">表示</small><button class="chip" data-act="convmode" data-k="pct" aria-pressed="${!cntMode}">率（%）</button><button class="chip" data-act="convmode" data-k="cnt" aria-pressed="${cntMode}">件数（OK/総数）</button></div><div style="font-size:11px;color:var(--sub);padding:4px 0"><span style="display:inline-block;width:12px;height:12px;border:2px solid #e53935;border-radius:3px;vertical-align:-2px"></span> 今回のサンプリング対象（上位${N}社） ・ OK率＝OKのセル／全セル。80%未満は赤字（件数表示でも率で判定）</div>`+
    `<div style="overflow-x:auto"><table class="t" style="font-size:12px;min-width:560px;table-layout:auto"><thead><tr><th style="text-align:left">順位 顧客名（シェア率）</th><th>全体</th>${STEPS.map(s=>`<th>${s.s}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div>`;
   return `<div class="sheet" data-act="sumclose"><div data-stop="1"><div style="display:flex;gap:8px;align-items:center"><b style="flex:1">サマリ</b><button class="ib" data-act="sumclose" aria-label="閉じる">✕</button></div>`+
    acc("sam","サンプリング対象",`上位${N}社 ・ 累計${pct(cum)}`,`<div class="body" style="padding:6px 10px">${sam}</div>`)+
@@ -449,8 +469,8 @@ function vProgress(){
   const pchip=(act,key,l,n,on)=>`<button class="chip" data-act="${act}" data-k="${key}" aria-pressed="${on}">${l}${n==null?"":" "+n}</button>`;
   let h=head("進捗（AG-49）",`シート：${SH.prog} ・ ${APP_VERSION}`)+
    `<div class="round"><div class="r"><small>回次</small>${S.rounds.length?`<b>${rlabel(r)}（最新）</b><small>更新日時 ${tsLong(r.ts)} ・ この回次の取込 ${r.n}回${r.re?` ・ 再反映 ${r.re}回`:""}${r.same?" ・ ＝前回と同じ内容":""}</small>`:`<b>まだありません</b><small>判定結果のJSONを取り込んでください</small>`}</div><button class="btn j" data-act="upd" title="判定結果のJSONを選び、今の回次に反映します（ファイルを画面にドラッグしても反映できます）">更新</button><button class="btn" data-act="sumopen" style="background:transparent;color:#fff;border-color:#fff8" title="顧客シェアとOK率のサマリ">サマリ</button><input type="file" id="upd-file" accept=".json,application/json" data-act="updfile" hidden></div>`+
-   `<div class="sum"><label>顧客名<select data-act="cust"><option value="">すべて</option>${custs.map(x=>`<option${x===S.cust?" selected":""}>${esc(x)}</option>`).join("")}</select></label>`+
-   `<div class="g"><div class="l"><b>OK ${rate}%</b><span>全${c.all}</span></div><div class="bar" role="img" aria-label="OK ${c.ok}、NG（済）${c.ngDone}、NG（未）${c.ngTodo}、未 ${c.none}"><div style="width:${w(c.ok)};background:var(--done)"></div><div style="width:${w(c.ngDone)};background:var(--wait)"></div><div style="width:${w(c.ngTodo)};background:var(--ng)"></div><div style="width:${w(c.none)};background:var(--line)"></div></div>`+
+   `<div class="sum"><label>顧客名<select data-act="cust"><option value="">すべて</option>${custSort(custs).map(x=>`<option value="${esc(x)}"${x===S.cust?" selected":""}>${esc(custText(x))}</option>`).join("")}</select></label>`+
+   `<div class="g" data-act="stepbar" role="button" tabindex="0" style="cursor:pointer" title="クリックすると工程別の内訳を表示"><div class="l"><b>OK ${rate}%</b><span>全${c.all}</span></div><div class="bar" role="img" aria-label="OK ${c.ok}、NG（済）${c.ngDone}、NG（未）${c.ngTodo}、未 ${c.none}"><div style="width:${w(c.ok)};background:var(--done)"></div><div style="width:${w(c.ngDone)};background:var(--wait)"></div><div style="width:${w(c.ngTodo)};background:var(--ng)"></div><div style="width:${w(c.none)};background:var(--line)"></div></div>`+
    `<div class="gl"><span><i style="background:var(--done)"></i>OK ${c.ok}</span><span><i style="background:var(--wait)"></i>NG（済）${c.ngDone}</span><span><i style="background:var(--ng)"></i>NG（未）${c.ngTodo}</span><span><i style="background:var(--line)"></i>未 ${c.none}</span></div></div></div>`+
    `<div class="chips" role="group" aria-label="絞り込み">${pchip("pf","all","すべて",c.all,S.pf==="all")}${pchip("pf","ng","NG",c.ng,S.pf==="ng")}${pchip("pf","none","未",c.none,S.pf==="none")}<span style="flex:1"></span><button class="chip" data-act="cmp" aria-pressed="${S.cmp}">前回と比較</button></div>`+
    (S.pf==="ng"?`<div class="chips sub" role="group" aria-label="NGの絞り込み"><small style="color:var(--sub);align-self:center">NGのうち</small>${pchip("pfng","all","すべて",c.ng,S.pfng==="all")}${pchip("pfng","done","対応済み",c.ngDone,S.pfng==="done")}${pchip("pfng","todo","未対応",c.ngTodo,S.pfng==="todo")}</div>`:"");
@@ -462,7 +482,8 @@ function vProgress(){
     const tip=hasPrev?(ch?`前回の取込：${b||"未"} → 今回：${v||"未"}`:"前回の取込と同じ"):"";
     return `<td><span class="cell ${CLS[st.k]}" title="${esc(tip)}" style="display:block;cursor:default;${S.cmp&&ch?"box-shadow:inset 0 0 0 2px #7c3aed":""}">${mark}${st.t}</span></td>`;};
   h+=`<div style="font-size:11px;color:var(--sub);padding:0 12px 6px">判定結果のJSONは「更新」で選ぶか、この画面にドラッグすると今の回次に反映します。</div>`;
-  h+=grid({cols:STEPS,hit:keep,td,cust:S.cust,allItems:S.pf==="all",vis:custVisible});
+  h+=`<div style="padding:0 12px 6px">${stepChips(S.pcols)}</div>`;
+  h+=grid({cols:STEPS.filter(s=>!S.pcols.size||S.pcols.has(s.k)),hit:keep,td,cust:S.cust,allItems:S.pf==="all",vis:custVisible,rate:true});
   h+=`<div class="legend"><span><i class="c-un">NG</i>未割当</span><span><i class="c-ng">NG3</i>未対応</span><span><i class="c-wait">NG3</i>対応済み＝再確認待ち</span><span><i class="c-done">OK✓</i>完了</span><span><i class="c-recur">再発</i>対応済みなのにNG</span><span><i class="c-left">OK!</i>要確認（対応していないのにOK）</span><span><i style="box-shadow:inset 0 0 0 2px #7c3aed">●OK</i>前回の取込から変わった</span><span><i>＝OK</i>前回の取込と同じ</span></div>`;
   return `<div class="body">${h}</div>`;
 }
@@ -825,7 +846,7 @@ function vAssign(){
   let h=head("バグID割り当て",`NG ${allNg}件 ・ 未割当 ${un}件 ・ 回次${cur().no}`)+`<div class="body">`+
    `<div class="sec" style="gap:6px;background:light-dark(#fff,#151a2b);border-bottom:1px solid var(--line)">`+
    `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px">`+
-     `<label style="font-size:11px;color:var(--sub)">顧客名<select data-act="af" data-k="cust">${opt([["","すべて"]].concat(custs.map(x=>[x,x])),f.cust)}</select></label>`+
+     `<label style="font-size:11px;color:var(--sub)">顧客名<select data-act="af" data-k="cust">${opt([["","すべて"]].concat(custSort(custs).map(x=>[x,custText(x)])),f.cust)}</select></label>`+
      `<label style="font-size:11px;color:var(--sub)">様式ID<select data-act="af" data-k="form">${opt([["","すべて"]].concat([...new Set(DOCS.filter(d=>!f.cust||d.cust===f.cust).map(d=>d.form))].sort((a,b)=>+a-+b).map(x=>[x,"様式"+x])),f.form)}</select></label>`+
      `<label style="font-size:11px;color:var(--sub)">バグID<select data-act="af" data-k="bug">${opt([["","すべて"],["none","バグIDなし"]].concat(S.bugs.filter(b=>b.status!=="完了").map(b=>[b.id,b.id+" "+b.title])),f.bug)}</select></label>`+
      `<label style="font-size:11px;color:var(--sub)">対象<select data-act="af" data-k="only">${opt([["un","未割当のNGだけ"],["all","NGすべて"]],f.only)}</select></label>`+
@@ -980,7 +1001,7 @@ function vBugs(){
   const sb=S.bf.bug?S.bugs.find(b=>String(b.id)===S.bf.bug):null;
   let h=head("バグ対応","バグ（1事象）ごとに、該当セルを横並びで対応")+`<div class="rtabs" role="tablist">${tb("open","未対応")}${tb("recur","再発")}${tb("fixed","対応済み")}${tb("left","要確認")}${tb("done","完了")}</div><div class="body">`+
    `<div class="sec" style="gap:6px;background:light-dark(#fff,#151a2b);border-bottom:1px solid var(--line)"><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px">`+
-   `<label style="font-size:11px;color:var(--sub)">顧客名<select data-act="bf" data-k="cust">${opt(custs.map(x=>[x,x]),S.bf.cust)}</select></label>`+
+   `<label style="font-size:11px;color:var(--sub)">顧客名<select data-act="bf" data-k="cust">${opt(custSort(custs).map(x=>[x,custText(x)]),S.bf.cust)}</select></label>`+
    `<label style="font-size:11px;color:var(--sub)">様式ID<select data-act="bf" data-k="form">${opt([...new Set(DOCS.filter(d=>!S.bf.cust||d.cust===S.bf.cust).map(d=>d.form))].sort((a,b)=>+a-+b).map(x=>[x,"様式"+x]),S.bf.form)}</select></label>`+
    `<label style="font-size:11px;color:var(--sub)">バグID<select data-act="bf" data-k="bug">${opt(S.bugs.map(b=>[b.id,b.id+" "+b.title]),S.bf.bug)}</select></label>`+
    `<label style="font-size:11px;color:var(--sub)">担当者<select data-act="bf" data-k="owner">${opt(OWNERS.map(o=>[o,o]),S.bf.owner)}</select></label></div>`+
@@ -1015,7 +1036,7 @@ pane.addEventListener("click",e=>{
   if(a==="pf"){S.pf=t.dataset.k;if(S.pf!=="ng")S.pfng="all";render();return;}
   if(a==="pfng"){S.pfng=t.dataset.k;render();return;}
   if(a==="closeas"){if(e.target.closest("[data-stop]")&&t.classList.contains("sheet"))return;S.asheet=null;S.newBug=false;render();return;}
-  if(a==="scol"){const set=S.view==="bugs"?S.bcols:S.acols,k=t.dataset.k,was=set.has(k);set.clear();if(k&&!was)set.add(k);if(S.view==="bugs")S.bsel.clear();render();return;}
+  if(a==="scol"){const set=S.view==="bugs"?S.bcols:S.view==="progress"?S.pcols:S.acols,k=t.dataset.k,was=set.has(k);set.clear();if(k&&!was)set.add(k);if(S.view==="bugs")S.bsel.clear();render();return;}
   if(a==="aclear"){S.sel.clear();render();return;}
   if(a==="acell"){const id=t.dataset.id,st=cellBy(id).step;
     if(S.sel.size&&cellBy([...S.sel][0]).step!==st){toast(`列をまたいだ選択はできません（${stepOf(cellBy([...S.sel][0]).step).l}を選択中）`);return;}
@@ -1028,6 +1049,10 @@ pane.addEventListener("click",e=>{
     commit({screen:"割り当て",op:"外す",bug:+b,cells:[c]});toast(`バグ${b}を外しました`);return;}
   if(a==="doimport"){const el=document.getElementById("rn-new");if(el&&S.imp){S.imp.rname=el.value.trim();if(S.add)S.add.rname=S.imp.rname;}doImport();return;}
   if(a==="docopy"){doCopy();return;}
+  if(a==="stepbar"){S.stepbar=true;render();return;}
+  if(a==="stepbarclose"){S.stepbar=false;render();return;}
+  if(a==="stepsel"){S.pcols.clear();if(t.dataset.k)S.pcols.add(t.dataset.k);S.stepbar=false;render();return;}
+  if(a==="convmode"){S.convMode=t.dataset.k;render();return;}
   if(a==="sumopen"){S.sum=true;render();return;}
   if(a==="sumclose"){S.sum=false;render();return;}
   if(a==="topn"){const n=Math.max(1,Math.min(S.cust2.list.length||30,S.cust2.topN+(+t.dataset.k)));if(n===S.cust2.topN)return;S.cust2.topN=n;S.cust2.list.forEach(c=>{c.on=c.rank>0&&c.rank<=n;});render();
