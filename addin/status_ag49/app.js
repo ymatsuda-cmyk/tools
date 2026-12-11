@@ -4,7 +4,7 @@
  * ============================================================ */
 (function(){
 "use strict";
-const APP_VERSION="rev_20261211_y";
+const APP_VERSION="rev_20261211_z";
 const COMMON_BASE="https://ymatsuda-cmyk.github.io/tools/addin/common";
 const {STEPS,SH,str,nowText,dayText}=Store;
 let DOCS=[],OWNERS=[];
@@ -388,11 +388,11 @@ function grid(o){
         if(d.cust!==cu||d.form!==fm)return;
         const ids=S.cells.filter(c=>c.g===gi&&cols.some(s=>s.k===c.step)).map(c=>c.id);
         if(!ids.some(o.hit))return;
-        fpart+=`<tr class="dc"><th class="nm" scope="row">文書${esc(d.doc)}<small style="color:var(--sub);font-weight:400"> ・ ${d.items.length}商品</small></th>${cols.map(s=>s.doc?o.td(`${d.key}-${s.k}`):"<td></td>").join("")}</tr>`;
+        fpart+=`<tr class="dc"><th class="nm" scope="row" data-act="gorow" data-r="${d.firstRow}" style="cursor:pointer" title="Excelの該当行へ移動">文書${esc(d.doc)}<small style="color:var(--sub);font-weight:400"> ・ ${d.items.length}商品</small></th>${cols.map(s=>s.doc?o.td(`${d.key}-${s.k}`):"<td></td>").join("")}</tr>`;
         const itemCols=cols.filter(s=>!s.doc);
         if(itemCols.length)d.items.forEach((it,ii)=>{
           if(!o.allItems&&!itemCols.some(s=>o.hit(`${d.key}-${s.k}${ii}`)))return;
-          fpart+=`<tr class="it"><th class="nm" scope="row" title="${esc(it)}">${esc(it)}</th>${cols.map(s=>s.doc?"<td></td>":o.td(`${d.key}-${s.k}${ii}`)).join("")}</tr>`;
+          fpart+=`<tr class="it"><th class="nm" scope="row" data-act="gorow" data-r="${d.rows[ii]}" style="cursor:pointer" title="${esc(it)}（クリックでExcelの該当行へ）">${esc(it)}</th>${cols.map(s=>s.doc?"<td></td>":o.td(`${d.key}-${s.k}${ii}`)).join("")}</tr>`;
         });
       });
       if(fpart)cpart+=`<tr class="fm"><th${o.rate?"":` colspan="${cols.length+1}"`}>様式${fm}</th>${o.rate?cols.map(s=>rt(s,d=>d.cust===cu&&d.form===fm,"var(--recur)")).join(""):""}</tr>`+fpart;
@@ -482,7 +482,7 @@ function vProgress(){
   const td=id=>{if(!keep(id))return `<td></td>`;const st=stateOf(id),hasPrev=!!pi,b=prev[id]||"",v=val(id),ch=hasPrev&&b!==v;
     const mark=!S.cmp||!hasPrev?"":ch?"●":"<span style='color:var(--sub);font-weight:400'>＝</span>";
     const tip=hasPrev?(ch?`前回の取込：${b||"未"} → 今回：${v||"未"}`:"前回の取込と同じ"):"";
-    return `<td><span class="cell ${CLS[st.k]}" title="${esc(tip)}" style="display:block;cursor:default;${S.cmp&&ch?"box-shadow:inset 0 0 0 2px #7c3aed":""}">${mark}${st.t}</span></td>`;};
+    return `<td><span class="cell ${CLS[st.k]}" data-act="gorow" data-r="${cellBy(id).r}" title="${esc((tip?tip+" ・ ":"")+"クリックでExcelの該当行へ")}" style="display:block;cursor:pointer;${S.cmp&&ch?"box-shadow:inset 0 0 0 2px #7c3aed":""}">${mark}${st.t}</span></td>`;};
   h+=`<div style="font-size:11px;color:var(--sub);padding:0 12px 6px">判定結果のJSONは「更新」で選ぶか、この画面にドラッグすると今の回次に反映します。</div>`;
   h+=`<div style="padding:0 12px 6px">${stepChips(S.pcols)}</div>`;
   h+=grid({cols:STEPS.filter(s=>!S.pcols.size||S.pcols.has(s.k)),hit:keep,td,cust:S.cust,allItems:S.pf==="all",vis:custVisible,rate:true});
@@ -849,10 +849,10 @@ function vAssign(){
    `<div class="sec" style="gap:6px;background:light-dark(#fff,#151a2b);border-bottom:1px solid var(--line)">`+
    `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px">`+
      `<label style="font-size:11px;color:var(--sub)">顧客名<select data-act="af" data-k="cust">${opt([["","すべて"]].concat(custOpts(custs).map(x=>[x,custText(x)])),f.cust)}</select></label>`+
-     `<label style="font-size:11px;color:var(--sub)">様式ID<select data-act="af" data-k="form">${opt([["","すべて"]].concat([...new Set(DOCS.filter(d=>!f.cust||d.cust===f.cust).map(d=>d.form))].sort((a,b)=>+a-+b).map(x=>[x,"様式"+x])),f.form)}</select></label>`+
+     `<label style="font-size:11px;color:var(--sub)">様式ID<select data-act="af" data-k="form">${opt([["","すべて"]].concat([...new Set(DOCS.filter(d=>!f.cust||d.cust===f.cust).map(d=>d.form))].sort((a,b)=>+a-+b).map(x=>[x,x])),f.form)}</select></label>`+
      `<label style="font-size:11px;color:var(--sub)">バグID<select data-act="af" data-k="bug">${opt([["","すべて"],["none","バグIDなし"]].concat(S.bugs.filter(b=>b.status!=="完了").map(b=>[b.id,b.id+" "+b.title])),f.bug)}</select></label>`+
-     `<label style="font-size:11px;color:var(--sub)">対象<select data-act="af" data-k="only">${opt([["un","未割当のNGだけ"],["all","NGすべて"]],f.only)}</select></label>`+
      `<label style="font-size:11px;color:var(--sub)">名称<input type="text" data-act="af" data-k="text" value="${esc(f.text)}" placeholder="例：ハモン"></label></div>`+
+   `<div style="font-size:11px;color:var(--sub);margin-top:2px">対象（1つ選ぶ）</div><div style="display:flex;flex-wrap:wrap;gap:4px">${[["un","未割当のNGだけ"],["all","NGすべて"]].map(([k,l])=>`<button class="chip" data-act="afonly" data-k="${k}" aria-pressed="${f.only===k}">${l}</button>`).join("")}</div>`+
    stepChips(S.acols)+
    `<div style="display:flex;gap:6px;align-items:center;margin-top:2px"><span style="flex:1;font-size:11px;color:var(--sub)">条件に合うNG ${hits.length}件${selStep?` ・ 選択中の工程：<b style="color:var(--rtm)">${stepOf(selStep).l}</b>`:""}</span><button class="btn" data-act="aall"${hits.length?"":" disabled"}>すべて選択</button></div>`+
    (S.apick?`<div class="card" style="margin-top:4px;border-color:var(--rtm)"><h3><span>どの工程を選びますか</span><button class="ib" data-act="apickclose" aria-label="閉じる">✕</button></h3><div style="padding:8px 10px;display:flex;flex-wrap:wrap;gap:6px">${STEPS.map(st=>{const n=hits.filter(c=>c.step===st.k).length;return `<button class="chip" data-act="apick" data-k="${st.k}"${n?"":" disabled"}>${st.l} ${n}</button>`;}).join("")}</div><div style="padding:0 10px 8px;font-size:11px;color:var(--sub)">表示しているその工程のNGをすべて選びます（列をまたいだ選択はできません）。</div></div>`:"")+`</div>`;
@@ -1004,7 +1004,7 @@ function vBugs(){
   let h=head("バグ対応","バグ（1事象）ごとに、該当セルを横並びで対応")+`<div class="rtabs" role="tablist">${tb("open","未対応")}${tb("recur","再発")}${tb("fixed","対応済み")}${tb("left","要確認")}${tb("done","完了")}</div><div class="body">`+
    `<div class="sec" style="gap:6px;background:light-dark(#fff,#151a2b);border-bottom:1px solid var(--line)"><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px">`+
    `<label style="font-size:11px;color:var(--sub)">顧客名<select data-act="bf" data-k="cust">${opt(custOpts(custs).map(x=>[x,custText(x)]),S.bf.cust)}</select></label>`+
-   `<label style="font-size:11px;color:var(--sub)">様式ID<select data-act="bf" data-k="form">${opt([...new Set(DOCS.filter(d=>!S.bf.cust||d.cust===S.bf.cust).map(d=>d.form))].sort((a,b)=>+a-+b).map(x=>[x,"様式"+x]),S.bf.form)}</select></label>`+
+   `<label style="font-size:11px;color:var(--sub)">様式ID<select data-act="bf" data-k="form">${opt([...new Set(DOCS.filter(d=>!S.bf.cust||d.cust===S.bf.cust).map(d=>d.form))].sort((a,b)=>+a-+b).map(x=>[x,x]),S.bf.form)}</select></label>`+
    `<label style="font-size:11px;color:var(--sub)">バグID<select data-act="bf" data-k="bug">${opt(S.bugs.map(b=>[b.id,b.id+" "+b.title]),S.bf.bug)}</select></label>`+
    `<label style="font-size:11px;color:var(--sub)">担当者<select data-act="bf" data-k="owner">${opt(OWNERS.map(o=>[o,o]),S.bf.owner)}</select></label></div>`+
    stepChips(S.bcols)+
@@ -1051,6 +1051,9 @@ pane.addEventListener("click",e=>{
     commit({screen:"割り当て",op:"外す",bug:+b,cells:[c]});toast(`バグ${b}を外しました`);return;}
   if(a==="doimport"){const el=document.getElementById("rn-new");if(el&&S.imp){S.imp.rname=el.value.trim();if(S.add)S.add.rname=S.imp.rname;}doImport();return;}
   if(a==="docopy"){doCopy();return;}
+  if(a==="afonly"){S.af.only=t.dataset.k;render();return;}
+  if(a==="gorow"){const r=+t.dataset.r;if(!(r>=0))return;
+    Excel.run(async ctx=>{const ws=ctx.workbook.worksheets.getItem(SH.prog);ws.activate();const rg=ws.getRange(`${r+1}:${r+1}`);rg.select();await ctx.sync();}).catch(e=>toast("Excelの行に移動できませんでした："+(e&&e.message||e)));return;}
   if(a==="stepbar"){S.stepbar=true;render();return;}
   if(a==="stepbarclose"){S.stepbar=false;render();return;}
   if(a==="stepsel"){S.pcols.clear();if(t.dataset.k)S.pcols.add(t.dataset.k);S.stepbar=false;render();return;}
