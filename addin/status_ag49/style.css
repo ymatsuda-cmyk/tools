@@ -46,6 +46,11 @@ table.t{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;
 .t tr.dc th,.t tr.dc td{background:light-dark(#f9fafb,#141a2a)}
 .t tr.dc .nm{font-weight:700}
 .t tr.it .nm{padding-left:18px}
+/* 見出しと 顧客・様式・文書 の行はスクロールしても上に残す（高さは表示のたびに測って --h0〜--h2 に入れる） */
+.body .t thead th{position:sticky;top:0;z-index:4}
+.body .t tr.cu th{position:sticky;top:var(--h0,26px);z-index:3}
+.body .t tr.fm th{position:sticky;top:calc(var(--h0,26px) + var(--h1,30px));z-index:2}
+.body .t tr.dc th,.body .t tr.dc td{position:sticky;top:calc(var(--h0,26px) + var(--h1,30px) + var(--h2,24px));z-index:1}
 .cell{width:100%;min-height:26px;border:1px solid transparent;border-radius:4px;background:none;font-size:10.5px;cursor:pointer;color:var(--sub);padding:0}
 .c-ok{color:var(--done)}
 .c-ng{background:#fde7d9;color:#9a3412;font-weight:700}

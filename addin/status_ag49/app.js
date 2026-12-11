@@ -4,7 +4,7 @@
  * ============================================================ */
 (function(){
 "use strict";
-const APP_VERSION="rev_20261211_b";
+const APP_VERSION="rev_20261211_c";
 const COMMON_BASE="https://ymatsuda-cmyk.github.io/tools/addin/common";
 const {STEPS,SH,str,nowText,dayText}=Store;
 let DOCS=[],OWNERS=[];
@@ -240,8 +240,13 @@ function render(){
   render.key=key;
   const err=S.err?`<div class="msg err" role="alert" style="margin:6px 12px">${esc(S.err)} <button class="btn" data-act="errclose" style="height:26px;margin-left:6px">閉じる</button></div>`:"";
   pane.innerHTML=(S.busy?`<div class="busy" aria-label="保存中"></div>`:"")+h+err+`<nav class="tabbar">${tab("history","履歴")}${tab("progress","進捗")}${tab("assign","割り当て",un)}${tab("bugs","バグ対応",open)}</nav>`+(S.asheet?vAsheet():"")+(S.pick?vPick():"")+(S.confirm?vConfirm():"")+(S.toast?`<div class="toast" role="status" style="display:flex;gap:8px;align-items:center"><span style="flex:1">${esc(S.toast)}</span>${S.toastUndo&&S.undo?`<button data-act="undo" style="background:none;border:1px solid #fff6;color:#fff;border-radius:6px;padding:4px 10px;font:inherit;cursor:pointer">元に戻す</button>`:""}</div>`:"");
+  stickyTops();
   if(same)pane.querySelectorAll(".body,.blist,.sheet>div").forEach((el,i)=>{if(keep[i]!=null)el.scrollTop=keep[i];});
 }
+/* 一覧の固定行の位置：見出し・顧客・様式の行の高さを測る */
+function stickyTops(){pane.querySelectorAll("table.t").forEach(t=>{
+  const h=sel=>{const el=t.querySelector(sel);return el?el.getBoundingClientRect().height:0;};
+  t.style.setProperty("--h0",h("thead tr")+"px");t.style.setProperty("--h1",h("tr.cu")+"px");t.style.setProperty("--h2",h("tr.fm")+"px");});}
 function head(t,sub,back){
   const right=`<div class="ibs"><button class="who${S.user?"":" none"}" data-act="who" title="操作者（シートに記録する名前）">${S.user?esc(S.user):"担当者を選ぶ"}</button><button class="ib" data-act="reload" title="再読み込み" aria-label="再読み込み">${ICON.reload}</button></div>`;
   return `<div class="ph">${back?`<button class="ib" data-act="tab" data-v="${back}" aria-label="戻る">‹</button>`:`<button class="ib" data-act="menu" aria-label="メニュー" title="メニュー">${ICON.menu}</button>`}<div class="t"><b>${t}</b><small>${sub}</small></div>${right}</div>`;}
