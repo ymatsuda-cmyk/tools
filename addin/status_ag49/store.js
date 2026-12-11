@@ -2,7 +2,7 @@
  * 進捗（AG-49）アドイン store.js — シートの読み書きと JSON取込の検査
  * ------------------------------------------------------------
  * シート（詳しくは README.md）
- *   進捗_AG-49        表示。A〜D 人、E〜J アプリ（最新回次の判定＋バグID）、K 備考
+ *   進捗_AG-49        表示。A〜E 人（顧客名・文書ID・様式ID・行番号・名称）、F〜K アプリ（最新回次の判定＋バグID）、L 備考
  *   進捗_AG-49_回次   非表示。1回次＝1行
  *   進捗_AG-49_判定   非表示。回次×セル＝1行（判定・結果・正解・名称・モデル）
  *   進捗_AG-49_割当   非表示。バグ×セル＝1行（状況・日時・担当）
@@ -30,17 +30,22 @@
     log: ["日付", "全チェック", "OK", "NG", "未", "OK→NG"],
   };
   const STEPS = [
-    { k: "E", l: "様式", s: "様式", doc: 1, col: 4 },
-    { k: "F", l: "顧客", s: "顧客", doc: 1, col: 5 },
-    { k: "G", l: "出荷先", s: "出荷先", doc: 1, col: 6 },
-    { k: "H", l: "納期", s: "納期", doc: 1, col: 7 },
-    { k: "I", l: "商品", s: "商品", doc: 0, col: 8 },
-    { k: "J", l: "数量", s: "数量", doc: 0, col: 9 },
+    { k: "E", l: "様式", s: "様式", doc: 1, col: 5 },
+    { k: "F", l: "顧客", s: "顧客", doc: 1, col: 6 },
+    { k: "G", l: "出荷先", s: "出荷先", doc: 1, col: 7 },
+    { k: "H", l: "納期", s: "納期", doc: 1, col: 8 },
+    { k: "I", l: "商品", s: "商品", doc: 0, col: 9 },
+    { k: "J", l: "数量", s: "数量", doc: 0, col: 10 },
   ];
   /* 古い呼び方 → 新しい呼び方（シートの見出し・発生起因の読み替え） */
   const OLD = { "様式判定": "様式", "取引先": "顧客", "出荷予定": "納期", "商品名": "商品", "個数": "数量" };
   const HEADER_ROWS = 2;      // 進捗_AG-49 は3行目から
   const BUG_HEADER_ROWS = 3;  // バグ は4行目から
+  const COL = { cust: 0, doc: 1, form: 2, line: 3, name: 4, first: 5, last: 10 }; // F〜K が判定
+  /* D列が「行番号」か（行番号列を入れる前の古い並びなら false） */
+  function hasLineCol(values) { const h1 = values[0] || [], h2 = values[1] || []; return str(h2[3]) === "行番号" || str(h1[3]) === "行番号"; }
+  /* 行番号列を入れる前の並び（D2 が「名称」か「商品名」）なら true */
+  function needsLineCol(values) { const h2 = values[1] || []; return !hasLineCol(values) && (str(h2[3]) === "名称" || str(h2[3]) === "商品名"); }
   const FILL = { ng: "#FCE4D6", un: "#FCE4D6", wait: "#DDEBF7", recur: "#F8CBAD", left: "#FFF2CC", done: "#E2EFDA" };
 
   /* ---------- 小物 ---------- */
@@ -69,23 +74,31 @@
   const A1 = (r, c) => colLetter(c) + (r + 1);
 
   /* ---------- 進捗_AG-49 → 文書とセル ---------- */
-  /* values: A列〜K列（1行目から）。B列（文書ID）に値のある行が文書の先頭。A列は結合可（上の値を引き継ぐ）。
+  /* values: A列〜L列（1行目から）。B列（文書ID）に値のある行が文書の先頭。A列は結合可（上の値を引き継ぐ）。
+     D列＝行番号（JSONの行番号と照合）、E列＝名称。oldLayout=true は行番号列を入れる前の並び（D列＝名称）。
      空行が2行続いたところで一覧は終わり（その下のメモ書きは読まない） */
-  function buildModel(values) {
+  function buildModel(values, oldLayout) {
     const docs = [], cells = [];
+    const old = oldLayout === undefined ? !hasLineCol(values) : oldLayout;
     let cur = null, lastCust = "", blank = 0;
     for (let r = HEADER_ROWS; r < values.length; r++) {
       const v = values[r] || [];
-      const cust = str(v[0]), doc = str(v[1]), form = str(v[2]), name = str(v[3]);
+      const cust = str(v[0]), doc = str(v[1]), form = str(v[2]), name = str(v[old ? 3 : 4]), lineRaw = old ? "" : str(v[3]);
       if (!cust && !doc && !name) { if (++blank >= 2 && docs.length) break; continue; } // 空行が2行続いたら一覧の終わり（下のメモ書きは読まない）
       blank = 0;
       if (cust) lastCust = cust;
-      if (doc || !cur) { cur = { g: docs.length, key: String(docs.length), cust: lastCust, doc: doc, form: form, items: [], rows: [], firstRow: r }; docs.push(cur); }
-      cur.items.push(name); cur.rows.push(r);
+      if (doc || !cur) { cur = { g: docs.length, key: String(docs.length), cust: lastCust, doc: doc, form: form, items: [], rows: [], lines: [], firstRow: r }; docs.push(cur); }
+      cur.items.push(name); cur.rows.push(r); cur.lines.push(lineRaw);
     }
+    // 行番号：D列の値（正の整数・文書内で重複なし）。空欄や重複は上からの並び順で補う
+    docs.forEach(d => {
+      const used = {}, out = [];
+      d.lines.forEach((x, i) => { const n = parseInt(z2h(x), 10); if (n > 0 && String(n) === z2h(x).replace(/\.0+$/, "") && !used[n]) { used[n] = 1; out[i] = n; } });
+      let next = 1; d.lines = d.items.map((_, i) => { if (out[i]) return out[i]; while (used[next]) next++; used[next] = 1; return next; });
+    });
     docs.forEach((d, gi) => STEPS.forEach(st => {
       if (st.doc) cells.push({ id: `${gi}-${st.k}`, g: gi, step: st.k, item: null, r: d.firstRow, c: st.col, line: 0 });
-      else d.items.forEach((it, ii) => cells.push({ id: `${gi}-${st.k}${ii}`, g: gi, step: st.k, item: ii, r: d.rows[ii], c: st.col, line: ii + 1 }));
+      else d.items.forEach((it, ii) => cells.push({ id: `${gi}-${st.k}${ii}`, g: gi, step: st.k, item: ii, r: d.rows[ii], c: st.col, line: d.lines[ii] }));
     }));
     return { docs: docs, cells: cells };
   }
@@ -153,7 +166,8 @@
         if (typeof line !== "number" || !Number.isInteger(line) || line < 1) { out.issues.push({ kind: "エラー", msg: `${where}：行番号が整数ではありません（${JSON.stringify(line)}）` }); out.skipped++; return; }
         if (seenLine[line]) { out.fatal.push(`同じ行番号が2つ以上あります：${label}・行番号${line}`); return; }
         seenLine[line] = 1;
-        if (line > d.items.length) { out.issues.push({ kind: "キー不一致", msg: `${label}・行番号${line}：シートの商品は${d.items.length}件です` }); out.skipped++; return; }
+        const ii = d.lines.indexOf(line);
+        if (ii < 0) { out.issues.push({ kind: "キー不一致", msg: `${label}・行番号${line}：シートにありません（D列の行番号 ${d.lines.join(",")}）` }); out.skipped++; return; }
         const rs = {}; let ibad = false;
         STEPS.filter(s => !s.doc).forEach(st => {
           const r = judgeOf(it[st.l], `${label}・行番号${line}・${st.l}`);
@@ -161,7 +175,7 @@
         });
         if (ibad) { out.skipped++; return; }
         const name = str(it["名称"]);
-        STEPS.filter(s => !s.doc).forEach(st => { out.set[`${d.g}-${st.k}${line - 1}`] = Object.assign({ name: name, model: mdl }, rs[st.k]); });
+        STEPS.filter(s => !s.doc).forEach(st => { out.set[`${d.g}-${st.k}${ii}`] = Object.assign({ name: name, model: mdl }, rs[st.k]); });
       });
     });
     return out;
@@ -218,7 +232,7 @@
       cell.format.font.bold = !!ch.red;
     });
   }
-  /* コメント（最新回次の結果／正解）。map: {"r,c": text}。E〜J列以外・見出し行は触らない */
+  /* コメント（最新回次の結果／正解）。map: {"r,c": text}。F〜K列以外・見出し行は触らない */
   async function rewriteComments(ctx, ws, map, maxRow) {
     try {
       const cs = ws.comments; cs.load("items"); await ctx.sync();
@@ -227,7 +241,7 @@
       const want = Object.assign({}, map);
       cs.items.forEach((c, i) => {
         const r = locs[i].rowIndex, col = locs[i].columnIndex, k = r + "," + col;
-        if (col < 4 || col > 9 || r < HEADER_ROWS || r > maxRow) return;
+        if (col < COL.first || col > COL.last || r < HEADER_ROWS || r > maxRow) return;
         if (want[k] !== undefined && want[k] === c.content) { delete want[k]; return; }
         c.delete();
       });
@@ -239,7 +253,7 @@
   }
 
   return {
-    SH, HEAD, STEPS, OLD, HEADER_ROWS, BUG_HEADER_ROWS, FILL,
+    SH, HEAD, STEPS, OLD, HEADER_ROWS, BUG_HEADER_ROWS, FILL, COL, hasLineCol, needsLineCol,
     str, nowText, dayText, serialToDay, parseIds, parseCell, stepByK, stepByLabel, A1,
     buildModel, keyOfCell, keyFromParts, keyText, keyIndex, parseImport, judgeOf,
     loadAll, writeRows, clearRows, addHiddenSheet, writeProg, rewriteComments,
