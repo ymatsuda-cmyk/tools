@@ -4,7 +4,7 @@
  * ============================================================ */
 (function(){
 "use strict";
-const APP_VERSION="rev_20261211_t";
+const APP_VERSION="rev_20261211_u";
 const COMMON_BASE="https://ymatsuda-cmyk.github.io/tools/addin/common";
 const {STEPS,SH,str,nowText,dayText}=Store;
 let DOCS=[],OWNERS=[];
@@ -406,6 +406,9 @@ function stepChips(set){
 /* 進捗に出す顧客：シェア表にあって上位N社の外のものだけ隠す（表にない顧客は出す） */
 function custVisible(cu){const s=shareOf(cu);return !s||s.c.on;}
 /* 顧客の表示名：順位 顧客名（シェア率） */
+function custText(name){const s=shareOf(name);return s?`${s.c.rank||"－"} ${name}（${(s.share*100).toFixed(1)}%）`:name;}
+/* 顧客の並び：シェア表の順位順、表にない顧客は最後 */
+function custSort(list){const rk=n=>{const s=shareOf(n);return s&&s.c.rank?s.c.rank:1e9;};return list.map((x,i)=>[x,i]).sort((p,q)=>(rk(p[0])-rk(q[0]))||(p[1]-q[1])).map(p=>p[0]);}
 function custLabel(name){const s=shareOf(name);return s?`${s.c.rank||"－"} ${esc(name)}（${(s.share*100).toFixed(1)}%）`:esc(name);}
 function shareOf(name){const c=(S.cust2&&S.cust2.list||[]).find(x=>x.name===name||x.names.includes(name));if(!c)return null;
   const tot=S.cust2.total||0;return {c,share:tot?c.cnt/tot:0};}
@@ -449,7 +452,7 @@ function vProgress(){
   const pchip=(act,key,l,n,on)=>`<button class="chip" data-act="${act}" data-k="${key}" aria-pressed="${on}">${l}${n==null?"":" "+n}</button>`;
   let h=head("進捗（AG-49）",`シート：${SH.prog} ・ ${APP_VERSION}`)+
    `<div class="round"><div class="r"><small>回次</small>${S.rounds.length?`<b>${rlabel(r)}（最新）</b><small>更新日時 ${tsLong(r.ts)} ・ この回次の取込 ${r.n}回${r.re?` ・ 再反映 ${r.re}回`:""}${r.same?" ・ ＝前回と同じ内容":""}</small>`:`<b>まだありません</b><small>判定結果のJSONを取り込んでください</small>`}</div><button class="btn j" data-act="upd" title="判定結果のJSONを選び、今の回次に反映します（ファイルを画面にドラッグしても反映できます）">更新</button><button class="btn" data-act="sumopen" style="background:transparent;color:#fff;border-color:#fff8" title="顧客シェアとOK率のサマリ">サマリ</button><input type="file" id="upd-file" accept=".json,application/json" data-act="updfile" hidden></div>`+
-   `<div class="sum"><label>顧客名<select data-act="cust"><option value="">すべて</option>${custs.map(x=>`<option${x===S.cust?" selected":""}>${esc(x)}</option>`).join("")}</select></label>`+
+   `<div class="sum"><label>顧客名<select data-act="cust"><option value="">すべて</option>${custSort(custs).map(x=>`<option value="${esc(x)}"${x===S.cust?" selected":""}>${esc(custText(x))}</option>`).join("")}</select></label>`+
    `<div class="g"><div class="l"><b>OK ${rate}%</b><span>全${c.all}</span></div><div class="bar" role="img" aria-label="OK ${c.ok}、NG（済）${c.ngDone}、NG（未）${c.ngTodo}、未 ${c.none}"><div style="width:${w(c.ok)};background:var(--done)"></div><div style="width:${w(c.ngDone)};background:var(--wait)"></div><div style="width:${w(c.ngTodo)};background:var(--ng)"></div><div style="width:${w(c.none)};background:var(--line)"></div></div>`+
    `<div class="gl"><span><i style="background:var(--done)"></i>OK ${c.ok}</span><span><i style="background:var(--wait)"></i>NG（済）${c.ngDone}</span><span><i style="background:var(--ng)"></i>NG（未）${c.ngTodo}</span><span><i style="background:var(--line)"></i>未 ${c.none}</span></div></div></div>`+
    `<div class="chips" role="group" aria-label="絞り込み">${pchip("pf","all","すべて",c.all,S.pf==="all")}${pchip("pf","ng","NG",c.ng,S.pf==="ng")}${pchip("pf","none","未",c.none,S.pf==="none")}<span style="flex:1"></span><button class="chip" data-act="cmp" aria-pressed="${S.cmp}">前回と比較</button></div>`+
@@ -825,7 +828,7 @@ function vAssign(){
   let h=head("バグID割り当て",`NG ${allNg}件 ・ 未割当 ${un}件 ・ 回次${cur().no}`)+`<div class="body">`+
    `<div class="sec" style="gap:6px;background:light-dark(#fff,#151a2b);border-bottom:1px solid var(--line)">`+
    `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px">`+
-     `<label style="font-size:11px;color:var(--sub)">顧客名<select data-act="af" data-k="cust">${opt([["","すべて"]].concat(custs.map(x=>[x,x])),f.cust)}</select></label>`+
+     `<label style="font-size:11px;color:var(--sub)">顧客名<select data-act="af" data-k="cust">${opt([["","すべて"]].concat(custSort(custs).map(x=>[x,custText(x)])),f.cust)}</select></label>`+
      `<label style="font-size:11px;color:var(--sub)">様式ID<select data-act="af" data-k="form">${opt([["","すべて"]].concat([...new Set(DOCS.filter(d=>!f.cust||d.cust===f.cust).map(d=>d.form))].sort((a,b)=>+a-+b).map(x=>[x,"様式"+x])),f.form)}</select></label>`+
      `<label style="font-size:11px;color:var(--sub)">バグID<select data-act="af" data-k="bug">${opt([["","すべて"],["none","バグIDなし"]].concat(S.bugs.filter(b=>b.status!=="完了").map(b=>[b.id,b.id+" "+b.title])),f.bug)}</select></label>`+
      `<label style="font-size:11px;color:var(--sub)">対象<select data-act="af" data-k="only">${opt([["un","未割当のNGだけ"],["all","NGすべて"]],f.only)}</select></label>`+
@@ -980,7 +983,7 @@ function vBugs(){
   const sb=S.bf.bug?S.bugs.find(b=>String(b.id)===S.bf.bug):null;
   let h=head("バグ対応","バグ（1事象）ごとに、該当セルを横並びで対応")+`<div class="rtabs" role="tablist">${tb("open","未対応")}${tb("recur","再発")}${tb("fixed","対応済み")}${tb("left","要確認")}${tb("done","完了")}</div><div class="body">`+
    `<div class="sec" style="gap:6px;background:light-dark(#fff,#151a2b);border-bottom:1px solid var(--line)"><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px">`+
-   `<label style="font-size:11px;color:var(--sub)">顧客名<select data-act="bf" data-k="cust">${opt(custs.map(x=>[x,x]),S.bf.cust)}</select></label>`+
+   `<label style="font-size:11px;color:var(--sub)">顧客名<select data-act="bf" data-k="cust">${opt(custSort(custs).map(x=>[x,custText(x)]),S.bf.cust)}</select></label>`+
    `<label style="font-size:11px;color:var(--sub)">様式ID<select data-act="bf" data-k="form">${opt([...new Set(DOCS.filter(d=>!S.bf.cust||d.cust===S.bf.cust).map(d=>d.form))].sort((a,b)=>+a-+b).map(x=>[x,"様式"+x]),S.bf.form)}</select></label>`+
    `<label style="font-size:11px;color:var(--sub)">バグID<select data-act="bf" data-k="bug">${opt(S.bugs.map(b=>[b.id,b.id+" "+b.title]),S.bf.bug)}</select></label>`+
    `<label style="font-size:11px;color:var(--sub)">担当者<select data-act="bf" data-k="owner">${opt(OWNERS.map(o=>[o,o]),S.bf.owner)}</select></label></div>`+
