@@ -4,7 +4,7 @@
  * ============================================================ */
 (function(){
 "use strict";
-const APP_VERSION="rev_20261210_a";
+const APP_VERSION="rev_20261211_a";
 const COMMON_BASE="https://ymatsuda-cmyk.github.io/tools/addin/common";
 const {STEPS,SH,str,nowText,dayText}=Store;
 let DOCS=[],OWNERS=[];
@@ -78,7 +78,8 @@ async function load(){
   S=fresh();S.view=keepView&&keepView!=="import"&&keepView!=="result"?keepView:"progress";S.user=keepUser||S.user;S.loading=true;render();
   try{
     let raw=await Store.loadAll();
-    if(!raw.exists.prog){S.loading=false;S.err=`「${SH.prog}」シートがありません。A〜D列（顧客名・文書ID・様式ID・名称）を準備してから開いてください。`;render();return;}
+    if(!raw.exists.prog){S.loading=false;S.err=`「${SH.prog}」シートがありません。A〜E列（顧客名・文書ID・様式ID・行番号・名称）を準備してから開いてください。`;render();return;}
+    if(Store.needsLineCol(raw.values.prog||[])){await addLineCol(raw);raw=await Store.loadAll();}
     if(!raw.exists.round||!raw.exists.judge||!raw.exists.link||!raw.exists.op){await migrate(raw);raw=await Store.loadAll();}
     apply(raw);
     S.loading=false;
@@ -122,6 +123,21 @@ function apply(raw){
   const pv=V.prog||[];S.shown={};S.cells.forEach(c=>{S.shown[c.id]={text:str((pv[c.r]||[])[c.c]),fill:"?"};});
 }
 function lastRowWith(vals,col){for(let r=vals.length-1;r>=0;r--){if(str((vals[r]||[])[col]))return r;}return 0;}
+/* 行番号列（D列）を入れる：C列（様式ID）の右に1列挿入し、文書ごとに上から 1,2,3… を入れる */
+async function addLineCol(raw){
+  const V=raw.values,old=Store.buildModel(V.prog||[],true),now=nowText();
+  await Excel.run(async ctx=>{
+    const wss=ctx.workbook.worksheets,ws=wss.getItem(SH.prog);
+    ws.getRange("D:D").insert("Right");
+    const last=Math.max(Store.HEADER_ROWS,...old.docs.map(d=>Math.max(...d.rows)+1));
+    const col=[];for(let r=Store.HEADER_ROWS;r<last;r++)col.push([""]);
+    old.docs.forEach(d=>d.rows.forEach((r,i)=>{col[r-Store.HEADER_ROWS]=[i+1];}));
+    ws.getRange("D2").values=[["行番号"]];
+    if(col.length)ws.getRangeByIndexes(Store.HEADER_ROWS,3,col.length,1).values=col;
+    if(raw.exists.op){const r=lastRowWith(V.op||[],0)+1;Store.writeRows(wss.getItem(SH.op),r,[[now,S.user||"（自動）","（自動）","行番号列を追加","","","",old.docs.length,"",(S.rounds[S.rounds.length-1]||{}).no||"","C列の右に行番号（D列）を挿入し、文書ごとに上から1,2,3…を入れた"]],Store.HEAD.op.length);}
+    await ctx.sync();
+  });
+}
 /* はじめて開いたとき：今のシートの値を回次1・バグIDを割当として取り込み、見出しを新しい呼び方に */
 async function migrate(raw){
   const V=raw.values,model=Store.buildModel(V.prog||[]),now=nowText(),user=S.user||"（移行）";
@@ -146,12 +162,12 @@ async function migrate(raw){
     }
     // 古い非表示列（AA〜AR：最終OK日時・OK→NG日時・解消済みバグID）は使わないので消す
     const last=Math.max(pv.length,3);
-    prog.getRange("AA1:AR"+last).clear("Contents");
+    prog.getRange("AB1:AS"+last).clear("Contents"); // 行番号列を入れたので AA〜AR は AB〜AS にずれている
     // 見出しを新しい呼び方に
     const h1=pv[0]||[],h2=pv[1]||[];
     if(str(h1[1])==="帳票ID")prog.getRange("B1").values=[["文書ID"]];
-    if(str(h2[3])==="商品名"||!str(h2[3]))prog.getRange("D2").values=[["名称"]];
-    prog.getRange("E2:J2").values=[STEPS.map(s=>s.l)];
+    if(str(h2[4])==="商品名"||!str(h2[4]))prog.getRange("E2").values=[["名称"]];
+    prog.getRange("F2:K2").values=[STEPS.map(s=>s.l)];
     // バグシート H3（発生起因の選択肢）
     const bv=V.bug||[];
     if(raw.exists.bug){const h3=str((bv[2]||[])[7]);if(!h3||/様式判定|取引先|出荷予定|商品名|個数/.test(h3))wss.getItem(SH.bug).getRange("H3").values=[["様式/顧客/出荷先/納期/商品/数量"]];}
@@ -420,7 +436,7 @@ function vResult(){
    ${blk("var(--recur)",p.recur.length,"再発（対応済み → NG）","もう一度対応が必要です。","バグ対応タブ（再発）で見る","bugsrecur")}
    ${blk("var(--wait)",p.left.length,"要確認（対応していないのにOK）","バグは未対応のまま、判定はOKになったセル。","バグ対応タブ（要確認）で確認","bugs7")}
    ${blk("var(--ng)",p.newng.length,"新しいNG（未割当）","この回次で初めてNGになったセル。","② バグIDを割り当てる","assign")}
-   <div style="font-size:11px;color:var(--sub)">記録先：進捗_AG-49（E〜J列${p.noComment?"":"・コメント"}）・_回次・_判定・_割当・_操作・_log・バグ${p.noComment?"<br>このExcelではコメントを書けませんでした（結果／正解は _判定 シートにあります）":""}</div>
+   <div style="font-size:11px;color:var(--sub)">記録先：進捗_AG-49（F〜K列${p.noComment?"":"・コメント"}）・_回次・_判定・_割当・_操作・_log・バグ${p.noComment?"<br>このExcelではコメントを書けませんでした（結果／正解は _判定 シートにあります）":""}</div>
    <button class="btn big" data-act="tab" data-v="progress">進捗タブに戻る</button></div></div>`;
 }
 /* 割り当て：進捗と同じ一覧（NGのみ）。セルは常に複数選択（同じ工程だけ）。割り当てボタンでバグを設定 */
