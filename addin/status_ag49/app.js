@@ -4,7 +4,7 @@
  * ============================================================ */
 (function(){
 "use strict";
-const APP_VERSION="rev_20261211_m";
+const APP_VERSION="rev_20261211_n";
 const COMMON_BASE="https://ymatsuda-cmyk.github.io/tools/addin/common";
 const {STEPS,SH,str,nowText,dayText}=Store;
 let DOCS=[],OWNERS=[];
@@ -137,6 +137,9 @@ function apply(raw){
   const lv=V.link||[];S.links=[];S.orphans=[];
   for(let r=1;r<lv.length;r++){const v=lv[r]||[];if(!nint(v[0]))continue;const l=linkFromRow(v,kidx);if(l.cell)S.links.push(l);else S.orphans.push(l);}
   S.pos.linkCount=S.links.length+S.orphans.length;
+  // 今シートにある割当の行（変わった行だけ書くため）
+  S.linkShown=[];for(let r=1;r<lv.length;r++){const v=lv[r]||[];if(!str(v[0])&&!str(v[1]))continue;S.linkShown[r-1]=linkKey(v.slice(0,Store.HEAD.link.length));}
+  for(let i=0;i<S.linkShown.length;i++)if(S.linkShown[i]===undefined)S.linkShown[i]="";
   // 操作
   S.pos.opNext=Math.max(1,lastRowWith(V.op||[],0)+1);
   // _log
@@ -252,17 +255,26 @@ function progBlock(){
   S.strays=[];
   return {r0,matrix,fills,reds};
 }
+function linkKey(r){const n=Store.HEAD.link.length,o=[];for(let j=0;j<n;j++){const x=r[j];o.push(x===undefined||x===null?"":String(x).trim());}return o.join("\t");}
 async function writeCommon(ctx,m,allProg){
   const wss=ctx.workbook.worksheets;
-  // 割当（全体を書き直す）
-  const lws=wss.getItem(SH.link),rows=linkRows(),n=Store.HEAD.link.length;
-  Store.writeRows(lws,1,rows,n);
-  if(S.pos.linkCount>rows.length)Store.clearRows(lws,1+rows.length,S.pos.linkCount-rows.length,n);
-  S.pos.linkCount=rows.length;
+  // 割当：変わった行だけ書く（続いている行はまとめて）
+  const lws=wss.getItem(SH.link),rows=linkRows(),n=Store.HEAD.link.length,old=S.linkShown||[],keys=rows.map(linkKey);
+  let i=0;
+  while(i<rows.length){
+    if(keys[i]===old[i]){i++;continue;}
+    let j=i;while(j<rows.length&&keys[j]!==old[j])j++;
+    await Store.writeRowsChunked(ctx,lws,1+i,rows.slice(i,j),n);
+    i=j;
+  }
+  const oldLen=Math.max(old.length,S.pos.linkCount||0);
+  if(oldLen>rows.length)Store.clearRows(lws,1+rows.length,oldLen-rows.length,n);
+  S.linkShown=keys;S.pos.linkCount=rows.length;
   await ctx.sync();
-  // 進捗_AG-49（全部のときはまとめて、ふだんは変わったセルだけ）
-  if(allProg&&S.cells.length){const b=progBlock();await Store.writeProgBlock(ctx,wss.getItem(SH.prog),b.r0,b.matrix,b.fills,b.reds);}
-  else Store.writeProg(wss.getItem(SH.prog),progChanges(false));
+  // 進捗_AG-49：全部のとき・変わったセルが多いときはまとめて、少ないときはセルごと
+  const ch=allProg?null:progChanges(false);
+  if(S.cells.length&&(allProg||ch.length>40)){const b=progBlock();await Store.writeProgBlock(ctx,wss.getItem(SH.prog),b.r0,b.matrix,b.fills,b.reds);}
+  else if(ch&&ch.length)Store.writeProg(wss.getItem(SH.prog),ch);
   // バグ（起票・状況）
   const bws=wss.getItem(SH.bug),today=dayText();
   S.bugs.forEach(b=>{
