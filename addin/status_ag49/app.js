@@ -4,7 +4,7 @@
  * ============================================================ */
 (function(){
 "use strict";
-const APP_VERSION="rev_20261211_a";
+const APP_VERSION="rev_20261211_b";
 const COMMON_BASE="https://ymatsuda-cmyk.github.io/tools/addin/common";
 const {STEPS,SH,str,nowText,dayText}=Store;
 let DOCS=[],OWNERS=[];
@@ -239,7 +239,7 @@ function render(){
   const keep=same?[...pane.querySelectorAll(".body,.blist,.sheet>div")].map(el=>el.scrollTop):[];
   render.key=key;
   const err=S.err?`<div class="msg err" role="alert" style="margin:6px 12px">${esc(S.err)} <button class="btn" data-act="errclose" style="height:26px;margin-left:6px">閉じる</button></div>`:"";
-  pane.innerHTML=(S.busy?`<div class="busy" aria-label="保存中"></div>`:"")+h+err+`<nav class="tabbar">${tab("history","履歴")}${tab("progress","進捗")}${tab("assign","割り当て",un)}${tab("bugs","バグ対応",open)}</nav>`+(S.asheet?vAsheet():"")+(S.pick?vPick():"")+(S.toast?`<div class="toast" role="status" style="display:flex;gap:8px;align-items:center"><span style="flex:1">${esc(S.toast)}</span>${S.toastUndo&&S.undo?`<button data-act="undo" style="background:none;border:1px solid #fff6;color:#fff;border-radius:6px;padding:4px 10px;font:inherit;cursor:pointer">元に戻す</button>`:""}</div>`:"");
+  pane.innerHTML=(S.busy?`<div class="busy" aria-label="保存中"></div>`:"")+h+err+`<nav class="tabbar">${tab("history","履歴")}${tab("progress","進捗")}${tab("assign","割り当て",un)}${tab("bugs","バグ対応",open)}</nav>`+(S.asheet?vAsheet():"")+(S.pick?vPick():"")+(S.confirm?vConfirm():"")+(S.toast?`<div class="toast" role="status" style="display:flex;gap:8px;align-items:center"><span style="flex:1">${esc(S.toast)}</span>${S.toastUndo&&S.undo?`<button data-act="undo" style="background:none;border:1px solid #fff6;color:#fff;border-radius:6px;padding:4px 10px;font:inherit;cursor:pointer">元に戻す</button>`:""}</div>`:"");
   if(same)pane.querySelectorAll(".body,.blist,.sheet>div").forEach((el,i)=>{if(keep[i]!=null)el.scrollTop=keep[i];});
 }
 function head(t,sub,back){
@@ -373,7 +373,59 @@ function vImport(){
     h+=`<button class="btn j big" data-act="doimport"${ip.mode==="old"||S.busy?" disabled":""}>${ip.mode==="new"?`回次${r.no+1}として取り込む`:ip.mode==="re"?`回次${r.no}に再反映する`:"取り込めません"}</button>`;
   }
   h+=`<div class="card"><h3><span>回次の履歴</span></h3>${S.rounds.length?S.rounds.slice().reverse().map(x=>`<div class="stat"><b style="font-size:13px;width:52px">回次${x.no}</b><span>${tsLong(x.ts)}</span><small>${x.re?`再反映${x.re}回`:""}${x.same?" ・ ＝前回と同じ":""}</small></div>`).join(""):`<div class="empty">まだありません</div>`}</div>`;
+  const nr=S.rounds.length;
+  h+=`<div class="card"><h3><span>クリア</span></h3><div style="padding:8px 10px;display:flex;flex-direction:column;gap:6px">
+    <small style="color:var(--sub)">取り込みのクリア</small>
+    <button class="btn" data-act="clr" data-k="last"${nr?"":" disabled"}>最新回次${nr?`（回次${cur().no}）`:""}を取り消す</button>
+    <button class="btn" data-act="clr" data-k="rounds"${nr?"":" disabled"}>取り込んだ回次をすべて消す</button>
+    <small style="color:var(--sub);margin-top:4px">履歴のクリア</small>
+    <button class="btn" data-act="clr" data-k="all" style="color:var(--recur);border-color:var(--recur)">すべて初期化</button></div></div>`;
   return h+`</div></div>`;
+}
+/* ---------------- クリア ---------------- */
+const CLR={
+  last:{t:"最新回次を取り消す",m:r=>`回次${r.no}（${tsLong(r.ts)}）を消し、F〜K列を回次${r.no-1||"なし"}の値に戻します。回次${r.no}で付いた完了・再発は「対応済み」に戻します。バグの割り当てはそのまま残ります。`},
+  rounds:{t:"取り込んだ回次をすべて消す",m:()=>`回次${S.rounds.map(x=>x.no).join("・")}と判定の記録をすべて消し、F〜K列を空欄にします。バグの割り当て・対応状況（_割当）とバグシートはそのまま残ります。`},
+  all:{t:"すべて初期化",m:()=>`回次・判定・割り当て・操作の記録（_回次・_判定・_割当・_操作）と日ごとの件数（_log）をすべて消し、F〜K列を空欄にします。バグシートの行は残ります。元に戻せません。`},
+};
+function vConfirm(){const c=CLR[S.confirm];
+  return `<div class="sheet" data-act="clrno"><div data-stop="1"><b>${c.t}</b><div style="font-size:13px;line-height:1.7">${esc(c.m(cur()))}</div>
+    <div style="display:flex;gap:8px"><button class="btn big" style="flex:1" data-act="clrno">やめる</button><button class="btn big" style="flex:1;background:var(--recur);border-color:var(--recur);color:#fff" data-act="clrdo">${c.t}</button></div></div></div>`;}
+async function doClear(kind){
+  if(needUser())return;
+  const now=nowText(),r=cur(),nRounds=S.rounds.length;
+  let note="";
+  if(kind==="last"){
+    S.links.forEach(l=>{if(l.doneRound===r.no||l.recurRound===r.no){l.st="対応済み";l.doneRound="";l.recurRound="";l.doneAt="";l.upd=now;}});
+    S.rounds.pop();bugReopen();note=`回次${r.no}（${r.ts||"移行"}）を取り消し`;
+  }else{S.rounds=[];note=kind==="all"?"すべて初期化":`回次を${nRounds}件消去`;}
+  if(kind==="all"){S.links=[];S.orphans=[];}
+  S.confirm=null;S.busy++;S.view="progress";render();
+  try{
+    await (chain=chain.then(()=>Excel.run(async ctx=>{
+      const wss=ctx.workbook.worksheets,H=Store.HEAD;
+      const jws=wss.getItem(SH.judge),rws=wss.getItem(SH.round);
+      if(kind==="last"){
+        const st=S.pos.judgeStart[r.no];
+        if(st!==undefined){Store.clearRows(jws,st,S.pos.judgeNext-st,H.judge.length);S.pos.judgeNext=st;delete S.pos.judgeStart[r.no];}
+        const rr=S.pos.roundRow[r.no];if(rr!==undefined){Store.clearRows(rws,rr,1,H.round.length);S.pos.roundNext=rr;delete S.pos.roundRow[r.no];}
+      }else{
+        Store.clearRows(jws,1,Math.max(0,S.pos.judgeNext-1),H.judge.length);S.pos.judgeNext=1;S.pos.judgeStart={};
+        Store.clearRows(rws,1,Math.max(0,S.pos.roundNext-1),H.round.length);S.pos.roundNext=1;S.pos.roundRow={};
+      }
+      if(kind==="all"){
+        Store.clearRows(wss.getItem(SH.op),1,Math.max(0,S.pos.opNext-1),H.op.length);S.pos.opNext=1;
+        const lv=S.logVals||[];Store.clearRows(wss.getItem(SH.log),1,Math.max(0,lv.length-1),H.log.length);S.logVals=[lv[0]||H.log];
+      }
+      writeCommon(ctx,{screen:"JSON取込",op:CLR[kind].t,count:kind==="last"?S.cells.length:nRounds,note},true);
+      await ctx.sync();
+      const nr=cur(),map={};
+      S.cells.forEach(c=>{const d=(nr.d||{})[c.id]||{};if(d.res||d.ans)map[c.r+","+c.c]=`結果 ${d.res||"—"} ／ 正解 ${d.ans||"—"}`;});
+      await Store.rewriteComments(ctx,wss.getItem(SH.prog),map,Math.max(...S.cells.map(c=>c.r)));
+    })));
+    toast(`${CLR[kind].t}：完了しました`);
+  }catch(e){S.err="クリアに失敗しました："+(e&&e.message||e)+"。「再読み込み」でシートの内容を確かめてください。";}
+  S.busy--;render();
 }
 async function doImport(){
   if(needUser())return;
@@ -662,6 +714,9 @@ pane.addEventListener("click",e=>{
   if(a==="unlink"){if(needUser())return;const [b,c]=t.dataset.k.split(":");S.links=S.links.filter(l=>!(String(l.bug)===b&&l.cell===c));
     commit({screen:"割り当て",op:"外す",bug:+b,cells:[c]});toast(`バグ${b}を外しました`);return;}
   if(a==="doimport"){doImport();return;}
+  if(a==="clr"){S.confirm=t.dataset.k;S.toast="";S.undo=null;render();return;}
+  if(a==="clrno"){if(e.target.closest("[data-stop]")&&t.classList.contains("sheet"))return;S.confirm=null;render();return;}
+  if(a==="clrdo"){doClear(S.confirm);return;}
   if(a==="pickbug"){S.bug=+t.dataset.id;render();return;}
   if(a==="aedit"){const ids=[...S.sel];if(!editBugs(ids).length)return;S.asheet={ids,kind:"edit"};S.efrom=editBugs(ids)[0];S.bug=null;S.newBug=false;render();return;}
   if(a==="efrom"){S.efrom=+t.dataset.k;if(S.bug===S.efrom)S.bug=null;render();return;}
@@ -707,7 +762,7 @@ pane.addEventListener("change",e=>{
   else if(a==="bf"){S.bf[t.dataset.k]=t.value;if(t.dataset.k==="cust")S.bf.form="";S.bsel.clear();render();}
   else if(a==="af"){S.af[t.dataset.k]=t.value;if(t.dataset.k==="cust")S.af.form="";render();}
 });
-pane.addEventListener("keydown",e=>{if(e.key==="Escape"&&(S.asheet||S.pick)){S.asheet=null;S.pick=false;render();}});
+pane.addEventListener("keydown",e=>{if(e.key==="Escape"&&(S.asheet||S.pick||S.confirm)){S.asheet=null;S.pick=false;S.confirm=null;render();}});
 
 /* ---------------- 吹き出し ---------------- */
 
