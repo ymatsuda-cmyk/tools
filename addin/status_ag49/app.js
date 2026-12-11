@@ -4,7 +4,7 @@
  * ============================================================ */
 (function(){
 "use strict";
-const APP_VERSION="rev_20261211_n";
+const APP_VERSION="rev_20261211_o";
 const COMMON_BASE="https://ymatsuda-cmyk.github.io/tools/addin/common";
 const {STEPS,SH,str,nowText,dayText}=Store;
 let DOCS=[],OWNERS=[];
@@ -79,9 +79,12 @@ function counts(cust){
 const nint=v=>{const n=parseInt(Store.str(v),10);return isNaN(n)?0:n;};
 function linkFromRow(r,kidx){
   const key=Store.keyFromParts(r[1],r[2],r[3],r[4],r[5]),cell=kidx[key];
-  return {bug:nint(r[0]),cell:cell||null,key,st:str(r[6])||"未対応",at:str(r[7]),by:str(r[8]),fixedAt:str(r[9]),fixedBy:str(r[10]),doneAt:str(r[11]),doneRound:nint(r[12])||"",recurRound:nint(r[13])||"",upd:str(r[14])};
+  return {bug:nint(r[0]),cell:cell||null,key,st:str(r[6])||"未対応",at:str(r[7]),by:str(r[8]),fixedAt:str(r[9]),fixedBy:str(r[10]),doneAt:str(r[11]),doneRound:nint(r[12])||"",recurRound:nint(r[13])||"",upd:str(r[14]),hist:str(r[15])};
 }
-function linkToRow(l){const p=l.key.split("\u0001");return [l.bug,p[0],p[1],p[2],p[3],p[4],l.st,l.at,l.by,l.fixedAt,l.fixedBy,l.doneAt,l.doneRound,l.recurRound,l.upd];}
+function linkToRow(l){const p=l.key.split("\u0001");return [l.bug,p[0],p[1],p[2],p[3],p[4],l.st,l.at,l.by,l.fixedAt,l.fixedBy,l.doneAt,l.doneRound,l.recurRound,l.upd,l.hist||""];}
+/* 対応履歴：「日時\t名前\t内容」を改行でつなぐ（新しいものが下、最大30件） */
+function addHist(l,what,now,who){const x=(l.hist?l.hist.split("\n"):[]);x.push([now,who===undefined?(S.user||""):who,what].join("\t"));l.hist=x.slice(-30).join("\n");}
+function histOf(l){if(l.hist)return l.hist.split("\n").map(t=>t.split("\t"));const o=[];if(l.at)o.push([l.at,l.by,"割り当て"]);if(l.fixedAt)o.push([l.fixedAt,l.fixedBy,"対応済み"]);if(l.doneAt)o.push([l.doneAt,"",l.st==="完了"?"完了（取込）":"完了"]);return o;}
 function readBugs(vals){
   const out=[];
   for(let r=Store.BUG_HEADER_ROWS;r<vals.length;r++){const v=vals[r]||[];const id=nint(v[0]);if(!id)continue;
@@ -134,7 +137,7 @@ function apply(raw){
   S.pos.judgeNext=Math.max(1,lastRowWith(jv,0)+1);
   rebuildRounds();
   // 割当
-  const lv=V.link||[];S.links=[];S.orphans=[];
+  const lv=V.link||[];S.links=[];S.orphans=[];S.linkHead=str((lv[0]||[])[15])==="対応履歴";
   for(let r=1;r<lv.length;r++){const v=lv[r]||[];if(!nint(v[0]))continue;const l=linkFromRow(v,kidx);if(l.cell)S.links.push(l);else S.orphans.push(l);}
   S.pos.linkCount=S.links.length+S.orphans.length;
   // 今シートにある割当の行（変わった行だけ書くため）
@@ -260,6 +263,7 @@ async function writeCommon(ctx,m,allProg){
   const wss=ctx.workbook.worksheets;
   // 割当：変わった行だけ書く（続いている行はまとめて）
   const lws=wss.getItem(SH.link),rows=linkRows(),n=Store.HEAD.link.length,old=S.linkShown||[],keys=rows.map(linkKey);
+  if(!S.linkHead){lws.getRange("P1").values=[["対応履歴"]];lws.getRange("P1").format.font.bold=true;S.linkHead=true;}
   let i=0;
   while(i<rows.length){
     if(keys[i]===old[i]){i++;continue;}
@@ -409,6 +413,7 @@ function plan(next,reNo,baseV){
   });
   return p;
 }
+const tsShort=ts=>{const m=String(ts||"").match(/^\d+\/(\d+)\/(\d+) (\d+:\d+)/);return m?`${+m[1]}/${+m[2]} ${m[3]}`:String(ts||"");};
 const tsLong=ts=>{if(!ts)return "（移行時のシートの値）";const m=ts.match(/(\d+)-(\d+)-(\d+)T(\d+:\d+:\d+\.\d+)/);return m?`${m[1]}/${m[2]}/${m[3]} ${m[4]}`:ts;};
 const tsShow=ts=>{if(!ts)return "移行時";const m=ts.match(/\d+-(\d+)-(\d+)T(\d+:\d+:\d+\.\d+)/);return m?`${m[1]}/${m[2]} ${m[3]}`:ts;};
 /* ---------------- 回次追加（次の回次に JSON を取り込む／今の回次をコピー） ---------------- */
@@ -671,8 +676,8 @@ async function doImport(){
   const rname=newRound?(S.imp.rname||""):"";
   // コピー：判定はそのまま写すだけ。バグの状態（完了・再発）は変えない
   const pl=S.imp.copy?{done:[],recur:[],left:[],newng:[],same:S.cells.length,chg:0}:plan(ip.next,0,ip.base.v);
-  pl.done.forEach(l=>{l.st="完了";l.doneAt=now;l.doneRound=seq;l.upd=now;});
-  pl.recur.forEach(l=>{l.st="再発";l.recurRound=seq;l.upd=now;});
+  pl.done.forEach(l=>{l.st="完了";l.doneAt=now;l.doneRound=seq;l.upd=now;addHist(l,`完了（取込${seq}でOK）`,now);});
+  pl.recur.forEach(l=>{l.st="再発";l.recurRound=seq;l.upd=now;addHist(l,`再発（取込${seq}でNG）`,now);});
   const prevV=ip.base.v;
   let ok=0,ng=0,none=0,chg=0,flip=0;S.cells.forEach(c=>{const v=ip.next[c.id]||"";if(v==="OK")ok++;else if(v==="NG")ng++;else none++;const b=prevV[c.id]||"";if(S.imps.length&&b!==v)chg++;if(v==="NG"&&b==="OK")flip++;});
   const imp={seq,round:roundNo,ts:ip.ts,at:now,by:S.user,file:S.imp.name,version:p.version,re:ip.mode==="re"?(last.re||0)+1:0,same:ip.identical,v:ip.next,d:ip.det,
@@ -878,7 +883,7 @@ function vHistory(){
 const BACT={open:{st:"対応済み",to:"対応済みにする"},recur:{st:"対応済み",to:"対応済みにする"},fixed:{st:"未対応",to:"未対応に戻す"},left:{st:"完了",to:"完了にする"}};
 function bApply(ids){if(needUser())return;const t=S.btab,A=BACT[t];if(!A)return;const undo=[],now=nowText(),cells=[];
   ids.forEach(id=>bHitLinks(id).forEach(l=>{undo.push([l,Object.assign({},l)]);cells.push(id);l.st=A.st;l.upd=now;
-    if(A.st==="対応済み"){l.fixedAt=now;l.fixedBy=S.user;}else if(A.st==="未対応"){l.fixedAt="";l.fixedBy="";}else if(A.st==="完了"){l.doneAt=now;}}));
+    addHist(l,A.st==="未対応"?"未対応に戻す":A.st,now);if(A.st==="対応済み"){l.fixedAt=now;l.fixedBy=S.user;}else if(A.st==="未対応"){l.fixedAt="";l.fixedBy="";}else if(A.st==="完了"){l.doneAt=now;}}));
   if(!undo.length)return;const bs=S.bugs.map(b=>[b,b.status]);bugAutoDone();
   const lab=A.st==="対応済み"?"対応済みにしました（進捗タブで青表示）":A.st==="未対応"?"未対応に戻しました":"完了にしました";
   S.undo={links:undo,bugs:bs,label:A.to};
@@ -905,7 +910,8 @@ function vBugs(){
     const recur=L.some(l=>l.st==="再発");
     const lab=(t==="done"||t==="left"?"OK ":"")+L.map(l=>l.bug).join(",");
     const tip=L.map(l=>{const b=bugOf(l.bug);return `バグ${b.id} ${b.title}（${l.st}・${b.owner}）`;}).join("／");
-    return `<td><button class="cell ${recur?"c-recur":CLS_T[t]}" data-act="bcell" data-id="${id}" title="${esc(tip+(ACT[t]?` ・ 押すと${ACT[t].to}`:""))}" aria-label="${esc(tip+(ACT[t]?`。押すと${ACT[t].to}`:""))}"${t==="done"?" disabled":""}>${lab}</button></td>`;};
+    const dtip=L.map(l=>{const b=bugOf(l.bug);return [`バグ${b.id} ${b.title}`,`状況\t${l.st}`,`担当者\t${b.owner||"—"}（バグシート）`].concat(histOf(l).map(([w,u,x])=>`${tsShort(w)}\t${u?u+" ":""}${x}`)).join("\n");}).join("\n")+(ACT[t]?`\n押すと${ACT[t].to}`:"");
+    return `<td><button class="cell ${recur?"c-recur":CLS_T[t]}" data-act="bcell" data-id="${id}" data-tip="${esc(dtip)}" aria-label="${esc(tip+(ACT[t]?`。押すと${ACT[t].to}`:""))}"${t==="done"?" disabled":""}>${lab}</button></td>`;};
   const sb=S.bf.bug?S.bugs.find(b=>String(b.id)===S.bf.bug):null;
   let h=head("バグ対応","バグ（1事象）ごとに、該当セルを横並びで対応")+`<div class="rtabs" role="tablist">${tb("open","未対応")}${tb("recur","再発")}${tb("fixed","対応済み")}${tb("left","要確認")}${tb("done","完了")}</div><div class="body">`+
    `<div class="sec" style="gap:6px;background:light-dark(#fff,#151a2b);border-bottom:1px solid var(--line)"><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px">`+
@@ -926,7 +932,8 @@ function toast(m,canUndo){S.toast=m;S.toastUndo=!!canUndo;if(!canUndo)S.undo=nul
 function bugAutoDone(){S.bugs.forEach(b=>{const ls=S.links.filter(l=>l.bug===b.id);if(b.status!=="完了"&&ls.length&&ls.every(l=>l.st==="完了")){b.status="完了";S.dirtyBugs.add(b.id);}});}
 /* 完了にしたバグに再発（または未対応）のセルが出たら、バグを「修正」に戻す */
 function bugReopen(){S.bugs.forEach(b=>{if(b.status==="完了"&&S.links.some(l=>l.bug===b.id&&(l.st==="再発"||l.st==="未対応"))){b.status="修正";S.dirtyBugs.add(b.id);}});}
-function newLink(bug,cellId,now){return {bug,cell:cellId,key:Store.keyOfCell(S.model,cellBy(cellId)),st:"未対応",at:now,by:S.user,fixedAt:"",fixedBy:"",doneAt:"",doneRound:"",recurRound:"",upd:now};}
+function newLink(bug,cellId,now,what){const l=newLink0(bug,cellId,now);addHist(l,what||"割り当て",now);return l;}
+function newLink0(bug,cellId,now){return {bug,cell:cellId,key:Store.keyOfCell(S.model,cellBy(cellId)),st:"未対応",at:now,by:S.user,fixedAt:"",fixedBy:"",doneAt:"",doneRound:"",recurRound:"",upd:now,hist:""};}
 pane.addEventListener("click",e=>{
   const t=e.target.closest("[data-act]"); if(!t)return;
   if(t.dataset.stop)return;
@@ -977,7 +984,7 @@ pane.addEventListener("click",e=>{
   if(a==="aeditdo"){if(needUser())return;const ids=S.asheet.ids,from=S.efrom,to=S.bug,now=nowText();let n=0;
     ids.forEach(c=>{const has=S.links.some(l=>l.bug===to&&l.cell===c&&l.st!=="完了");
       S.links=S.links.filter(l=>{if(l.cell===c&&l.bug===from&&l.st!=="完了"){n++;return false;}return true;});
-      if(!has)S.links.push(newLink(to,c,now));});
+      if(!has)S.links.push(newLink(to,c,now,`バグ${from}から修正`));});
     S.asheet=null;S.sel.clear();S.bug=null;commit({screen:"割り当て",op:"修正",bug:to,from:"バグ"+from,to:"バグ"+to,cells:ids,count:n});toast(`${n}件をバグ${from} → バグ${to}に修正しました`);return;}
   if(a==="newbug"){S.newBug=true;render();const el=document.getElementById("nb-title");if(el)el.focus();return;}
   if(a==="createbug"){if(needUser())return;const ti=document.getElementById("nb-title").value.trim();if(!ti){document.getElementById("nb-title").focus();return;}
