@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-09",
+  "updated": "2026-12-11",
   "sections": [
     {
       "title": "ツール",
@@ -59,6 +59,13 @@
           "label": "WBSの使い方",
           "icon": "❓",
           "url": "https://ymatsuda-cmyk.github.io/tools/addin/kanban/kanban_manual.html",
+          "external": true
+        },
+        {
+          "id": "help_status_ag49",
+          "label": "進捗（AG-49）の使い方",
+          "icon": "❓",
+          "url": "https://ymatsuda-cmyk.github.io/tools/addin/status_ag49/status_ag49_manual.html",
           "external": true
         }
       ]
