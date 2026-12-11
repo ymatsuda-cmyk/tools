@@ -4,7 +4,7 @@
  * ============================================================ */
 (function(){
 "use strict";
-const APP_VERSION="rev_20261211_c";
+const APP_VERSION="rev_20261211_d";
 const COMMON_BASE="https://ymatsuda-cmyk.github.io/tools/addin/common";
 const {STEPS,SH,str,nowText,dayText}=Store;
 let DOCS=[],OWNERS=[];
@@ -121,6 +121,9 @@ function apply(raw){
   S.logVals=V.log||[];S.logExists=!!raw.exists.log;
   // 進捗_AG-49 の今の表示（書き込みは変わったセルだけにする）
   const pv=V.prog||[];S.shown={};S.cells.forEach(c=>{S.shown[c.id]={text:str((pv[c.r]||[])[c.c]),fill:"?"};});
+  // 判定セルではない位置（商品行の様式〜納期、行番号列を入れる前の版が書いた値など）に残っている値。次の取込・クリアで消す
+  const own=new Set(S.cells.map(c=>c.r+","+c.c));S.strays=[];
+  DOCS.forEach(d=>d.rows.forEach(r=>{for(let c=Store.COL.first;c<=Store.COL.last;c++){if(!own.has(r+","+c)&&str((pv[r]||[])[c]))S.strays.push({r,c});}}));
 }
 function lastRowWith(vals,col){for(let r=vals.length-1;r>=0;r--){if(str((vals[r]||[])[col]))return r;}return 0;}
 /* 行番号列（D列）を入れる：C列（様式ID）の右に1列挿入し、文書ごとに上から 1,2,3… を入れる */
@@ -186,6 +189,7 @@ function displayOf(id){
 }
 function progChanges(all){
   const out=[];
+  if(all&&S.strays&&S.strays.length){S.strays.forEach(x=>out.push({r:x.r,c:x.c,text:"",fill:"",red:false}));S.strays=[];}
   S.cells.forEach(c=>{const d=displayOf(c.id),o=S.shown[c.id]||{};
     if(all||o.text!==d.text||o.fill!==d.fill||o.red!==d.red){out.push({r:c.r,c:c.c,text:d.text,fill:d.fill,red:d.red});S.shown[c.id]=d;}});
   return out;
