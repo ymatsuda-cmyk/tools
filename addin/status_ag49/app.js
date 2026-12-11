@@ -4,7 +4,7 @@
  * ============================================================ */
 (function(){
 "use strict";
-const APP_VERSION="rev_20261211_j";
+const APP_VERSION="rev_20261211_k";
 const COMMON_BASE="https://ymatsuda-cmyk.github.io/tools/addin/common";
 const {STEPS,SH,str,nowText,dayText}=Store;
 let DOCS=[],OWNERS=[];
@@ -367,7 +367,7 @@ function vProgress(){
   const w=n=>(c.all?n/c.all*100:0).toFixed(1)+"%";
   const pchip=(act,key,l,n,on)=>`<button class="chip" data-act="${act}" data-k="${key}" aria-pressed="${on}">${l}${n==null?"":" "+n}</button>`;
   let h=head("進捗（AG-49）",`シート：${SH.prog} ・ ${APP_VERSION}`)+
-   `<div class="round"><div class="r"><small>回次</small>${S.rounds.length?`<b>${rlabel(r)}（最新）</b><small>更新日時 ${tsLong(r.ts)} ・ この回次の取込 ${r.n}回${r.re?` ・ 再反映 ${r.re}回`:""}${r.same?" ・ ＝前回と同じ内容":""}</small>`:`<b>まだありません</b><small>判定結果のJSONを取り込んでください</small>`}</div><button class="btn j" data-act="apiupd" title="判定結果をAPIから取得して、今の回次に反映します">更新</button></div>`+
+   `<div class="round"><div class="r"><small>回次</small>${S.rounds.length?`<b>${rlabel(r)}（最新）</b><small>更新日時 ${tsLong(r.ts)} ・ この回次の取込 ${r.n}回${r.re?` ・ 再反映 ${r.re}回`:""}${r.same?" ・ ＝前回と同じ内容":""}</small>`:`<b>まだありません</b><small>判定結果のJSONを取り込んでください</small>`}</div><button class="btn j" data-act="upd" title="判定結果のJSONを選び、今の回次に反映します（ファイルを画面にドラッグしても反映できます）">更新</button><input type="file" id="upd-file" accept=".json,application/json" data-act="updfile" hidden></div>`+
    `<div class="sum"><label>顧客名<select data-act="cust"><option value="">すべて</option>${custs.map(x=>`<option${x===S.cust?" selected":""}>${esc(x)}</option>`).join("")}</select></label>`+
    `<div class="g"><div class="l"><b>OK ${rate}%</b><span>全${c.all}</span></div><div class="bar" role="img" aria-label="OK ${c.ok}、NG（済）${c.ngDone}、NG（未）${c.ngTodo}、未 ${c.none}"><div style="width:${w(c.ok)};background:var(--done)"></div><div style="width:${w(c.ngDone)};background:var(--wait)"></div><div style="width:${w(c.ngTodo)};background:var(--ng)"></div><div style="width:${w(c.none)};background:var(--line)"></div></div>`+
    `<div class="gl"><span><i style="background:var(--done)"></i>OK ${c.ok}</span><span><i style="background:var(--wait)"></i>NG（済）${c.ngDone}</span><span><i style="background:var(--ng)"></i>NG（未）${c.ngTodo}</span><span><i style="background:var(--line)"></i>未 ${c.none}</span></div></div></div>`+
@@ -380,6 +380,7 @@ function vProgress(){
     const mark=!S.cmp||!hasPrev?"":ch?"●":"<span style='color:var(--sub);font-weight:400'>＝</span>";
     const tip=hasPrev?(ch?`前回の取込：${b||"未"} → 今回：${v||"未"}`:"前回の取込と同じ"):"";
     return `<td><span class="cell ${CLS[st.k]}" title="${esc(tip)}" style="display:block;cursor:default;${S.cmp&&ch?"box-shadow:inset 0 0 0 2px #7c3aed":""}">${mark}${st.t}</span></td>`;};
+  h+=`<div style="font-size:11px;color:var(--sub);padding:0 12px 6px">判定結果のJSONは「更新」で選ぶか、この画面にドラッグすると今の回次に反映します。</div>`;
   h+=grid({cols:STEPS,hit:keep,td,cust:S.cust,allItems:S.pf==="all"});
   h+=`<div class="legend"><span><i class="c-un">NG</i>未割当</span><span><i class="c-ng">NG3</i>未対応</span><span><i class="c-wait">NG3</i>対応済み＝再確認待ち</span><span><i class="c-done">OK✓</i>完了</span><span><i class="c-recur">再発</i>対応済みなのにNG</span><span><i class="c-left">OK!</i>要確認（対応していないのにOK）</span><span><i style="box-shadow:inset 0 0 0 2px #7c3aed">●OK</i>前回の取込から変わった</span><span><i>＝OK</i>前回の取込と同じ</span></div>`;
   return `<div class="body">${h}</div>`;
@@ -461,10 +462,7 @@ function vImport(){
     const lab=ip.mode==="old"?"取り込めません":ip.mode==="re"?`${rlabel(r)}に再反映する`:ip.target==="newround"?`回次${nextRoundNo()}として取り込む`:ip.target==="planned"?`${rlabel(planned()[0])}に取り込む`:`${rlabel(r)}に取り込む`;
     h+=`<button class="btn j big" data-act="doimport"${ip.mode==="old"||S.busy?" disabled":""}>${lab}</button>`;
   }
-  h+=acc("api","更新（API）の宛先",esc(apiBase()),`<div style="padding:8px 10px;display:flex;flex-direction:column;gap:6px;font-size:12px">
-    <small style="color:var(--sub)">進捗タブの「更新」は、この宛先の <code>${API_PATH.split("?")[0]}</code>（今の状態）を読み、今の回次に反映します。</small>
-    <div style="display:flex;gap:6px"><input type="text" id="api-base" value="${esc(apiBase())}" placeholder="${API_DEFAULT}" style="flex:1;min-width:0;height:32px;border:1px solid var(--line);border-radius:6px;padding:0 8px"><button class="btn" data-act="apisave">保存</button></div>
-    <button class="btn" data-act="apitest">接続を確かめる（読み込むだけ）</button></div>`);
+
   const ni=S.imps.length;
   h+=acc("clear","クリア","押すと開きます",`<div style="padding:8px 10px;display:flex;flex-direction:column;gap:6px">
     <small style="color:var(--sub)">取り込みのクリア</small>
@@ -508,30 +506,32 @@ function renameRound(no){
   commit({screen:"JSON取込",op:"回次名を変更",from:old,to:v,count:0,note:`回次${no}`},ctx=>{if(row!==undefined)Store.writeRows(ctx.workbook.worksheets.getItem(SH.round),row,[[no,v,m.at,m.by]],Store.HEAD.round.length);});
   toast(`回次${no}の名前を「${v||"（なし）"}」にしました`);
 }
-/* ---------------- 更新（API） ---------------- */
-/* 判定結果を PoC の API（GET /api/evaluation/judgement・今の状態）から取得して、今の回次に反映する */
-const LS_API="ag49.apiBase",API_DEFAULT="http://10.1.1.137:3000",API_PATH="/api/evaluation/judgement?download=0";
-const apiBase=()=>(lsGet(LS_API)||API_DEFAULT).replace(/\/+$/,"");
-async function apiFetch(){
-  const url=apiBase()+API_PATH;let res;
-  try{res=await fetch(url,{cache:"no-store"});}
-  catch(e){throw new Error(`${url} に接続できませんでした。アドイン（https）から http のAPIは呼べないことがあります。APIを https にして、https://ymatsuda-cmyk.github.io からの呼び出し（CORS）を許可してもらうか、宛先を見直してください。（${e.message}）`);}
-  const text=await res.text();
-  if(!res.ok){let d="";try{d=JSON.parse(text).detail||"";}catch(e){}throw new Error(`${url} がエラーを返しました（${res.status}${d?"："+d:""}）`);}
-  return text;
+/* ---------------- 更新（今の回次に JSON を反映） ---------------- */
+/* 進捗タブの「更新」またはドラッグ：JSON を読み、確認なしで今の回次に反映する（回次がまだ無ければ予定の回次か回次1） */
+function quickUpdate(f){
+  if(!f||needUser()||S.busy)return;
+  const rd=new FileReader();
+  rd.onload=async()=>{
+    const text=String(rd.result);
+    S.imp={name:f.name,text,p:Store.parseImport(text,S.model),target:"update",quick:true};
+    const ip=impPlan();
+    if(!ip){S.view="import";render();return;} // 書式エラーは取込の画面で見せる
+    if(ip.mode==="old"){S.err=`${f.name} は最新の取込（${tsLong(lastImp().ts)}）より古いので反映しませんでした。`;S.imp=null;render();return;}
+    await doImport();
+  };
+  rd.onerror=()=>{S.err="ファイルを読めませんでした";render();};
+  rd.readAsText(f,"utf-8");
 }
-async function apiUpdate(){
-  if(needUser()||S.busy)return;
-  S.busy++;render();
-  let text;
-  try{text=await apiFetch();}catch(e){S.busy--;S.err="更新できませんでした："+e.message;render();return;}
-  S.busy--;
-  S.imp={name:`API（今の状態・${nowText()}）`,text,p:Store.parseImport(text,S.model),target:"update",fromApi:true};
-  const ip=impPlan();
-  if(!ip){S.view="import";render();return;} // 書式エラーは取込の画面で見せる
-  if(ip.mode==="old"){S.err="APIの結果が最新の取込より古いため、取り込みませんでした。";S.imp=null;render();return;}
-  await doImport();
-}
+/* 進捗タブの上にファイルを持ってきたら、真ん中に「ここにドロップ」を出す */
+const dropOv=document.getElementById("dropov");
+let dragDepth=0;
+const hasFiles=e=>e.dataTransfer&&[...(e.dataTransfer.types||[])].includes("Files");
+function showDrop(on){if(!dropOv)return;if(on){dropOv.querySelector("b").textContent=S.rounds.length?`${cur().name?`回次${cur().no} ${cur().name}`:`回次${cur().no}`} に反映`:"回次を作って反映";}dropOv.hidden=!on;}
+document.addEventListener("dragenter",e=>{if(S.view!=="progress"||!hasFiles(e)||S.busy)return;dragDepth++;showDrop(true);});
+document.addEventListener("dragleave",e=>{if(S.view!=="progress")return;dragDepth=Math.max(0,dragDepth-1);if(!dragDepth)showDrop(false);});
+document.addEventListener("dragover",e=>{if(S.view==="progress"&&hasFiles(e))e.preventDefault();});
+document.addEventListener("drop",e=>{if(S.view!=="progress"||!hasFiles(e))return;e.preventDefault();dragDepth=0;showDrop(false);
+  const f=e.dataTransfer.files&&e.dataTransfer.files[0];if(f)quickUpdate(f);});
 /* ---------------- クリア ---------------- */
 const CLR={
   last:{t:"最新の取込を取り消す",m:()=>{const l=lastImp(),r=cur();return `取込番号${l.seq}（${r.name?`回次${r.no} ${r.name}`:`回次${r.no}`}・更新日時 ${tsLong(l.ts)}）を消し、F〜K列を1つ前の取込の値に戻します。この取込で付いた完了・再発は「対応済み」に戻します。${S.imps.filter(x=>x.round===l.round).length===1?`回次${l.round}の取込はこれだけなので、回次${l.round}は名前を残して「予定」に戻ります。`:""}バグの割り当てはそのまま残ります。`;}},
@@ -922,11 +922,7 @@ pane.addEventListener("click",e=>{
   if(a==="unlink"){if(needUser())return;const [b,c]=t.dataset.k.split(":");S.links=S.links.filter(l=>!(String(l.bug)===b&&l.cell===c));
     commit({screen:"割り当て",op:"外す",bug:+b,cells:[c]});toast(`バグ${b}を外しました`);return;}
   if(a==="doimport"){doImport();return;}
-  if(a==="apiupd"){apiUpdate();return;}
-  if(a==="apisave"){const el=document.getElementById("api-base");const v=el?el.value.trim():"";lsSet(LS_API,v);toast(`宛先を ${apiBase()} にしました`);render();return;}
-  if(a==="apitest"){(async()=>{S.busy++;render();try{const tx=await apiFetch();const p=Store.parseImport(tx,S.model);S.busy--;
-      toast(p.fatal.length?`つながりましたが、形が違います：${p.fatal[0]}`:`つながりました：文書${p.docsIn}件がシートと一致（一致しない${p.skipped}件）・更新日時 ${p.ts}`);}
-    catch(e){S.busy--;S.err=e.message;render();}})();return;}
+  if(a==="upd"){const el=document.getElementById("upd-file");if(el){el.value="";el.click();}return;}
   if(a==="acc"){const k=t.dataset.k;S.acc[k]=!S.acc[k];render();return;}
   if(a==="radd"){S.radd=true;render();const el=document.getElementById("ra-input");if(el)el.focus();return;}
   if(a==="raddcancel"){S.radd=false;render();return;}
@@ -981,6 +977,7 @@ pane.addEventListener("change",e=>{
   else if(a==="tgtname"){if(S.imp)S.imp.rname=t.value;}
   else if(a==="addnew"){if(S.imp){S.imp.addNew=t.checked;render();}}
   else if(a==="impfile"){readImportFile(t.files&&t.files[0]);}
+  else if(a==="updfile"){quickUpdate(t.files&&t.files[0]);}
   else if(a==="bf"){S.bf[t.dataset.k]=t.value;if(t.dataset.k==="cust")S.bf.form="";S.bsel.clear();render();}
   else if(a==="af"){S.af[t.dataset.k]=t.value;if(t.dataset.k==="cust")S.af.form="";render();}
 });
