@@ -4,7 +4,7 @@
  * ============================================================ */
 (function(){
 "use strict";
-const APP_VERSION="rev_20261211_v";
+const APP_VERSION="rev_20261211_w";
 const COMMON_BASE="https://ymatsuda-cmyk.github.io/tools/addin/common";
 const {STEPS,SH,str,nowText,dayText}=Store;
 let DOCS=[],OWNERS=[];
@@ -375,6 +375,9 @@ function openMenu(){
    o = { cols, hit(id)→bool, td(id)→html, cust, form, allItems } */
 function grid(o){
   const cols=o.cols,custs=[...new Set(DOCS.map(d=>d.cust))];
+  /* 見出し行の工程ごとのOK率（その顧客／様式の、その工程のセルのうちOKの割合） */
+  const rt=(s,pred,low)=>{const z=S.cells.filter(c=>c.step===s.k&&pred(docOf(c)));const ok=z.filter(c=>val(c.id)==="OK").length;const p=z.length?Math.round(ok/z.length*100):null;
+    return `<th class="rt" title="${esc(s.l)}：OK ${ok}／${z.length}" style="text-align:center;font-weight:600;${p!==null&&p<80?"color:"+(low||"#fca5a5"):""}">${p===null?"－":p+"%"}</th>`;};
   let body="";
   custs.filter(cu=>!o.cust||cu===o.cust).filter(cu=>!o.vis||o.vis(cu)).forEach(cu=>{
     let cpart="";
@@ -392,9 +395,9 @@ function grid(o){
           fpart+=`<tr class="it"><th class="nm" scope="row" title="${esc(it)}">${esc(it)}</th>${cols.map(s=>s.doc?"<td></td>":o.td(`${d.key}-${s.k}${ii}`)).join("")}</tr>`;
         });
       });
-      if(fpart)cpart+=`<tr class="fm"><th colspan="${cols.length+1}">様式${fm}</th></tr>`+fpart;
+      if(fpart)cpart+=`<tr class="fm"><th${o.rate?"":` colspan="${cols.length+1}"`}>様式${fm}</th>${o.rate?cols.map(s=>rt(s,d=>d.cust===cu&&d.form===fm,"var(--recur)")).join(""):""}</tr>`+fpart;
     });
-    if(cpart){const sh=shareOf(cu);body+=`<tr class="cu"><th colspan="${cols.length+1}">${custLabel(cu)}${sh&&!sh.c.on?` <small style="font-weight:400;opacity:.85">（対象外）</small>`:""}</th></tr>`+cpart;}
+    if(cpart){const sh=shareOf(cu);body+=`<tr class="cu"><th${o.rate?"":` colspan="${cols.length+1}"`}>${custLabel(cu)}${sh&&!sh.c.on?` <small style="font-weight:400;opacity:.85">（対象外）</small>`:""}</th>${o.rate?cols.map(s=>rt(s,d=>d.cust===cu)).join(""):""}</tr>`+cpart;}
   });
   if(!body)return `<div class="empty">条件に合うものはありません</div>`;
   return `<table class="t"><thead><tr><th class="nm" style="width:${cols.length<=2?50:37}%">文書／名称</th>${cols.map(s=>`<th>${s.s}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table>`;
@@ -479,7 +482,7 @@ function vProgress(){
     return `<td><span class="cell ${CLS[st.k]}" title="${esc(tip)}" style="display:block;cursor:default;${S.cmp&&ch?"box-shadow:inset 0 0 0 2px #7c3aed":""}">${mark}${st.t}</span></td>`;};
   h+=`<div style="font-size:11px;color:var(--sub);padding:0 12px 6px">判定結果のJSONは「更新」で選ぶか、この画面にドラッグすると今の回次に反映します。</div>`;
   h+=`<div style="padding:0 12px 6px">${stepChips(S.pcols)}</div>`;
-  h+=grid({cols:STEPS.filter(s=>!S.pcols.size||S.pcols.has(s.k)),hit:keep,td,cust:S.cust,allItems:S.pf==="all",vis:custVisible});
+  h+=grid({cols:STEPS.filter(s=>!S.pcols.size||S.pcols.has(s.k)),hit:keep,td,cust:S.cust,allItems:S.pf==="all",vis:custVisible,rate:true});
   h+=`<div class="legend"><span><i class="c-un">NG</i>未割当</span><span><i class="c-ng">NG3</i>未対応</span><span><i class="c-wait">NG3</i>対応済み＝再確認待ち</span><span><i class="c-done">OK✓</i>完了</span><span><i class="c-recur">再発</i>対応済みなのにNG</span><span><i class="c-left">OK!</i>要確認（対応していないのにOK）</span><span><i style="box-shadow:inset 0 0 0 2px #7c3aed">●OK</i>前回の取込から変わった</span><span><i>＝OK</i>前回の取込と同じ</span></div>`;
   return `<div class="body">${h}</div>`;
 }
