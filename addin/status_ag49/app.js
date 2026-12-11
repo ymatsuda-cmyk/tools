@@ -4,7 +4,7 @@
  * ============================================================ */
 (function(){
 "use strict";
-const APP_VERSION="rev_20261211_r";
+const APP_VERSION="rev_20261211_t";
 const COMMON_BASE="https://ymatsuda-cmyk.github.io/tools/addin/common";
 const {STEPS,SH,str,nowText,dayText}=Store;
 let DOCS=[],OWNERS=[];
@@ -394,7 +394,7 @@ function grid(o){
       });
       if(fpart)cpart+=`<tr class="fm"><th colspan="${cols.length+1}">様式${fm}</th></tr>`+fpart;
     });
-    if(cpart){const sh=shareOf(cu);body+=`<tr class="cu"><th colspan="${cols.length+1}">${esc(cu)}${sh?` <small style="font-weight:400;opacity:.85">シェア ${(sh.share*100).toFixed(1)}%${sh.c.on?"":"（対象外）"}</small>`:""}</th></tr>`+cpart;}
+    if(cpart){const sh=shareOf(cu);body+=`<tr class="cu"><th colspan="${cols.length+1}">${custLabel(cu)}${sh&&!sh.c.on?` <small style="font-weight:400;opacity:.85">（対象外）</small>`:""}</th></tr>`+cpart;}
   });
   if(!body)return `<div class="empty">条件に合うものはありません</div>`;
   return `<table class="t"><thead><tr><th class="nm" style="width:${cols.length<=2?50:37}%">文書／名称</th>${cols.map(s=>`<th>${s.s}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table>`;
@@ -405,24 +405,41 @@ function stepChips(set){
 /* 進捗シートの顧客名 → 顧客シェアの行（顧客名か「含める顧客名」に一致） */
 /* 進捗に出す顧客：シェア表にあって上位N社の外のものだけ隠す（表にない顧客は出す） */
 function custVisible(cu){const s=shareOf(cu);return !s||s.c.on;}
+/* 顧客の表示名：順位 顧客名（シェア率） */
+function custLabel(name){const s=shareOf(name);return s?`${s.c.rank||"－"} ${esc(name)}（${(s.share*100).toFixed(1)}%）`:esc(name);}
 function shareOf(name){const c=(S.cust2&&S.cust2.list||[]).find(x=>x.name===name||x.names.includes(name));if(!c)return null;
   const tot=S.cust2.total||0;return {c,share:tot?c.cnt/tot:0};}
 function vSummary(){
   const L=S.cust2&&S.cust2.list||[];if(!L.length)return "";
-  const tot=S.cust2.total||0,custs=[...new Set(DOCS.map(d=>d.cust))];
-  // 顧客（シェア行）ごとに、含めた顧客名のセルをまとめる
-  const rows=L.filter(x=>x.on).map(x=>{const cs=S.cells.filter(c=>x.names.includes(docOf(c).cust)||docOf(c).cust===x.name);
-    const ok=cs.filter(c=>val(c.id)==="OK").length,ng=cs.filter(c=>val(c.id)==="NG").length;
-    return {x,share:tot?x.cnt/tot:0,all:cs.length,ok,ng,in:cs.length>0};}).sort((a,b)=>b.share-a.share);
-  if(!rows.length)return `<div class="sheet" data-act="sumclose"><div data-stop="1"><b>サマリ</b><div class="empty">表示する顧客がありません（${SH.cust} シートの L4 に社数を入れてください）</div><button class="btn" data-act="sumclose">閉じる</button></div></div>`;
-  const pct=v=>(v*100).toFixed(1)+"%",cum=rows.reduce((n,r)=>n+r.share,0),inR=rows.filter(r=>r.in);
-  const wsum=inR.reduce((n,r)=>n+r.share,0),wok=inR.reduce((n,r)=>n+r.share*(r.all?r.ok/r.all:0),0);
+  const tot=S.cust2.total||0,N=S.cust2.topN,pct=v=>(v*100).toFixed(1)+"%",pc0=(o,t)=>t?Math.round(o/t*100)+"%":"－";
+  const cellsOf=x=>S.cells.filter(c=>{const cu=docOf(c).cust;return x.names.includes(cu)||cu===x.name;});
+  const stat=cs=>{const o={all:cs.length,ok:cs.filter(c=>val(c.id)==="OK").length,by:{}};STEPS.forEach(s=>{const z=cs.filter(c=>c.step===s.k);o.by[s.k]=[z.filter(c=>val(c.id)==="OK").length,z.length];});return o;};
+  const all=L.map(x=>({x,share:tot?x.cnt/tot:0,st:stat(cellsOf(x))}));
+  const rows=all.filter(r=>r.x.on);
+  // サンプリング対象（上位N社）
+  const cum=rows.reduce((n,r)=>n+r.share,0),inR=rows.filter(r=>r.st.all),wsum=inR.reduce((n,r)=>n+r.share,0),wok=inR.reduce((n,r)=>n+r.share*r.st.ok/r.st.all,0),mx=Math.max(0,...rows.map(z=>z.share))||1;
+  const tip=r=>esc((r.x.names.length>1||r.x.names[0]!==r.x.name?"含める顧客名："+r.x.names.join("／")+"\n":"")+(r.x.br?"支店数 "+r.x.br+"\n":"")+r.x.note);
+  const sam=`<div style="display:flex;gap:8px;align-items:center;font-size:13px;padding:4px 0">上位<button class="ib" data-act="topn" data-k="-1" aria-label="減らす">−</button><b>${N}</b><button class="ib" data-act="topn" data-k="1" aria-label="増やす">＋</button>社をサンプリング対象にする（進捗の表示対象・Excel L4 に保存）</div>`+
+   `<div style="font-size:13px;padding:2px 0 6px"><b>累計シェア ${pct(cum)}</b>${wsum?` ・ シェア加重OK率 <b>${pct(wok/wsum)}</b>`:""}</div>`+
+   `<div style="display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,2fr) 44px 44px;gap:4px 8px;align-items:center;font-size:12px"><small style="color:var(--sub)">順位 顧客名（シェア率）</small><small style="color:var(--sub)">シェア</small><small style="color:var(--sub);text-align:right">件数</small><small style="color:var(--sub);text-align:right">OK率</small>`+
+   rows.map(r=>`<span title="${tip(r)}">${r.x.rank} ${esc(r.x.name)}（${pct(r.share)}）${r.st.all?"":` <small style="color:var(--sub)">（シートに無し）</small>`}</span><span style="display:flex;align-items:center;gap:6px"><span style="flex:1;height:8px;background:var(--line);border-radius:4px;overflow:hidden"><i style="display:block;height:100%;width:${(r.share*100/mx).toFixed(1)}%;background:var(--jba)"></i></span><b style="min-width:42px;text-align:right">${pct(r.share)}</b></span><span style="text-align:right">${r.x.cnt}</span><span style="text-align:right">${pc0(r.st.ok,r.st.all)}</span>`).join("")+`</div>`;
+  // 顧客別の変換率（全顧客。サンプリング対象は赤枠）
+  const known=new Set();L.forEach(x=>{known.add(x.name);x.names.forEach(n=>known.add(n));});
+  const extra=[...new Set(DOCS.map(d=>d.cust))].filter(cu=>!known.has(cu)).map(cu=>({x:{rank:0,name:cu,names:[cu],on:false,br:0,cnt:0,note:""},share:0,st:stat(S.cells.filter(c=>docOf(c).cust===cu)),extra:true}));
+  const list=all.concat(extra);
+  const rate=(o,t)=>{const bad=t&&o/t<0.8?"color:var(--recur);font-weight:700":"";return `<td style="text-align:right;${bad}">${t?Math.round(o/t*100)+"%":"－"}</td>`;};
+  const lastTop=Math.max(-1,...list.map((r,i)=>r.x.on?i:-1));
+  const RED="2px solid #e53935";
+  const body=list.map((r,i)=>{const on=r.x.on,first=on&&!list.slice(0,i).some(z=>z.x.on),last=i===lastTop;
+    const edge=(k,n)=>on?`border-${"left"}:${k===0?RED:"0"};border-right:${k===n-1?RED:"0"};`+(first?`border-top:${RED};`:"")+(last?`border-bottom:${RED};`:""):"";
+    const cells=[`<td style="text-align:left;white-space:nowrap;${on?"font-weight:600":""}" title="${tip(r)}"><div style="width:190px;overflow:hidden;text-overflow:ellipsis">${r.extra?"－":r.x.rank} ${esc(r.x.name)}${r.extra?"":`（${pct(r.share)}）`}</div></td>`,rate(r.st.ok,r.st.all)].concat(STEPS.map(s=>rate(r.st.by[s.k][0],r.st.by[s.k][1])));
+    return `<tr>${cells.map((c,k)=>c.replace("<td ",`<td data-e="1" `).replace(/style="/,`style="${edge(k,cells.length)}padding:4px 6px;`)).join("")}</tr>`;}).join("");
+  const conv=`<div style="font-size:11px;color:var(--sub);padding:4px 0"><span style="display:inline-block;width:12px;height:12px;border:2px solid #e53935;border-radius:3px;vertical-align:-2px"></span> 今回のサンプリング対象（上位${N}社） ・ OK率＝OKのセル／全セル。80%未満は赤字</div>`+
+   `<div style="overflow-x:auto"><table class="t" style="font-size:12px;min-width:560px;table-layout:auto"><thead><tr><th style="text-align:left">順位 顧客名（シェア率）</th><th>全体</th>${STEPS.map(s=>`<th>${s.s}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div>`;
   return `<div class="sheet" data-act="sumclose"><div data-stop="1"><div style="display:flex;gap:8px;align-items:center"><b style="flex:1">サマリ</b><button class="ib" data-act="sumclose" aria-label="閉じる">✕</button></div>`+
-   `<div style="display:flex;gap:8px;align-items:center;font-size:13px">上位<button class="ib" data-act="topn" data-k="-1" aria-label="減らす">−</button><b>${S.cust2.topN}</b><button class="ib" data-act="topn" data-k="1" aria-label="増やす">＋</button>社を進捗に表示（Excel L4 に保存）</div>`+
-   `<div style="font-size:13px"><b>累計シェア ${pct(cum)}</b>${wsum?` ・ シェア加重OK率 <b>${pct(wok/wsum)}</b>`:""}</div>`+
-   `<div style="display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,2fr) 44px 44px;gap:4px 8px;align-items:center;font-size:12px;margin-top:6px"><small style="color:var(--sub)">顧客</small><small style="color:var(--sub)">シェア</small><small style="color:var(--sub);text-align:right">件数</small><small style="color:var(--sub);text-align:right">OK率</small>`+
-   rows.map(r=>`<span title="${esc((r.x.names.length>1||r.x.names[0]!==r.x.name?"含める顧客名："+r.x.names.join("／")+"\n":"")+(r.x.br?"支店数 "+r.x.br+"\n":"")+r.x.note)}">${esc(r.x.name)}${r.in?"":` <small style="color:var(--sub)">（シートに無し）</small>`}</span><span style="display:flex;align-items:center;gap:6px"><span style="flex:1;height:8px;background:var(--line);border-radius:4px;overflow:hidden"><i style="display:block;height:100%;width:${(r.share*100/Math.max(...rows.map(z=>z.share))).toFixed(1)}%;background:var(--jba)"></i></span><b style="min-width:42px;text-align:right">${pct(r.share)}</b></span><span style="text-align:right">${r.x.cnt}</span><span style="text-align:right">${r.in&&r.all?Math.round(r.ok/r.all*100)+"%":"－"}</span>`).join("")+
-   `</div><div style="font-size:11px;color:var(--sub)">件数・含める顧客名・上位社数は Excel の「${SH.cust}」シートで管理（全体 ${tot.toLocaleString()}件）。</div></div></div>`;
+   acc("sam","サンプリング対象",`上位${N}社 ・ 累計${pct(cum)}`,`<div class="body" style="padding:6px 10px">${sam}</div>`)+
+   acc("conv","顧客別の変換率",`全${list.length}社`,`<div class="body" style="padding:6px 10px">${conv}</div>`)+
+   `<div style="font-size:11px;color:var(--sub)">件数・含める顧客名・上位社数は Excel の「${SH.cust}」シートで管理（全体 ${tot.toLocaleString()}件）。</div></div></div>`;
 }
 function vProgress(){
   const r=cur(),c=counts(S.cust,true),k=counts("");
