@@ -126,7 +126,8 @@
   }
   /* 戻り値：{ fatal:[], issues:[{kind,msg}], ts, version, set:{cellId:{v,res,ans,name,model}}, docsIn, skipped } */
   function parseImport(text, model) {
-    const out = { fatal: [], issues: [], ts: "", version: "", set: {}, docsIn: 0, skipped: 0 };
+    /* newDocs：シートにない文書（顧客名は取引先グループがあればそれ）、newItems：シートの文書にない行番号 */
+    const out = { fatal: [], issues: [], ts: "", version: "", set: {}, docsIn: 0, skipped: 0, newDocs: [], newItems: [] };
     let j;
     try { j = JSON.parse(String(text).replace(/^﻿/, "")); } catch (e) { out.fatal.push("JSONとして読めません（" + e.message + "）"); return out; }
     if (!j || typeof j !== "object" || Array.isArray(j)) { out.fatal.push("JSONの形が違います（{ … } で始まる必要があります）"); return out; }
@@ -147,11 +148,18 @@
       const dk = keyJoin([cust, form, docId]);
       if (seenDoc[dk]) { out.fatal.push(`同じ文書が2つ以上あります：${label}`); return; }
       seenDoc[dk] = 1;
-      // 文書の決め方：顧客名＋様式ID＋文書ID → 取引先グループ＋様式ID＋文書ID → 文書IDがシートに1つだけならそれ（APIの顧客名は支店まで・様式IDが空のことがあるため）
+      // 文書の決め方：顧客名＋様式ID＋文書ID → 取引先グループ＋様式ID＋文書ID → 顧客（取引先グループ）が同じで文書IDがシートに1つだけならそれ（APIの顧客名は支店まで・様式IDが空のことがあるため）
       const grp = str(jd["取引先グループ"]);
       let d = idx[dk] || (grp ? idx[keyJoin([grp, form, docId])] : null);
-      if (!d && byDoc[docId] && byDoc[docId].length === 1) d = byDoc[docId][0];
-      if (!d) { out.issues.push({ kind: "キー不一致", msg: `${label}：シートにありません` }); out.skipped++; return; }
+      if (!d && byDoc[docId] && byDoc[docId].length === 1 && (byDoc[docId][0].cust === grp || byDoc[docId][0].cust === cust)) d = byDoc[docId][0];
+      if (!d) {
+        if (!docId) { out.issues.push({ kind: "エラー", msg: `${label}：文書IDがありません` }); out.skipped++; return; }
+        const nd = { cust: grp || cust, form: form, doc: docId, items: [] }, seenL = {};
+        (Array.isArray(jd["商品明細"]) ? jd["商品明細"] : []).forEach(it => { const ln = it && it["行番号"]; if (Number.isInteger(ln) && ln > 0 && !seenL[ln]) { seenL[ln] = 1; nd.items.push({ line: ln, name: str(it["名称"]) }); } });
+        nd.items.sort((a, b) => a.line - b.line);
+        if (!nd.cust) { out.issues.push({ kind: "エラー", msg: `${label}：顧客名・取引先グループがありません` }); out.skipped++; return; }
+        out.newDocs.push(nd); out.skipped++; return;
+      }
       if (seenG[d.g]) { out.fatal.push(`同じ文書が2つ以上あります：${label}`); return; }
       seenG[d.g] = 1;
       out.docsIn++;
@@ -176,7 +184,7 @@
         if (seenLine[line]) { out.fatal.push(`同じ行番号が2つ以上あります：${label}・行番号${line}`); return; }
         seenLine[line] = 1;
         const ii = d.lines.indexOf(line);
-        if (ii < 0) { out.issues.push({ kind: "キー不一致", msg: `${label}・行番号${line}：シートにありません（D列の行番号 ${d.lines.join(",")}）` }); out.skipped++; return; }
+        if (ii < 0) { out.newItems.push({ g: d.g, line: line, name: str(it["名称"]) }); out.skipped++; return; }
         const rs = {}; let ibad = false;
         STEPS.filter(s => !s.doc).forEach(st => {
           const r = judgeOf(it[st.l], `${label}・行番号${line}・${st.l}`);

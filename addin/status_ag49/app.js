@@ -4,7 +4,7 @@
  * ============================================================ */
 (function(){
 "use strict";
-const APP_VERSION="rev_20261211_h";
+const APP_VERSION="rev_20261211_i";
 const COMMON_BASE="https://ymatsuda-cmyk.github.io/tools/addin/common";
 const {STEPS,SH,str,nowText,dayText}=Store;
 let DOCS=[],OWNERS=[];
@@ -423,7 +423,14 @@ function vImport(){
         opt("newround",`<b>新しい回次（回次${nn}）</b>を作る`,pl1?"予定の回次とは別に、もう1つ回次を作ります":"フェーズを変えるとき。回次ごとの比較は履歴タブで見られます")+
         (t==="newround"?`<label style="display:flex;flex-direction:column;gap:3px"><small style="color:var(--sub)">回次${nn}の名前（あとで変えられます）</small><input type="text" id="rn-new" data-act="tgtname" value="${esc(S.imp.rname||"")}" placeholder="例：フェーズ2" maxlength="40" style="height:34px;border:1px solid var(--line);border-radius:6px;padding:0 8px"></label>`:"")+`</div></div>`;
     }
-    if(p.issues.length||ip.missing)h+=`<div class="card"><h3><span>取り込まないもの</span><small>${p.skipped}件</small></h3>`+
+    const nw=newSummary(p);
+    if(nw.docs||nw.items)h+=`<div class="card" style="border-color:var(--jba)"><h3><span>新しく見つかったもの</span><small>シートにない</small></h3>`+
+      (nw.custs.length?`<div class="stat"><b style="color:var(--jba)">${nw.custs.length}</b><span>新しい顧客</span><small>${esc(nw.custs.join("・"))}</small></div>`:"")+
+      (nw.forms.length?`<div class="stat"><b style="color:var(--jba)">${nw.forms.length}</b><span>新しい様式</span><small>${esc(nw.forms.join("・"))}</small></div>`:"")+
+      (nw.docs?`<div class="stat"><b style="color:var(--jba)">${nw.docs}</b><span>新しい文書</span><small>商品${nw.docItems}行</small></div>`:"")+
+      (nw.items?`<div class="stat"><b style="color:var(--jba)">${nw.items}</b><span>今の文書に新しい商品</span><small>行番号がシートにない</small></div>`:"")+
+      `<label style="display:flex;gap:8px;align-items:center;padding:8px 10px;border-top:1px solid var(--line);font-size:13px"><input type="checkbox" data-act="addnew"${S.imp.addNew===false?"":" checked"}><span><b>進捗_AG-49 に行を追加してから取り込む</b><br><small style="color:var(--sub)">顧客ごとに、その顧客の最後の行の下（新しい顧客はいちばん下）に足します。A〜E列（顧客名・文書ID・様式ID・行番号・名称）を書きます</small></span></label></div>`;
+    if(p.issues.length||ip.missing)h+=`<div class="card"><h3><span>取り込まないもの</span><small>${p.skipped-(S.imp.addNew===false?0:nw.docs+nw.items)}件</small></h3>`+
       (ip.missing?`<div class="stat"><b style="color:var(--sub)">${ip.missing}</b><span>JSONに無いセル</span><small>前回の取込の値を残す</small></div>`:"")+
       (p.issues.length?`<div class="issues">${p.issues.map(x=>`<div><b>${esc(x.kind)}</b> ${esc(x.msg)}</div>`).join("")}</div>`:"")+`</div>`;
     if(pl)h+=`<div class="card"><h3><span>プレビュー（${S.imps.length?(ip.mode==="re"?"1つ前の取込との比較":"前回の取込との比較"):"最初の取込"}）</span></h3>
@@ -555,9 +562,56 @@ async function doClear(kind){
   }catch(e){S.err="クリアに失敗しました："+(e&&e.message||e)+"。「再読み込み」でシートの内容を確かめてください。";}
   S.busy--;render();
 }
+/* 新しく見つかったもののまとめ */
+function newSummary(p){
+  const custs=new Set(DOCS.map(d=>d.cust)),forms=new Set(DOCS.map(d=>d.cust+"\u0001"+d.form));
+  const nc=[...new Set(p.newDocs.map(x=>x.cust).filter(c=>!custs.has(c)))];
+  const nf=[...new Set(p.newDocs.filter(x=>x.form&&!forms.has(x.cust+"\u0001"+x.form)).map(x=>`${x.cust} 様式${x.form}`))];
+  return {custs:nc,forms:nf,docs:p.newDocs.length,docItems:p.newDocs.reduce((n,x)=>n+Math.max(1,x.items.length),0),items:p.newItems.length};
+}
+/* 進捗_AG-49 に新しい文書・商品の行を足す（行を挿入するので、下のメモ書きは下へずれる） */
+async function addRowsToSheet(p){
+  const num=v=>/^\d+$/.test(String(v))?Number(v):v;
+  const ins=[];let seq=0;
+  const byG={};p.newItems.forEach(x=>(byG[x.g]=byG[x.g]||[]).push(x));
+  Object.keys(byG).forEach(g=>{const d=DOCS[g];ins.push({after:Math.max(...d.rows),seq:seq++,rows:byG[g].sort((a,b)=>a.line-b.line).map(x=>["","","",x.line,x.name])});});
+  const lastRow=Math.max(Store.HEADER_ROWS-1,...DOCS.map(d=>Math.max(...d.rows)));
+  const byC={};p.newDocs.forEach(x=>(byC[x.cust]=byC[x.cust]||[]).push(x));
+  const known=Object.keys(byC).filter(c=>DOCS.some(d=>d.cust===c)),fresh=Object.keys(byC).filter(c=>!DOCS.some(d=>d.cust===c));
+  known.concat(fresh).forEach(cu=>{
+    const mine=DOCS.filter(d=>d.cust===cu),after=mine.length?Math.max(...mine.map(d=>Math.max(...d.rows))):lastRow;
+    const rows=[];
+    byC[cu].sort((a,b)=>(+a.form-+b.form)||String(a.form).localeCompare(String(b.form))||(+a.doc-+b.doc)||String(a.doc).localeCompare(String(b.doc))).forEach((nd,k)=>{
+      const its=nd.items.length?nd.items:[{line:"",name:""}];
+      its.forEach((it,i)=>rows.push([!mine.length&&k===0&&i===0?cu:"",i===0?num(nd.doc):"",i===0?num(nd.form):"",it.line,it.name]));});
+    ins.push({after,seq:seq++,rows});});
+  ins.sort((a,b)=>(b.after-a.after)||(b.seq-a.seq));
+  await Excel.run(async ctx=>{
+    const ws=ctx.workbook.worksheets.getItem(SH.prog);
+    ins.forEach(x=>{const n=x.rows.length;ws.getRange(`${x.after+2}:${x.after+1+n}`).insert("Down");
+      ws.getRangeByIndexes(x.after+1,0,n,5).values=x.rows;ws.getRangeByIndexes(x.after+1,5,n,6).format.fill.clear();});
+    await ctx.sync();
+  });
+  return newSummary(p);
+}
 async function doImport(){
   if(needUser())return;
-  const ip=impPlan();if(!ip||ip.mode==="old")return;
+  let ip=impPlan();if(!ip||ip.mode==="old")return;
+  // 新しい文書・商品があれば、先にシートへ行を足して読み直す
+  let added=null;
+  if(S.imp.addNew!==false&&(S.imp.p.newDocs.length||S.imp.p.newItems.length)){
+    const nameEl0=document.getElementById("rn-new");if(nameEl0)S.imp.rname=nameEl0.value.trim();
+    S.busy++;render();
+    try{
+      added=await addRowsToSheet(S.imp.p);
+      const keep=S.imp,raw=await Store.loadAll();apply(raw);
+      keep.p=Store.parseImport(keep.text,S.model);S.imp=keep;
+      await (chain=chain.then(()=>Excel.run(async ctx=>{Store.writeRows(ctx.workbook.worksheets.getItem(SH.op),S.pos.opNext,[opRow({screen:"進捗",op:"シートに追加",count:added.docs+added.items,
+        note:`新しい文書${added.docs}件（顧客${added.custs.length}・様式${added.forms.length}）・今の文書に商品${added.items}行${added.custs.length?" ・ 顧客："+added.custs.join("・"):""}`})],Store.HEAD.op.length);S.pos.opNext++;await ctx.sync();})));
+    }catch(e){S.busy--;S.err="シートに行を追加できませんでした："+(e&&e.message||e)+"。「再読み込み」でシートを確かめてください。";render();return;}
+    S.busy--;
+    ip=impPlan();if(!ip||ip.mode==="old"){render();return;}
+  }
   const last=lastImp(),now=nowText(),p=S.imp.p;
   const nameEl=document.getElementById("rn-new");if(nameEl)S.imp.rname=nameEl.value.trim();
   const undoLinks=S.links.map(l=>Object.assign({},l)),undoImps=S.imps.slice(),undoMeta=S.rmeta.slice(),undoBugs=S.bugs.map(b=>[b,b.status]);
@@ -578,7 +632,7 @@ async function doImport(){
   if(ip.mode==="re")S.imps[S.imps.length-1]=imp;else S.imps.push(imp);
   if(newRound)S.rmeta.push({no:roundNo,name:rname,at:now,by:S.user});
   rebuildRounds();bugAutoDone();bugReopen();
-  S.busy++;S.view="result";S.lastResult=Object.assign(pl,{newRound,toPlanned,mode:ip.mode});S.hround=null;render();
+  S.busy++;S.view="result";S.lastResult=Object.assign(pl,{newRound,toPlanned,mode:ip.mode,added});S.hround=null;render();
   try{
     await (chain=chain.then(()=>Excel.run(async ctx=>{
       const wss=ctx.workbook.worksheets,H=Store.HEAD;
@@ -621,6 +675,7 @@ function vResult(){
   const p=S.lastResult; if(!p)return vProgress();
   const blk=(color,n,t,d,btn,act)=>`<div class="card" style="border-color:${color}"><div class="stat" style="border-top:none"><b style="color:${color}">${n}</b><span><b>${t}</b><br><small>${d}</small></span></div>${btn?`<div style="padding:0 10px 10px"><button class="btn" style="width:100%;border-color:${color};color:${color}" data-act="tab" data-v="${act}">${btn}</button></div>`:""}</div>`;
   return `<div class="body">${head(`${p.mode==="re"?"再反映しました":p.newRound?"新しい回次を作りました":p.toPlanned?"次の回次に進みました":"取り込みました"}：${rlabel(cur())}`,`${esc(cur().at)} ・ 取込番号${lastImp().seq} ・ 変化 ${p.chg}件`,"history")}<div class="sec">
+   ${p.added?`<div class="msg" style="margin:0">シートに追加しました：新しい文書 ${p.added.docs}件${p.added.custs.length?`（新しい顧客 ${esc(p.added.custs.join("・"))}）`:""}・今の文書に商品 ${p.added.items}行</div>`:""}
    ${blk("var(--done)",p.done.length,"⑥ 完了（対応済み → OK）","該当のバグ×セルを完了にしました。全セル完了のバグは完了扱いになります。","バグ対応タブ（完了）を見る","bugsdone")}
    ${blk("var(--recur)",p.recur.length,"再発（対応済み → NG）","もう一度対応が必要です。","バグ対応タブ（再発）で見る","bugsrecur")}
    ${blk("var(--wait)",p.left.length,"要確認（対応していないのにOK）","バグは未対応のまま、判定はOKになったセル。","バグ対応タブ（要確認）で確認","bugs7")}
@@ -909,6 +964,7 @@ pane.addEventListener("change",e=>{
   if(a==="cust"){S.cust=t.value;render();}
   else if(a==="tgt"){if(S.imp){const el=document.getElementById("rn-new");if(el)S.imp.rname=el.value;S.imp.target=t.value;render();}}
   else if(a==="tgtname"){if(S.imp)S.imp.rname=t.value;}
+  else if(a==="addnew"){if(S.imp){S.imp.addNew=t.checked;render();}}
   else if(a==="impfile"){readImportFile(t.files&&t.files[0]);}
   else if(a==="bf"){S.bf[t.dataset.k]=t.value;if(t.dataset.k==="cust")S.bf.form="";S.bsel.clear();render();}
   else if(a==="af"){S.af[t.dataset.k]=t.value;if(t.dataset.k==="cust")S.af.form="";render();}
