@@ -4,7 +4,7 @@
  * ============================================================ */
 (function(){
 "use strict";
-const APP_VERSION="rev_20261211_i";
+const APP_VERSION="rev_20261211_j";
 const COMMON_BASE="https://ymatsuda-cmyk.github.io/tools/addin/common";
 const {STEPS,SH,str,nowText,dayText}=Store;
 let DOCS=[],OWNERS=[];
@@ -236,15 +236,33 @@ function progChanges(all){
 const cellKeys=ids=>ids.map(id=>Store.keyText(Store.keyOfCell(S.model,cellBy(id)))).join(";");
 function opRow(m){return [nowText(),S.user,m.screen||"",m.op||"",m.bug==null?"":m.bug,m.from==null?"":m.from,m.to==null?"":m.to,m.count==null?(m.cells||[]).length:m.count,cellKeys(m.cells||[]),cur().no||"",m.note||""];}
 function linkRows(){return S.links.concat(S.orphans).map(linkToRow);}
-function writeCommon(ctx,m,allProg){
+/* セルのコメント：NG のセルだけに「結果 ／ 正解」。数が多いと遅いので NG に絞る */
+function commentMap(x){const map={};S.cells.forEach(c=>{if((x.v||{})[c.id]!=="NG")return;const d=(x.d||{})[c.id]||{};if(d.res||d.ans)map[c.r+","+c.c]=`結果 ${d.res||"—"} ／ 正解 ${d.ans||"—"}`;});return map;}
+async function writeComments(x){
+  try{return await Excel.run(async ctx=>Store.rewriteComments(ctx,ctx.workbook.worksheets.getItem(SH.prog),commentMap(x),Math.max(...S.cells.map(c=>c.r))));}catch(e){return false;}
+}
+/* 判定列をまとめて書くための表（全部書き直すとき） */
+function progBlock(){
+  const rows=S.cells.map(c=>c.r);DOCS.forEach(d=>d.rows.forEach(r=>rows.push(r)));
+  const r0=Math.min(...rows),r1=Math.max(...rows),w=Store.COL.last-Store.COL.first+1;
+  const matrix=[];for(let r=r0;r<=r1;r++){const a=[];for(let j=0;j<w;j++)a.push("");matrix.push(a);}
+  const fills={},reds=[];
+  S.cells.forEach(c=>{const d=displayOf(c.id);matrix[c.r-r0][c.c-Store.COL.first]=d.text;S.shown[c.id]=d;
+    const ad=Store.A1(c.r,c.c);if(d.fill)(fills[d.fill]=fills[d.fill]||[]).push(ad);if(d.red)reds.push(ad);});
+  S.strays=[];
+  return {r0,matrix,fills,reds};
+}
+async function writeCommon(ctx,m,allProg){
   const wss=ctx.workbook.worksheets;
   // 割当（全体を書き直す）
   const lws=wss.getItem(SH.link),rows=linkRows(),n=Store.HEAD.link.length;
   Store.writeRows(lws,1,rows,n);
   if(S.pos.linkCount>rows.length)Store.clearRows(lws,1+rows.length,S.pos.linkCount-rows.length,n);
   S.pos.linkCount=rows.length;
-  // 進捗_AG-49（変わったセルだけ）
-  Store.writeProg(wss.getItem(SH.prog),progChanges(allProg));
+  await ctx.sync();
+  // 進捗_AG-49（全部のときはまとめて、ふだんは変わったセルだけ）
+  if(allProg&&S.cells.length){const b=progBlock();await Store.writeProgBlock(ctx,wss.getItem(SH.prog),b.r0,b.matrix,b.fills,b.reds);}
+  else Store.writeProg(wss.getItem(SH.prog),progChanges(false));
   // バグ（起票・状況）
   const bws=wss.getItem(SH.bug),today=dayText();
   S.bugs.forEach(b=>{
@@ -259,7 +277,7 @@ let chain=Promise.resolve();
 function commit(m,extra){
   if(!S.user){S.pick=true;render();}
   S.busy++;render();
-  chain=chain.then(()=>Excel.run(async ctx=>{if(extra)extra(ctx);writeCommon(ctx,m,false);await ctx.sync();}))
+  chain=chain.then(()=>Excel.run(async ctx=>{if(extra)extra(ctx);await writeCommon(ctx,m,false);await ctx.sync();}))
     .catch(e=>{S.err="シートへの書き込みに失敗しました："+(e&&e.message||e)+"。「再読み込み」でシートの内容に戻してください。";})
     .then(()=>{S.busy--;render();});
   return chain;
@@ -447,14 +465,6 @@ function vImport(){
     <small style="color:var(--sub)">進捗タブの「更新」は、この宛先の <code>${API_PATH.split("?")[0]}</code>（今の状態）を読み、今の回次に反映します。</small>
     <div style="display:flex;gap:6px"><input type="text" id="api-base" value="${esc(apiBase())}" placeholder="${API_DEFAULT}" style="flex:1;min-width:0;height:32px;border:1px solid var(--line);border-radius:6px;padding:0 8px"><button class="btn" data-act="apisave">保存</button></div>
     <button class="btn" data-act="apitest">接続を確かめる（読み込むだけ）</button></div>`);
-  const plans=planned();
-  const rrow=(x,isPlan)=>S.rename===x.no?`<div style="display:flex;gap:6px;align-items:center;padding:8px 10px;border-top:1px solid var(--line)"><b style="font-size:13px">回次${x.no}</b><input type="text" id="rn-input" value="${esc(x.name)}" placeholder="例：フェーズ2" maxlength="40" style="flex:1;min-width:0;height:32px;border:1px solid var(--line);border-radius:6px;padding:0 8px"><button class="btn" data-act="rnsave" data-k="${x.no}">保存</button><button class="btn" data-act="rncancel">やめる</button></div>`
-    :`<div class="stat"><b style="font-size:13px;width:auto;min-width:52px">${rlabel(x)}</b><span>${isPlan?`<span style="color:var(--jba)">予定</span>`:`取込${x.n}回 ・ 最新 ${tsLong(x.ts)}`}</span><button class="ib" data-act="rname" data-k="${x.no}" aria-label="回次${x.no}の名前を変える" title="名前を変える" style="width:28px;height:28px">✎</button>${isPlan?`<button class="ib" data-act="rdel" data-k="${x.no}" aria-label="回次${x.no}（予定）を消す" title="予定の回次を消す" style="width:28px;height:28px">✕</button>`:""}</div>`;
-  h+=`<div class="card"><h3><span>回次</span><small>✎ で名前を変更・後続の回次を予定として追加</small></h3>`+
-    plans.slice().reverse().map(x=>rrow(x,true)).join("")+
-    (S.rounds.length?S.rounds.slice().reverse().map(x=>rrow(x,false)).join(""):(plans.length?"":`<div class="empty">まだありません</div>`))+
-    (S.radd?`<div style="display:flex;gap:6px;align-items:center;padding:8px 10px;border-top:1px solid var(--line)"><b style="font-size:13px">回次${nextRoundNo()}</b><input type="text" id="ra-input" placeholder="例：フェーズ3" maxlength="40" style="flex:1;min-width:0;height:32px;border:1px solid var(--line);border-radius:6px;padding:0 8px"><button class="btn" data-act="raddsave">追加</button><button class="btn" data-act="raddcancel">やめる</button></div>`
-      :`<div style="padding:8px 10px;border-top:1px solid var(--line)"><button class="btn" data-act="radd" style="width:100%">＋ 後続の回次を追加（回次${nextRoundNo()}）</button></div>`)+`</div>`;
   const ni=S.imps.length;
   h+=acc("clear","クリア","押すと開きます",`<div style="padding:8px 10px;display:flex;flex-direction:column;gap:6px">
     <small style="color:var(--sub)">取り込みのクリア</small>
@@ -463,6 +473,14 @@ function vImport(){
     <small style="color:var(--sub);margin-top:4px">履歴のクリア</small>
     <button class="btn" data-act="clr" data-k="all" style="color:var(--recur);border-color:var(--recur)">すべて初期化</button></div>`);
   return h+`</div></div>`;
+}
+/* 回次の名前の管理（履歴タブの「回次」欄）：取込のある回次・予定の回次の名前を変える、予定を足す・消す */
+function rnEdit(x){return `<div style="display:flex;gap:6px;align-items:center;padding:8px 10px;border-top:1px solid var(--line)"><b style="font-size:13px">回次${x.no}</b><input type="text" id="rn-input" value="${esc(x.name)}" placeholder="例：フェーズ2" maxlength="40" style="flex:1;min-width:0;height:32px;border:1px solid var(--line);border-radius:6px;padding:0 8px"><button class="btn" data-act="rnsave" data-k="${x.no}">保存</button><button class="btn" data-act="rncancel">やめる</button></div>`;}
+const rnBtn=x=>`<button class="ib" data-act="rname" data-k="${x.no}" aria-label="回次${x.no}の名前を変える" title="名前を変える" style="width:28px;height:28px;flex:0 0 28px">✎</button>`;
+function plannedRows(){
+  return planned().map(x=>S.rename===x.no?rnEdit(x):`<div class="row" style="cursor:default;background:none"><div class="x"><span><b>${rlabel(x)}</b> <span style="color:var(--jba);font-size:11px">予定</span></span><small>まだ取り込んでいない回次</small></div>${rnBtn(x)}<button class="ib" data-act="rdel" data-k="${x.no}" aria-label="回次${x.no}（予定）を消す" title="予定の回次を消す" style="width:28px;height:28px;flex:0 0 28px">✕</button></div>`).join("")+
+    (S.radd?`<div style="display:flex;gap:6px;align-items:center;padding:8px 10px;border-top:1px solid var(--line)"><b style="font-size:13px">回次${nextRoundNo()}</b><input type="text" id="ra-input" placeholder="例：フェーズ3" maxlength="40" style="flex:1;min-width:0;height:32px;border:1px solid var(--line);border-radius:6px;padding:0 8px"><button class="btn" data-act="raddsave">追加</button><button class="btn" data-act="raddcancel">やめる</button></div>`
+      :`<div style="padding:8px 10px;border-top:1px solid var(--line)"><button class="btn" data-act="radd" style="width:100%">＋ この先の回次を追加（回次${nextRoundNo()}）</button></div>`);
 }
 /* 後続の回次を予定として追加・予定の回次を消す */
 function addRound(){
@@ -534,7 +552,7 @@ async function doClear(kind){
     rebuildRounds();bugReopen();note=`取込番号${l.seq}（回次${l.round}・${l.ts||"移行"}）を取り消し${dropRound?`。回次${dropRound}は予定に戻った`:""}`;
   }else{S.imps=[];if(kind==="all")S.rmeta=[];S.rounds=[];note=kind==="all"?"すべて初期化":`回次${nRounds}件・取込${nImps}件を消去`;}
   if(kind==="all"){S.links=[];S.orphans=[];}
-  S.confirm=null;S.busy++;S.view="history";render();
+  S.confirm=null;S.acc.clear=false;S.busy++;S.view="history";render();
   try{
     await (chain=chain.then(()=>Excel.run(async ctx=>{
       const wss=ctx.workbook.worksheets,H=Store.HEAD;
@@ -552,12 +570,10 @@ async function doClear(kind){
         Store.clearRows(wss.getItem(SH.op),1,Math.max(0,S.pos.opNext-1),H.op.length);S.pos.opNext=1;
         const lv=S.logVals||[];Store.clearRows(wss.getItem(SH.log),1,Math.max(0,lv.length-1),H.log.length);S.logVals=[lv[0]||H.log];
       }
-      writeCommon(ctx,{screen:"JSON取込",op:CLR[kind].t,count:kind==="last"?S.cells.length:nImps,note},true);
+      await writeCommon(ctx,{screen:"JSON取込",op:CLR[kind].t,count:kind==="last"?S.cells.length:nImps,note},true);
       await ctx.sync();
-      const nr=cur(),map={};
-      S.cells.forEach(c=>{const d=(nr.d||{})[c.id]||{};if(d.res||d.ans)map[c.r+","+c.c]=`結果 ${d.res||"—"} ／ 正解 ${d.ans||"—"}`;});
-      await Store.rewriteComments(ctx,wss.getItem(SH.prog),map,Math.max(...S.cells.map(c=>c.r)));
     })));
+    await (chain=chain.then(()=>writeComments(cur())));
     toast(`${CLR[kind].t}：完了しました`);
   }catch(e){S.err="クリアに失敗しました："+(e&&e.message||e)+"。「再読み込み」でシートの内容を確かめてください。";}
   S.busy--;render();
@@ -640,8 +656,8 @@ async function doImport(){
       const jws=wss.getItem(SH.judge),jn=H.judge.length;
       const rows=S.cells.map(c=>{const k=Store.keyOfCell(S.model,c).split("\u0001"),d=imp.d[c.id]||{};return [seq,k[0],k[1],k[2],k[3],k[4],imp.v[c.id]||"",d.res||"",d.ans||"",d.name||"",d.model||""];});
       let start=S.pos.judgeNext;
-      if(ip.mode==="re"&&S.pos.judgeStart[seq]!==undefined){start=S.pos.judgeStart[seq];const oldEnd=S.pos.judgeNext;Store.writeRows(jws,start,rows,jn);if(start+rows.length<oldEnd)Store.clearRows(jws,start+rows.length,oldEnd-start-rows.length,jn);}
-      else Store.writeRows(jws,start,rows,jn);
+      if(ip.mode==="re"&&S.pos.judgeStart[seq]!==undefined){start=S.pos.judgeStart[seq];const oldEnd=S.pos.judgeNext;await Store.writeRowsChunked(ctx,jws,start,rows,jn);if(start+rows.length<oldEnd)Store.clearRows(jws,start+rows.length,oldEnd-start-rows.length,jn);}
+      else await Store.writeRowsChunked(ctx,jws,start,rows,jn);
       S.pos.judgeStart[seq]=start;S.pos.judgeNext=start+rows.length;
       // 取込
       const iws=wss.getItem(SH.imp),ir=S.pos.impRow[seq]!==undefined?S.pos.impRow[seq]:S.pos.impNext++;S.pos.impRow[seq]=ir;
@@ -655,15 +671,13 @@ async function doImport(){
       const lrow=[day,S.cells.length,ok,ng,none,flip];lv[lr]=lrow;
       Store.writeRows(lws,lr,[lrow],6);
       lws.getRangeByIndexes(lr,1,1,5).numberFormat=[["0","0","0","0","0"]];lws.getRangeByIndexes(lr,1,1,5).values=[lrow.slice(1)];
-      writeCommon(ctx,{screen:"進捗",op:ip.mode==="re"?"JSON再反映":newRound?"JSON取込（新しい回次）":toPlanned?"JSON取込（予定の回次へ）":"JSON取込",count:S.cells.length-ip.missing,
+      await writeCommon(ctx,{screen:"進捗",op:ip.mode==="re"?"JSON再反映":newRound?"JSON取込（新しい回次）":toPlanned?"JSON取込（予定の回次へ）":"JSON取込",count:S.cells.length-ip.missing,
         note:`回次${roundNo}${rname?" "+rname:""}・取込番号${seq} ・ ${imp.file} ・ 更新日時 ${imp.ts} ・ 完了${imp.res.done} 再発${imp.res.recur} 要確認${imp.res.left} 新しいNG${imp.res.newng} ・ 取り込まなかった${p.skipped}件`},true);
       await ctx.sync();
-      // コメント：最新の取込の結果／正解
-      const map={};S.cells.forEach(c=>{const d=imp.d[c.id]||{};if(d.res||d.ans)map[c.r+","+c.c]=`結果 ${d.res||"—"} ／ 正解 ${d.ans||"—"}`;});
-      const okc=await Store.rewriteComments(ctx,wss.getItem(SH.prog),map,Math.max(...S.cells.map(c=>c.r)));
-      if(!okc)S.lastResult.noComment=true;
     })));
     S.imp=null;
+    // コメント（NG のセルだけ、結果／正解）は別に書く。失敗しても取込は済んでいる
+    await (chain=chain.then(()=>writeComments(imp)).then(ok=>{if(!ok)S.lastResult.noComment=true;}));
   }catch(e){
     S.links=undoLinks;S.imps=undoImps;S.rmeta=undoMeta;rebuildRounds();undoBugs.forEach(([b,st])=>b.status=st);
     S.err="取り込みに失敗しました："+(e&&e.message||e)+"。「再読み込み」でシートの内容を確かめてから、もう一度取り込んでください。";S.view="import";
@@ -776,7 +790,7 @@ function roundDiff(i){
 function vHistory(){
   const n=S.rounds.length,all=S.cells.length;
   const ibar=`<div class="round"><div class="r"><small>回次</small>${n?`<b>${rlabel(cur())}（最新）</b><small>更新日時 ${tsLong(cur().ts)} ・ この回次の取込 ${cur().n}回</small>`:`<b>まだありません</b><small>判定結果のJSONを取り込んでください</small>`}</div><button class="btn j" data-act="tab" data-v="import">JSON取込</button></div>`;
-  if(!n)return head("履歴","回次ごとの判定結果")+ibar+`<div class="body"><div class="empty">まだ回次がありません。「JSON取込」で判定結果を取り込んでください。</div></div>`;
+  if(!n)return head("履歴","回次ごとの判定結果")+ibar+`<div class="body"><div class="sec"><div class="card"><h3><span>回次</span><small>この先の回次も名前を付けて管理できます</small></h3><div class="empty">まだ取り込んだ回次がありません。「JSON取込」で判定結果を取り込んでください。</div>${plannedRows()}</div></div></div>`;
   if(S.hround==null||S.hround>=n)S.hround=n-1;
   const i=S.hround,r=S.rounds[i],p=i>0?S.rounds[i-1].v:null,d=roundDiff(i);
   const tabs=`<div class="rtabs" role="tablist"><button role="tab" aria-selected="${S.htab==="round"}" data-act="htab" data-k="round">回次別</button><button role="tab" aria-selected="${S.htab==="step"}" data-act="htab" data-k="step">工程別</button></div>`;
@@ -785,8 +799,9 @@ function vHistory(){
   const stepVal=(k,ri)=>{const cs=S.cells.filter(c=>c.step===k),v=S.rounds[ri].v;const ng=cs.filter(c=>v[c.id]==="NG").length,ok=cs.filter(c=>v[c.id]==="OK").length;return {ng,ok,all:cs.length,rate:Math.round(ok/cs.length*100)};};
   const valCell=(v,ch,tip,hasPrev)=>{const cls=v==="OK"?"c-ok":v==="NG"?"c-ng":"";return `<td><span class="cell ${cls}" tabindex="0" style="display:block;padding:4px 0;cursor:default;${ch?"box-shadow:inset 0 0 0 2px #7c3aed":""}" data-tip="${esc(tip)}">${ch?"●":hasPrev?"<span style='color:var(--sub);font-weight:400'>＝</span>":""}${v||"未"}</span></td>`;};
   if(S.htab==="round"){
-    h+=`<div class="card"><h3><span>回次</span><small>押すと下に結果</small></h3>`+S.rounds.map((x,k)=>{const dd=roundDiff(k),rate=Math.round((dd.ok+dd.ng)/all*100);
-      return `<button class="row${k===i?" on":""}" data-act="hpick" data-i="${k}" style="width:100%;border:none;border-top:1px solid var(--line);background:${k===i?"":"none"};color:inherit;text-align:left;font:inherit"><div class="x"><span><b>${rlabel(x)}</b>${k===n-1?"（最新）":""} ・ ${tsLong(x.ts)}${x.re?` ・ 再反映${x.re}回`:""}${x.same?` ・ <b style="color:var(--sub)">＝前回と同じ</b>`:""}</span><small>OK ${dd.ok}・NG ${dd.ng}・未 ${dd.none}${k?` ・ 変化 ${dd.chg}`:""}</small></div><span style="width:64px"><span class="bar" style="display:flex"><span style="width:${dd.ok/all*100}%;background:var(--done)"></span><span style="width:${dd.ng/all*100}%;background:var(--ng)"></span></span><small style="color:var(--sub)">${rate}%</small></span></button>`;}).join("")+`</div>`;
+    h+=`<div class="card"><h3><span>回次</span><small>押すと下に結果・✎ で名前</small></h3>`+S.rounds.map((x,k)=>{const dd=roundDiff(k),rate=Math.round((dd.ok+dd.ng)/all*100);
+      if(S.rename===x.no)return rnEdit(x);
+      return `<div class="row${k===i?" on":""}" style="padding:0;gap:0"><button data-act="hpick" data-i="${k}" style="flex:1;min-width:0;display:flex;gap:8px;align-items:center;padding:8px 4px 8px 10px;border:none;background:none;color:inherit;text-align:left;font:inherit;cursor:pointer"><div class="x"><span><b>${rlabel(x)}</b>${k===n-1?"（最新）":""} ・ ${tsLong(x.ts)}${x.re?` ・ 再反映${x.re}回`:""}${x.same?` ・ <b style="color:var(--sub)">＝前回と同じ</b>`:""}</span><small>OK ${dd.ok}・NG ${dd.ng}・未 ${dd.none}${k?` ・ 変化 ${dd.chg}`:""}</small></div><span style="width:64px"><span class="bar" style="display:flex"><span style="width:${dd.ok/all*100}%;background:var(--done)"></span><span style="width:${dd.ng/all*100}%;background:var(--ng)"></span></span><small style="color:var(--sub)">${rate}%</small></span></button><span style="padding-right:8px">${rnBtn(x)}</span></div>`;}).join("")+plannedRows()+`</div>`;
     const res=r.res;
     h+=acc("hres",`${rlabel(r)}の結果`,`NG→OK ${d.toOk} ・ →NG ${d.toNg}`,""+
      `<div class="stat"><b style="color:var(--done)">${d.toOk}</b><span>NG → OK</span><small>前の回次から</small></div>`+
@@ -889,7 +904,7 @@ pane.addEventListener("click",e=>{
   if(a==="setuser"){S.user=t.dataset.k;lsSet(LS_USER,S.user);S.pick=false;render();return;}
   if(a==="closepick"){if(e.target.closest("[data-stop]")&&t.classList.contains("sheet"))return;S.pick=false;render();return;}
   if(a==="errclose"){S.err="";render();return;}
-  if(a==="tab"){const v=t.dataset.v;
+  if(a==="tab"){const v=t.dataset.v;if(v==="import"){S.acc.clear=false;S.acc.api=false;}
     if(v==="bugs7"){S.view="bugs";S.btab="left";}else if(v==="bugsrecur"){S.view="bugs";S.btab="recur";}else if(v==="bugsdone"){S.view="bugs";S.btab="done";}else if(v==="bugs"){S.view="bugs";if(e.target.closest(".tabbar"))S.btab=S.btab||"open";else S.btab="open";}else S.view=v;render();return;}
   if(a==="cmp"){S.cmp=!S.cmp;render();return;}
   if(a==="pf"){S.pf=t.dataset.k;if(S.pf!=="ng")S.pfng="all";render();return;}

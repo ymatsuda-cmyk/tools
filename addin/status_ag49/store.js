@@ -231,6 +231,26 @@
     rg.numberFormat = rows.map(() => { const a = []; for (let j = 0; j < ncol; j++) a.push("@"); return a; });
     rg.values = rows.map(r => { const a = []; for (let j = 0; j < ncol; j++) a.push(r[j] === undefined || r[j] === null ? "" : String(r[j])); return a; });
   }
+  /* 行が多いときは分けて書き、そのつど sync する（Excel Online のタイムアウト対策） */
+  async function writeRowsChunked(ctx, ws, r0, rows, ncol, size) {
+    size = size || 200;
+    for (let i = 0; i < rows.length; i += size) { writeRows(ws, r0 + i, rows.slice(i, i + size), ncol); await ctx.sync(); }
+  }
+  /* 進捗_AG-49 の判定列（F〜K）をまとめて書く：値は1回、色は色ごとに複数セルをまとめて（RangeAreas） */
+  async function writeProgBlock(ctx, ws, r0, matrix, fills, reds) {
+    const n = matrix.length; if (!n) return;
+    const blk = ws.getRangeByIndexes(r0, COL.first, n, COL.last - COL.first + 1);
+    blk.values = matrix; blk.format.fill.clear(); blk.format.font.color = "#000000"; blk.format.font.bold = false;
+    await ctx.sync();
+    const multi = typeof Office !== "undefined" && Office.context && Office.context.requirements && Office.context.requirements.isSetSupported("ExcelApi", "1.9") && ws.getRanges;
+    const apply = (addrs, fn) => {
+      if (multi) { for (let i = 0; i < addrs.length; i += 150) fn(ws.getRanges(addrs.slice(i, i + 150).join(","))); }
+      else addrs.forEach(a => fn(ws.getRange(a)));
+    };
+    Object.keys(fills).forEach(color => apply(fills[color], r => { r.format.fill.color = color; }));
+    apply(reds, r => { r.format.font.color = "#C00000"; r.format.font.bold = true; });
+    await ctx.sync();
+  }
   function clearRows(ws, r0, n, ncol) { if (n > 0) ws.getRangeByIndexes(r0, 0, n, ncol).clear("Contents"); }
   function addHiddenSheet(ctx, key) {
     const ws = ctx.workbook.worksheets.add(SH[key]);
@@ -263,8 +283,11 @@
         c.delete();
       });
       await ctx.sync();
-      Object.keys(want).forEach(k => { const [r, c] = k.split(",").map(Number); cs.add(SH.prog + "!" + A1(r, c), want[k]); });
-      await ctx.sync();
+      const ks = Object.keys(want);
+      for (let i = 0; i < ks.length; i += 40) {
+        ks.slice(i, i + 40).forEach(k => { const [r, c] = k.split(",").map(Number); cs.add(SH.prog + "!" + A1(r, c), want[k]); });
+        await ctx.sync();
+      }
       return true;
     } catch (e) { return false; }
   }
@@ -273,6 +296,6 @@
     SH, HEAD, STEPS, OLD, HEADER_ROWS, BUG_HEADER_ROWS, FILL, COL, hasLineCol, needsLineCol,
     str, nowText, dayText, serialToDay, parseIds, parseCell, stepByK, stepByLabel, A1,
     buildModel, keyOfCell, keyFromParts, keyText, keyIndex, parseImport, judgeOf,
-    loadAll, writeRows, clearRows, addHiddenSheet, writeProg, rewriteComments,
+    loadAll, writeRows, writeRowsChunked, writeProgBlock, clearRows, addHiddenSheet, writeProg, rewriteComments,
   };
 });
