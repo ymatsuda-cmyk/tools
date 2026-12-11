@@ -4,7 +4,7 @@
  * ============================================================ */
 (function(){
 "use strict";
-const APP_VERSION="rev_20261211_z";
+const APP_VERSION="rev_20261211_za";
 const COMMON_BASE="https://ymatsuda-cmyk.github.io/tools/addin/common";
 const {STEPS,SH,str,nowText,dayText}=Store;
 let DOCS=[],OWNERS=[];
@@ -137,6 +137,8 @@ function apply(raw){
   S.cust2=readCust(V.cust||[]);
   const model=Store.buildModel(V.prog||[]);
   S.model=model;DOCS=model.docs;S.cells=model.cells;
+  /* 文書メモ：進捗_AG-49 の L列（備考）、文書の先頭行 */
+  S.memo={};{const pv=V.prog||[];DOCS.forEach((d,g)=>{const t=str((pv[d.firstRow]||[])[11]);if(t)S.memo[g]=t;});}
   const kidx=Store.keyIndex(model);S.kidx=kidx;
   // バグ
   const bv=V.bug||[];S.bugs=readBugs(bv);
@@ -342,7 +344,7 @@ function render(){
   const keep=same?[...pane.querySelectorAll(".body,.blist,.sheet>div")].map(el=>el.scrollTop):[];
   render.key=key;
   const err=S.err?`<div class="msg err" role="alert" style="margin:6px 12px">${esc(S.err)} <button class="btn" data-act="errclose" style="height:26px;margin-left:6px">閉じる</button></div>`:"";
-  pane.innerHTML=(S.busy?`<div class="busy" aria-label="保存中"></div>`:"")+h+err+`<nav class="tabbar">${tab("history","履歴")}${tab("progress","進捗")}${tab("assign","割り当て",un)}${tab("bugs","バグ対応",open)}</nav>`+(S.asheet?vAsheet():"")+(S.pick?vPick():"")+(S.sum?vSummary():"")+(S.stepbar?vStepBar():"")+(S.confirm?vConfirm():"")+(S.toast?`<div class="toast" role="status" style="display:flex;gap:8px;align-items:center"><span style="flex:1">${esc(S.toast)}</span>${S.toastUndo&&S.undo?`<button data-act="undo" style="background:none;border:1px solid #fff6;color:#fff;border-radius:6px;padding:4px 10px;font:inherit;cursor:pointer">元に戻す</button>`:""}</div>`:"");
+  pane.innerHTML=(S.busy?`<div class="busy" aria-label="保存中"></div>`:"")+h+err+`<nav class="tabbar">${tab("history","履歴")}${tab("progress","進捗")}${tab("assign","割り当て",un)}${tab("bugs","バグ対応",open)}</nav>`+(S.asheet?vAsheet():"")+(S.pick?vPick():"")+(S.sum?vSummary():"")+(S.stepbar?vStepBar():"")+(S.memoEdit!=null?vMemo():"")+(S.confirm?vConfirm():"")+(S.toast?`<div class="toast" role="status" style="display:flex;gap:8px;align-items:center"><span style="flex:1">${esc(S.toast)}</span>${S.toastUndo&&S.undo?`<button data-act="undo" style="background:none;border:1px solid #fff6;color:#fff;border-radius:6px;padding:4px 10px;font:inherit;cursor:pointer">元に戻す</button>`:""}</div>`:"");
   stickyTops();
   if(same)pane.querySelectorAll(".body,.blist,.sheet>div").forEach((el,i)=>{if(keep[i]!=null)el.scrollTop=keep[i];});
 }
@@ -388,11 +390,11 @@ function grid(o){
         if(d.cust!==cu||d.form!==fm)return;
         const ids=S.cells.filter(c=>c.g===gi&&cols.some(s=>s.k===c.step)).map(c=>c.id);
         if(!ids.some(o.hit))return;
-        fpart+=`<tr class="dc"><th class="nm" scope="row" data-act="gorow" data-r="${d.firstRow}" style="cursor:pointer" title="Excelの該当行へ移動">文書${esc(d.doc)}<small style="color:var(--sub);font-weight:400"> ・ ${d.items.length}商品</small></th>${cols.map(s=>s.doc?o.td(`${d.key}-${s.k}`):"<td></td>").join("")}</tr>`;
+        fpart+=`<tr class="dc"><th class="nm" scope="row" data-act="gorow" data-r="${d.firstRow}" data-memo="${gi}" style="cursor:pointer" title="Excelの該当行へ移動（右クリックでメモ）">文書${esc(d.doc)}${memoMark(gi)}<small style="color:var(--sub);font-weight:400"> ・ ${d.items.length}商品</small></th>${cols.map(s=>s.doc?o.td(`${d.key}-${s.k}`):"<td></td>").join("")}</tr>`;
         const itemCols=cols.filter(s=>!s.doc);
         if(itemCols.length)d.items.forEach((it,ii)=>{
           if(!o.allItems&&!itemCols.some(s=>o.hit(`${d.key}-${s.k}${ii}`)))return;
-          fpart+=`<tr class="it"><th class="nm" scope="row" data-act="gorow" data-r="${d.rows[ii]}" style="cursor:pointer" title="${esc(it)}（クリックでExcelの該当行へ）">${esc(it)}</th>${cols.map(s=>s.doc?"<td></td>":o.td(`${d.key}-${s.k}${ii}`)).join("")}</tr>`;
+          fpart+=`<tr class="it"><th class="nm" scope="row" data-act="gorow" data-r="${d.rows[ii]}" data-memo="${gi}" style="cursor:pointer" title="${esc(it)}（クリックでExcelの該当行へ）">${esc(it)}</th>${cols.map(s=>s.doc?"<td></td>":o.td(`${d.key}-${s.k}${ii}`)).join("")}</tr>`;
         });
       });
       if(fpart)cpart+=`<tr class="fm"><th${o.rate?"":` colspan="${cols.length+1}"`}>様式${fm}</th>${o.rate?cols.map(s=>rt(s,d=>d.cust===cu&&d.form===fm,"var(--recur)")).join(""):""}</tr>`+fpart;
@@ -409,6 +411,13 @@ function stepChips(set){
 /* 進捗に出す顧客：シェア表にあって上位N社の外のものだけ隠す（表にない顧客は出す） */
 function custVisible(cu){const s=shareOf(cu);return !s||s.c.on;}
 /* 顧客の表示名：順位 顧客名（シェア率） */
+/* 文書メモ：印（✎）＋マウスオーバーで参照、右クリックで編集 */
+const memoMark=g=>S.memo&&S.memo[g]?` <span class="memo" data-tip="${esc("文書メモ（右クリックで編集）\n"+S.memo[g].replace(/\t/g," "))}" style="color:#d97706;font-weight:700;cursor:help">✎</span>`:"";
+function vMemo(){const g=S.memoEdit,d=DOCS[g];if(!d)return "";
+  return `<div class="sheet" data-act="memoclose"><div data-stop="1"><div style="display:flex;gap:8px;align-items:center"><b style="flex:1">文書メモ</b><button class="ib" data-act="memoclose" aria-label="閉じる">✕</button></div>`+
+   `<small style="color:var(--sub)">${esc(d.cust)} ・ 文書${esc(d.doc)} ・ 様式${esc(d.form)}（Excel「${SH.prog}」の L列 備考・文書の先頭行に保存）</small>`+
+   `<textarea id="memo-text" rows="5" placeholder="例：商品コードが手書きで読みにくい。再送を依頼済み" style="width:100%;box-sizing:border-box;font:inherit;font-size:13px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;resize:vertical;background:var(--bg);color:var(--ink)">${esc(S.memo[g]||"")}</textarea>`+
+   `<div style="display:flex;gap:8px"><button class="btn" data-act="memodel" style="color:var(--recur);border-color:var(--recur)"${S.memo[g]?"":" disabled"}>メモを消す</button><span style="flex:1"></span><button class="btn p big" data-act="memosave">保存</button></div></div></div>`;}
 function custText(name){const s=shareOf(name);return s?`${s.c.rank||"－"} ${name}（${(s.share*100).toFixed(1)}%）`:name;}
 /* 顧客の並び：シェア表の順位順、表にない顧客は最後 */
 function custSort(list){const rk=n=>{const s=shareOf(n);return s&&s.c.rank?s.c.rank:1e9;};return list.map((x,i)=>[x,i]).sort((p,q)=>(rk(p[0])-rk(q[0]))||(p[1]-q[1])).map(p=>p[0]);}
@@ -958,7 +967,7 @@ function vHistory(){
       [...new Set(DOCS.filter(x=>x.cust===cu).map(x=>x.form))].sort((a,b)=>+a-+b).forEach(fm=>{let fp="";
         DOCS.forEach((dd,gi)=>{if(dd.cust!==cu||dd.form!==fm)return;
           cs.filter(c=>c.g===gi&&(!S.hchg||changed(c.id))).forEach(c=>{
-            fp+=`<tr class="${st.doc?"dc":"it"}"><th class="nm" scope="row" title="${esc(prodOf(c))}">${st.doc?`文書${dd.doc}`:`文書${dd.doc}・${esc(dd.items[c.item])}`}</th>`+shown.map((k,j)=>{const v=S.rounds[k].v[c.id]||"",b=j>0?(S.rounds[shown[j-1]].v[c.id]||""):v;return valCell(v,j>0&&b!==v,judgeTip(c.id,v,k),j>0);}).join("")+`</tr>`;});
+            fp+=`<tr class="${st.doc?"dc":"it"}"><th class="nm" scope="row" data-memo="${gi}" title="${esc(prodOf(c))}（右クリックでメモ）">${st.doc?`文書${dd.doc}${memoMark(gi)}`:`文書${dd.doc}・${esc(dd.items[c.item])}`}</th>`+shown.map((k,j)=>{const v=S.rounds[k].v[c.id]||"",b=j>0?(S.rounds[shown[j-1]].v[c.id]||""):v;return valCell(v,j>0&&b!==v,judgeTip(c.id,v,k),j>0);}).join("")+`</tr>`;});
         });
         if(fp)cp+=`<tr class="fm"><th colspan="${shown.length+1}">様式${fm}</th></tr>`+fp;});
       if(cp)body+=`<tr class="cu"><th colspan="${shown.length+1}">${esc(cu)}</th></tr>`+cp;});
@@ -1022,6 +1031,7 @@ function bugAutoDone(){S.bugs.forEach(b=>{const ls=S.links.filter(l=>l.bug===b.i
 function bugReopen(){S.bugs.forEach(b=>{if(b.status==="完了"&&S.links.some(l=>l.bug===b.id&&(l.st==="再発"||l.st==="未対応"))){b.status="修正";S.dirtyBugs.add(b.id);}});}
 function newLink(bug,cellId,now,what){const l=newLink0(bug,cellId,now);addHist(l,what||"割り当て",now);return l;}
 function newLink0(bug,cellId,now){return {bug,cell:cellId,key:Store.keyOfCell(S.model,cellBy(cellId)),st:"未対応",at:now,by:S.user,fixedAt:"",fixedBy:"",doneAt:"",doneRound:"",recurRound:"",upd:now,hist:""};}
+pane.addEventListener("contextmenu",e=>{const th=e.target.closest("[data-memo]");if(!th)return;e.preventDefault();S.memoEdit=+th.dataset.memo;S.memoOld=!!S.memo[S.memoEdit];render();const t=document.getElementById("memo-text");if(t)t.focus();});
 pane.addEventListener("click",e=>{
   const t=e.target.closest("[data-act]"); if(!t)return;
   if(t.dataset.stop)return;
@@ -1051,6 +1061,11 @@ pane.addEventListener("click",e=>{
     commit({screen:"割り当て",op:"外す",bug:+b,cells:[c]});toast(`バグ${b}を外しました`);return;}
   if(a==="doimport"){const el=document.getElementById("rn-new");if(el&&S.imp){S.imp.rname=el.value.trim();if(S.add)S.add.rname=S.imp.rname;}doImport();return;}
   if(a==="docopy"){doCopy();return;}
+  if(a==="memoclose"){S.memoEdit=null;render();return;}
+  if(a==="memosave"||a==="memodel"){if(needUser())return;const g=S.memoEdit,d=DOCS[g];if(!d)return;
+    const txt=a==="memodel"?"":(document.getElementById("memo-text").value||"").trim();if((S.memo[g]||"")===txt){S.memoEdit=null;render();return;}
+    if(txt)S.memo[g]=txt;else delete S.memo[g];S.memoEdit=null;
+    commit({screen:"メモ",op:txt?(S.memoOld?"メモを直す":"メモを書く"):"メモを消す",count:1,note:`${d.cust} 文書${d.doc}：${txt.slice(0,60)}`},ctx=>{const c=ctx.workbook.worksheets.getItem(SH.prog).getCell(d.firstRow,11);c.numberFormat=[["@"]];c.values=[[txt]];});return;}
   if(a==="afonly"){S.af.only=t.dataset.k;render();return;}
   if(a==="gorow"){const r=+t.dataset.r;if(!(r>=0))return;
     Excel.run(async ctx=>{const ws=ctx.workbook.worksheets.getItem(SH.prog);ws.activate();const rg=ws.getRange(`${r+1}:${r+1}`);rg.select();await ctx.sync();}).catch(e=>toast("Excelの行に移動できませんでした："+(e&&e.message||e)));return;}
