@@ -21,7 +21,7 @@
 
   const SH = {
     prog: "進捗_AG-49", round: "進捗_AG-49_回次", imp: "進捗_AG-49_取込", judge: "進捗_AG-49_判定", link: "進捗_AG-49_割当",
-    op: "進捗_AG-49_操作", log: "進捗_AG-49_log", bug: "バグ",
+    op: "進捗_AG-49_操作", log: "進捗_AG-49_log", bug: "バグ", cust: "進捗_AG-49_顧客",
   };
   const HEAD = {
     round: ["回次", "回次名", "作成日時", "作成者"],
@@ -30,7 +30,11 @@
     link: ["バグID", "顧客名", "様式ID", "文書ID", "行番号", "工程", "状況", "割当日時", "割当者", "対応済み日時", "対応者", "完了日時", "完了の取込番号", "再発の取込番号", "更新日時", "対応履歴"],
     op: ["日時", "操作者", "画面", "操作", "バグID", "変更前", "変更後", "件数", "対象セル", "回次", "補足"],
     log: ["日付", "全チェック", "OK", "NG", "未", "OK→NG"],
+    cust: ["順位", "顧客名", "支店数", "件数", "含める顧客名", "対象", "備考", "シェア", "累計シェア"],
   };
+  /* 顧客の初期値（変換率リストの上位30社。件数は 2026年1〜8月の受注伝票 20,098 件中） */
+  const CUST_TOTAL = 20098;
+  const CUST_SEED = [[1,"マツヤ",16,3031],[2,"西原洋食",7,1536],[3,"協同食品",5,1110],[4,"リカマン",1,867],[5,"FIS",3,847],[6,"TATSUMI",2,760],[7,"アサヒグラント",2,684],[8,"アクト中食",1,524],[9,"EC",1,474],[10,"丸大食品",1,397],[11,"三本珈琲",10,372],[12,"イタリアンフーズ",1,355],[13,"ユーロトレーディング",1,333],[14,"亀屋食品",4,278],[15,"大和食品",1,243],[16,"国分",1,238],[17,"諏訪角",1,235],[18,"川島食品",1,215],[19,"ニッカネ",5,214],[20,"久世",4,170],[21,"有限会社ミレイコ…",null,168],[22,"株式会社フードフ…",null,164],[23,"日進畜産工業",2,164],[24,"有限会社イマニシ",null,163],[25,"千駄木腰塚",5,153],[26,"協和物産株式会社",null,150],[27,"永和物産",4,146],[28,"FUSAYOSHI",4,136],[29,"岩田産業",10,133],[30,"株式会社成城石井",null,124]];
   const STEPS = [
     { k: "E", l: "様式", s: "様式", doc: 1, col: 5 },
     { k: "F", l: "顧客", s: "顧客", doc: 1, col: 6 },
@@ -296,6 +300,6 @@
     SH, HEAD, STEPS, OLD, HEADER_ROWS, BUG_HEADER_ROWS, FILL, COL, hasLineCol, needsLineCol,
     str, nowText, dayText, serialToDay, parseIds, parseCell, stepByK, stepByLabel, A1,
     buildModel, keyOfCell, keyFromParts, keyText, keyIndex, parseImport, judgeOf,
-    loadAll, writeRows, writeRowsChunked, writeProgBlock, clearRows, addHiddenSheet, writeProg, rewriteComments,
+    CUST_TOTAL, CUST_SEED, loadAll, writeRows, writeRowsChunked, writeProgBlock, clearRows, addHiddenSheet, writeProg, rewriteComments,
   };
 });
