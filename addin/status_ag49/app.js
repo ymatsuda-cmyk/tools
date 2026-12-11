@@ -4,7 +4,7 @@
  * ============================================================ */
 (function(){
 "use strict";
-const APP_VERSION="rev_20261211_w";
+const APP_VERSION="rev_20261211_x";
 const COMMON_BASE="https://ymatsuda-cmyk.github.io/tools/addin/common";
 const {STEPS,SH,str,nowText,dayText}=Store;
 let DOCS=[],OWNERS=[];
@@ -446,14 +446,15 @@ function vSummary(){
   const known=new Set();L.forEach(x=>{known.add(x.name);x.names.forEach(n=>known.add(n));});
   const extra=[...new Set(DOCS.map(d=>d.cust))].filter(cu=>!known.has(cu)).map(cu=>({x:{rank:0,name:cu,names:[cu],on:false,br:0,cnt:0,note:""},share:0,st:stat(S.cells.filter(c=>docOf(c).cust===cu)),extra:true}));
   const list=all.concat(extra);
-  const rate=(o,t)=>{const bad=t&&o/t<0.8?"color:var(--recur);font-weight:700":"";return `<td style="text-align:right;${bad}">${t?Math.round(o/t*100)+"%":"－"}</td>`;};
+  const cntMode=S.convMode==="cnt";
+  const rate=(o,t)=>{const bad=t&&o/t<0.8?"color:var(--recur);font-weight:700":"";return `<td style="text-align:right;white-space:nowrap;${bad}">${t?(cntMode?`${o}/${t}`:Math.round(o/t*100)+"%"):"－"}</td>`;};
   const lastTop=Math.max(-1,...list.map((r,i)=>r.x.on?i:-1));
   const RED="2px solid #e53935";
   const body=list.map((r,i)=>{const on=r.x.on,first=on&&!list.slice(0,i).some(z=>z.x.on),last=i===lastTop;
     const edge=(k,n)=>on?`border-${"left"}:${k===0?RED:"0"};border-right:${k===n-1?RED:"0"};`+(first?`border-top:${RED};`:"")+(last?`border-bottom:${RED};`:""):"";
     const cells=[`<td style="text-align:left;white-space:nowrap;${on?"font-weight:600":""}" title="${tip(r)}"><div style="width:190px;overflow:hidden;text-overflow:ellipsis">${r.extra?"－":r.x.rank} ${esc(r.x.name)}${r.extra?"":`（${pct(r.share)}）`}</div></td>`,rate(r.st.ok,r.st.all)].concat(STEPS.map(s=>rate(r.st.by[s.k][0],r.st.by[s.k][1])));
     return `<tr>${cells.map((c,k)=>c.replace("<td ",`<td data-e="1" `).replace(/style="/,`style="${edge(k,cells.length)}padding:4px 6px;`)).join("")}</tr>`;}).join("");
-  const conv=`<div style="font-size:11px;color:var(--sub);padding:4px 0"><span style="display:inline-block;width:12px;height:12px;border:2px solid #e53935;border-radius:3px;vertical-align:-2px"></span> 今回のサンプリング対象（上位${N}社） ・ OK率＝OKのセル／全セル。80%未満は赤字</div>`+
+  const conv=`<div style="display:flex;gap:6px;align-items:center;padding:2px 0 4px"><small style="color:var(--sub)">表示</small><button class="chip" data-act="convmode" data-k="pct" aria-pressed="${!cntMode}">率（%）</button><button class="chip" data-act="convmode" data-k="cnt" aria-pressed="${cntMode}">件数（OK/総数）</button></div><div style="font-size:11px;color:var(--sub);padding:4px 0"><span style="display:inline-block;width:12px;height:12px;border:2px solid #e53935;border-radius:3px;vertical-align:-2px"></span> 今回のサンプリング対象（上位${N}社） ・ OK率＝OKのセル／全セル。80%未満は赤字（件数表示でも率で判定）</div>`+
    `<div style="overflow-x:auto"><table class="t" style="font-size:12px;min-width:560px;table-layout:auto"><thead><tr><th style="text-align:left">順位 顧客名（シェア率）</th><th>全体</th>${STEPS.map(s=>`<th>${s.s}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div>`;
   return `<div class="sheet" data-act="sumclose"><div data-stop="1"><div style="display:flex;gap:8px;align-items:center"><b style="flex:1">サマリ</b><button class="ib" data-act="sumclose" aria-label="閉じる">✕</button></div>`+
    acc("sam","サンプリング対象",`上位${N}社 ・ 累計${pct(cum)}`,`<div class="body" style="padding:6px 10px">${sam}</div>`)+
@@ -1051,6 +1052,7 @@ pane.addEventListener("click",e=>{
   if(a==="stepbar"){S.stepbar=true;render();return;}
   if(a==="stepbarclose"){S.stepbar=false;render();return;}
   if(a==="stepsel"){S.pcols.clear();if(t.dataset.k)S.pcols.add(t.dataset.k);S.stepbar=false;render();return;}
+  if(a==="convmode"){S.convMode=t.dataset.k;render();return;}
   if(a==="sumopen"){S.sum=true;render();return;}
   if(a==="sumclose"){S.sum=false;render();return;}
   if(a==="topn"){const n=Math.max(1,Math.min(S.cust2.list.length||30,S.cust2.topN+(+t.dataset.k)));if(n===S.cust2.topN)return;S.cust2.topN=n;S.cust2.list.forEach(c=>{c.on=c.rank>0&&c.rank<=n;});render();
