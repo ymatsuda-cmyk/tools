@@ -4,7 +4,7 @@
  * ============================================================ */
 (function(){
 "use strict";
-const APP_VERSION="rev_20261211_g";
+const APP_VERSION="rev_20261211_h";
 const COMMON_BASE="https://ymatsuda-cmyk.github.io/tools/addin/common";
 const {STEPS,SH,str,nowText,dayText}=Store;
 let DOCS=[],OWNERS=[];
@@ -436,6 +436,10 @@ function vImport(){
     const lab=ip.mode==="old"?"取り込めません":ip.mode==="re"?`${rlabel(r)}に再反映する`:ip.target==="newround"?`回次${nextRoundNo()}として取り込む`:ip.target==="planned"?`${rlabel(planned()[0])}に取り込む`:`${rlabel(r)}に取り込む`;
     h+=`<button class="btn j big" data-act="doimport"${ip.mode==="old"||S.busy?" disabled":""}>${lab}</button>`;
   }
+  h+=acc("api","更新（API）の宛先",esc(apiBase()),`<div style="padding:8px 10px;display:flex;flex-direction:column;gap:6px;font-size:12px">
+    <small style="color:var(--sub)">進捗タブの「更新」は、この宛先の <code>${API_PATH.split("?")[0]}</code>（今の状態）を読み、今の回次に反映します。</small>
+    <div style="display:flex;gap:6px"><input type="text" id="api-base" value="${esc(apiBase())}" placeholder="${API_DEFAULT}" style="flex:1;min-width:0;height:32px;border:1px solid var(--line);border-radius:6px;padding:0 8px"><button class="btn" data-act="apisave">保存</button></div>
+    <button class="btn" data-act="apitest">接続を確かめる（読み込むだけ）</button></div>`);
   const plans=planned();
   const rrow=(x,isPlan)=>S.rename===x.no?`<div style="display:flex;gap:6px;align-items:center;padding:8px 10px;border-top:1px solid var(--line)"><b style="font-size:13px">回次${x.no}</b><input type="text" id="rn-input" value="${esc(x.name)}" placeholder="例：フェーズ2" maxlength="40" style="flex:1;min-width:0;height:32px;border:1px solid var(--line);border-radius:6px;padding:0 8px"><button class="btn" data-act="rnsave" data-k="${x.no}">保存</button><button class="btn" data-act="rncancel">やめる</button></div>`
     :`<div class="stat"><b style="font-size:13px;width:auto;min-width:52px">${rlabel(x)}</b><span>${isPlan?`<span style="color:var(--jba)">予定</span>`:`取込${x.n}回 ・ 最新 ${tsLong(x.ts)}`}</span><button class="ib" data-act="rname" data-k="${x.no}" aria-label="回次${x.no}の名前を変える" title="名前を変える" style="width:28px;height:28px">✎</button>${isPlan?`<button class="ib" data-act="rdel" data-k="${x.no}" aria-label="回次${x.no}（予定）を消す" title="予定の回次を消す" style="width:28px;height:28px">✕</button>`:""}</div>`;
@@ -480,10 +484,28 @@ function renameRound(no){
   toast(`回次${no}の名前を「${v||"（なし）"}」にしました`);
 }
 /* ---------------- 更新（API） ---------------- */
-/* 判定結果をAPIから取得して、今の回次に反映する。API の仕様が決まるまでは案内だけ出す */
-const API_URL="";
+/* 判定結果を PoC の API（GET /api/evaluation/judgement・今の状態）から取得して、今の回次に反映する */
+const LS_API="ag49.apiBase",API_DEFAULT="http://10.1.1.137:3000",API_PATH="/api/evaluation/judgement?download=0";
+const apiBase=()=>(lsGet(LS_API)||API_DEFAULT).replace(/\/+$/,"");
+async function apiFetch(){
+  const url=apiBase()+API_PATH;let res;
+  try{res=await fetch(url,{cache:"no-store"});}
+  catch(e){throw new Error(`${url} に接続できませんでした。アドイン（https）から http のAPIは呼べないことがあります。APIを https にして、https://ymatsuda-cmyk.github.io からの呼び出し（CORS）を許可してもらうか、宛先を見直してください。（${e.message}）`);}
+  const text=await res.text();
+  if(!res.ok){let d="";try{d=JSON.parse(text).detail||"";}catch(e){}throw new Error(`${url} がエラーを返しました（${res.status}${d?"："+d:""}）`);}
+  return text;
+}
 async function apiUpdate(){
-  if(!API_URL){toast("「更新」はAPIの設定待ちです。今は履歴タブの「JSON取込」を使ってください。");return;}
+  if(needUser()||S.busy)return;
+  S.busy++;render();
+  let text;
+  try{text=await apiFetch();}catch(e){S.busy--;S.err="更新できませんでした："+e.message;render();return;}
+  S.busy--;
+  S.imp={name:`API（今の状態・${nowText()}）`,text,p:Store.parseImport(text,S.model),target:"update",fromApi:true};
+  const ip=impPlan();
+  if(!ip){S.view="import";render();return;} // 書式エラーは取込の画面で見せる
+  if(ip.mode==="old"){S.err="APIの結果が最新の取込より古いため、取り込みませんでした。";S.imp=null;render();return;}
+  await doImport();
 }
 /* ---------------- クリア ---------------- */
 const CLR={
@@ -831,6 +853,10 @@ pane.addEventListener("click",e=>{
     commit({screen:"割り当て",op:"外す",bug:+b,cells:[c]});toast(`バグ${b}を外しました`);return;}
   if(a==="doimport"){doImport();return;}
   if(a==="apiupd"){apiUpdate();return;}
+  if(a==="apisave"){const el=document.getElementById("api-base");const v=el?el.value.trim():"";lsSet(LS_API,v);toast(`宛先を ${apiBase()} にしました`);render();return;}
+  if(a==="apitest"){(async()=>{S.busy++;render();try{const tx=await apiFetch();const p=Store.parseImport(tx,S.model);S.busy--;
+      toast(p.fatal.length?`つながりましたが、形が違います：${p.fatal[0]}`:`つながりました：文書${p.docsIn}件がシートと一致（一致しない${p.skipped}件）・更新日時 ${p.ts}`);}
+    catch(e){S.busy--;S.err=e.message;render();}})();return;}
   if(a==="acc"){const k=t.dataset.k;S.acc[k]=!S.acc[k];render();return;}
   if(a==="radd"){S.radd=true;render();const el=document.getElementById("ra-input");if(el)el.focus();return;}
   if(a==="raddcancel"){S.radd=false;render();return;}

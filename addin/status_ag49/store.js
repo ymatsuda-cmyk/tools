@@ -136,7 +136,9 @@
     else out.ts = ts;
     const arr = j["文書"];
     if (!Array.isArray(arr) || !arr.length) { out.fatal.push("「文書」がありません（1件以上の配列）"); return out; }
-    const idx = {}; model.docs.forEach(d => { idx[keyJoin([d.cust, d.form, d.doc])] = d; });
+    const idx = {}, byDoc = {};
+    model.docs.forEach(d => { idx[keyJoin([d.cust, d.form, d.doc])] = d; (byDoc[d.doc] = byDoc[d.doc] || []).push(d); });
+    const seenG = {};
     const seenDoc = {};
     arr.forEach((jd, i) => {
       if (!jd || typeof jd !== "object" || Array.isArray(jd)) { out.issues.push({ kind: "エラー", msg: `文書${i + 1}件目：形が違います` }); out.skipped++; return; }
@@ -145,8 +147,13 @@
       const dk = keyJoin([cust, form, docId]);
       if (seenDoc[dk]) { out.fatal.push(`同じ文書が2つ以上あります：${label}`); return; }
       seenDoc[dk] = 1;
-      const d = idx[dk];
+      // 文書の決め方：顧客名＋様式ID＋文書ID → 取引先グループ＋様式ID＋文書ID → 文書IDがシートに1つだけならそれ（APIの顧客名は支店まで・様式IDが空のことがあるため）
+      const grp = str(jd["取引先グループ"]);
+      let d = idx[dk] || (grp ? idx[keyJoin([grp, form, docId])] : null);
+      if (!d && byDoc[docId] && byDoc[docId].length === 1) d = byDoc[docId][0];
       if (!d) { out.issues.push({ kind: "キー不一致", msg: `${label}：シートにありません` }); out.skipped++; return; }
+      if (seenG[d.g]) { out.fatal.push(`同じ文書が2つ以上あります：${label}`); return; }
+      seenG[d.g] = 1;
       out.docsIn++;
       const mdl = str(jd["モデル"]);
       // 文書の判定：1つでもエラーなら文書の判定（4つ）は取り込まない
