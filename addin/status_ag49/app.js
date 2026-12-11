@@ -4,7 +4,7 @@
  * ============================================================ */
 (function(){
 "use strict";
-const APP_VERSION="rev_20261211_u";
+const APP_VERSION="rev_20261211_v";
 const COMMON_BASE="https://ymatsuda-cmyk.github.io/tools/addin/common";
 const {STEPS,SH,str,nowText,dayText}=Store;
 let DOCS=[],OWNERS=[];
@@ -14,7 +14,7 @@ const LS_USER="ag49.user";
 function lsGet(k){try{return localStorage.getItem(k)||"";}catch(e){return "";}}
 function lsSet(k,v){try{localStorage.setItem(k,v);}catch(e){}}
 function fresh(){
-  return {cells:[],view:"progress",cust:"",chips:{},pf:"all",pfng:"all",apick:false,sel:new Set(),acols:new Set(),af:{cust:"",form:"",bug:"",only:"un",text:""},bcols:new Set(),asheet:null,hround:null,hchg:false,hmet:"ng",hstep:"",htab:"round",bsel:new Set(),bug:null,newBug:false,btab:"open",bf:{owner:"",bug:"",cust:"",form:""},toast:"",lastResult:null,
+  return {cells:[],view:"progress",cust:"",chips:{},pf:"all",pfng:"all",apick:false,sel:new Set(),acols:new Set(),af:{cust:"",form:"",bug:"",only:"un",text:""},bcols:new Set(),pcols:new Set(),asheet:null,hround:null,hchg:false,hmet:"ng",hstep:"",htab:"round",bsel:new Set(),bug:null,newBug:false,btab:"open",bf:{owner:"",bug:"",cust:"",form:""},toast:"",lastResult:null,
     rounds:[],imps:[],rmeta:[],acc:{},cmp:true,bugs:[],links:[],orphans:[],imp:null,busy:0,err:"",user:lsGet(LS_USER),pick:false,dirtyBugs:new Set(),shown:{},pos:{}};
 }
 
@@ -342,7 +342,7 @@ function render(){
   const keep=same?[...pane.querySelectorAll(".body,.blist,.sheet>div")].map(el=>el.scrollTop):[];
   render.key=key;
   const err=S.err?`<div class="msg err" role="alert" style="margin:6px 12px">${esc(S.err)} <button class="btn" data-act="errclose" style="height:26px;margin-left:6px">閉じる</button></div>`:"";
-  pane.innerHTML=(S.busy?`<div class="busy" aria-label="保存中"></div>`:"")+h+err+`<nav class="tabbar">${tab("history","履歴")}${tab("progress","進捗")}${tab("assign","割り当て",un)}${tab("bugs","バグ対応",open)}</nav>`+(S.asheet?vAsheet():"")+(S.pick?vPick():"")+(S.sum?vSummary():"")+(S.confirm?vConfirm():"")+(S.toast?`<div class="toast" role="status" style="display:flex;gap:8px;align-items:center"><span style="flex:1">${esc(S.toast)}</span>${S.toastUndo&&S.undo?`<button data-act="undo" style="background:none;border:1px solid #fff6;color:#fff;border-radius:6px;padding:4px 10px;font:inherit;cursor:pointer">元に戻す</button>`:""}</div>`:"");
+  pane.innerHTML=(S.busy?`<div class="busy" aria-label="保存中"></div>`:"")+h+err+`<nav class="tabbar">${tab("history","履歴")}${tab("progress","進捗")}${tab("assign","割り当て",un)}${tab("bugs","バグ対応",open)}</nav>`+(S.asheet?vAsheet():"")+(S.pick?vPick():"")+(S.sum?vSummary():"")+(S.stepbar?vStepBar():"")+(S.confirm?vConfirm():"")+(S.toast?`<div class="toast" role="status" style="display:flex;gap:8px;align-items:center"><span style="flex:1">${esc(S.toast)}</span>${S.toastUndo&&S.undo?`<button data-act="undo" style="background:none;border:1px solid #fff6;color:#fff;border-radius:6px;padding:4px 10px;font:inherit;cursor:pointer">元に戻す</button>`:""}</div>`:"");
   stickyTops();
   if(same)pane.querySelectorAll(".body,.blist,.sheet>div").forEach((el,i)=>{if(keep[i]!=null)el.scrollTop=keep[i];});
 }
@@ -412,6 +412,19 @@ function custSort(list){const rk=n=>{const s=shareOf(n);return s&&s.c.rank?s.c.r
 function custLabel(name){const s=shareOf(name);return s?`${s.c.rank||"－"} ${esc(name)}（${(s.share*100).toFixed(1)}%）`:esc(name);}
 function shareOf(name){const c=(S.cust2&&S.cust2.list||[]).find(x=>x.name===name||x.names.includes(name));if(!c)return null;
   const tot=S.cust2.total||0;return {c,share:tot?c.cnt/tot:0};}
+/* グラフをクリック：全工程のOK／NG／未を棒グラフ1つで */
+function vStepBar(){
+  const cs=S.cells.filter(c=>S.cust?docOf(c).cust===S.cust:custVisible(docOf(c).cust));
+  const stat=z=>{const o={ok:0,ngDone:0,ngTodo:0,none:0,n:z.length};z.forEach(c=>{const v=val(c.id);if(v==="OK")o.ok++;else if(v==="NG"){if(stateOf(c.id).k==="wait")o.ngDone++;else o.ngTodo++;}else o.none++;});return o;};
+  const COL=[["ok","OK","var(--done)","#fff"],["ngDone","NG（済）","var(--wait)","#fff"],["ngTodo","NG（未）","var(--ng)","#fff"],["none","未","var(--line)","var(--sub)"]];
+  const row=(k,l,z,bold)=>{const o=stat(z),t=o.n||1;
+    return `<button data-act="stepsel" data-k="${k}" style="all:unset;display:contents;cursor:pointer"><span style="font-size:13px;${bold?"font-weight:600":""}">${esc(l)}</span><span style="display:flex;height:${bold?18:16}px;border-radius:4px;overflow:hidden;background:var(--line)" role="img" aria-label="${esc(l)}：OK ${o.ok}、NG（済）${o.ngDone}、NG（未）${o.ngTodo}、未 ${o.none}">${COL.map(([f,,bg,fg])=>o[f]?`<span style="width:${(o[f]/t*100).toFixed(1)}%;background:${bg};color:${fg};font-size:11px;display:flex;align-items:center;justify-content:center;overflow:hidden">${o[f]/t>0.06?o[f]:""}</span>`:"").join("")}</span><b style="text-align:right;font-size:13px">${o.n?Math.round(o.ok/o.n*100)+"%":"－"}</b></button>`;};
+  const title=S.cust?custText(S.cust):"すべての顧客";
+  return `<div class="sheet" data-act="stepbarclose"><div data-stop="1"><div style="display:flex;gap:8px;align-items:center"><b style="flex:1">工程別の進み具合（${esc(title)}）</b><button class="ib" data-act="stepbarclose" aria-label="閉じる">✕</button></div>`+
+   `<div style="display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:var(--sub)">${COL.map(([,l,bg])=>`<span><i style="display:inline-block;width:10px;height:10px;background:${bg};border-radius:2px;margin-right:4px"></i>${l}</span>`).join("")}</div>`+
+   `<div style="display:grid;grid-template-columns:56px minmax(0,1fr) 40px;gap:8px;align-items:center">${row("","全体",cs,true)}${STEPS.map(s=>row(s.k,s.l,cs.filter(c=>c.step===s.k))).join("")}</div>`+
+   `<div style="font-size:11px;color:var(--sub)">棒の中は件数。工程の行を押すと、その工程だけに絞って一覧に戻ります（「全体」で絞り込みを解除）。</div></div></div>`;
+}
 function vSummary(){
   const L=S.cust2&&S.cust2.list||[];if(!L.length)return "";
   const tot=S.cust2.total||0,N=S.cust2.topN,pct=v=>(v*100).toFixed(1)+"%",pc0=(o,t)=>t?Math.round(o/t*100)+"%":"－";
@@ -453,7 +466,7 @@ function vProgress(){
   let h=head("進捗（AG-49）",`シート：${SH.prog} ・ ${APP_VERSION}`)+
    `<div class="round"><div class="r"><small>回次</small>${S.rounds.length?`<b>${rlabel(r)}（最新）</b><small>更新日時 ${tsLong(r.ts)} ・ この回次の取込 ${r.n}回${r.re?` ・ 再反映 ${r.re}回`:""}${r.same?" ・ ＝前回と同じ内容":""}</small>`:`<b>まだありません</b><small>判定結果のJSONを取り込んでください</small>`}</div><button class="btn j" data-act="upd" title="判定結果のJSONを選び、今の回次に反映します（ファイルを画面にドラッグしても反映できます）">更新</button><button class="btn" data-act="sumopen" style="background:transparent;color:#fff;border-color:#fff8" title="顧客シェアとOK率のサマリ">サマリ</button><input type="file" id="upd-file" accept=".json,application/json" data-act="updfile" hidden></div>`+
    `<div class="sum"><label>顧客名<select data-act="cust"><option value="">すべて</option>${custSort(custs).map(x=>`<option value="${esc(x)}"${x===S.cust?" selected":""}>${esc(custText(x))}</option>`).join("")}</select></label>`+
-   `<div class="g"><div class="l"><b>OK ${rate}%</b><span>全${c.all}</span></div><div class="bar" role="img" aria-label="OK ${c.ok}、NG（済）${c.ngDone}、NG（未）${c.ngTodo}、未 ${c.none}"><div style="width:${w(c.ok)};background:var(--done)"></div><div style="width:${w(c.ngDone)};background:var(--wait)"></div><div style="width:${w(c.ngTodo)};background:var(--ng)"></div><div style="width:${w(c.none)};background:var(--line)"></div></div>`+
+   `<div class="g" data-act="stepbar" role="button" tabindex="0" style="cursor:pointer" title="クリックすると工程別の内訳を表示"><div class="l"><b>OK ${rate}%</b><span>全${c.all}</span></div><div class="bar" role="img" aria-label="OK ${c.ok}、NG（済）${c.ngDone}、NG（未）${c.ngTodo}、未 ${c.none}"><div style="width:${w(c.ok)};background:var(--done)"></div><div style="width:${w(c.ngDone)};background:var(--wait)"></div><div style="width:${w(c.ngTodo)};background:var(--ng)"></div><div style="width:${w(c.none)};background:var(--line)"></div></div>`+
    `<div class="gl"><span><i style="background:var(--done)"></i>OK ${c.ok}</span><span><i style="background:var(--wait)"></i>NG（済）${c.ngDone}</span><span><i style="background:var(--ng)"></i>NG（未）${c.ngTodo}</span><span><i style="background:var(--line)"></i>未 ${c.none}</span></div></div></div>`+
    `<div class="chips" role="group" aria-label="絞り込み">${pchip("pf","all","すべて",c.all,S.pf==="all")}${pchip("pf","ng","NG",c.ng,S.pf==="ng")}${pchip("pf","none","未",c.none,S.pf==="none")}<span style="flex:1"></span><button class="chip" data-act="cmp" aria-pressed="${S.cmp}">前回と比較</button></div>`+
    (S.pf==="ng"?`<div class="chips sub" role="group" aria-label="NGの絞り込み"><small style="color:var(--sub);align-self:center">NGのうち</small>${pchip("pfng","all","すべて",c.ng,S.pfng==="all")}${pchip("pfng","done","対応済み",c.ngDone,S.pfng==="done")}${pchip("pfng","todo","未対応",c.ngTodo,S.pfng==="todo")}</div>`:"");
@@ -465,7 +478,8 @@ function vProgress(){
     const tip=hasPrev?(ch?`前回の取込：${b||"未"} → 今回：${v||"未"}`:"前回の取込と同じ"):"";
     return `<td><span class="cell ${CLS[st.k]}" title="${esc(tip)}" style="display:block;cursor:default;${S.cmp&&ch?"box-shadow:inset 0 0 0 2px #7c3aed":""}">${mark}${st.t}</span></td>`;};
   h+=`<div style="font-size:11px;color:var(--sub);padding:0 12px 6px">判定結果のJSONは「更新」で選ぶか、この画面にドラッグすると今の回次に反映します。</div>`;
-  h+=grid({cols:STEPS,hit:keep,td,cust:S.cust,allItems:S.pf==="all",vis:custVisible});
+  h+=`<div style="padding:0 12px 6px">${stepChips(S.pcols)}</div>`;
+  h+=grid({cols:STEPS.filter(s=>!S.pcols.size||S.pcols.has(s.k)),hit:keep,td,cust:S.cust,allItems:S.pf==="all",vis:custVisible});
   h+=`<div class="legend"><span><i class="c-un">NG</i>未割当</span><span><i class="c-ng">NG3</i>未対応</span><span><i class="c-wait">NG3</i>対応済み＝再確認待ち</span><span><i class="c-done">OK✓</i>完了</span><span><i class="c-recur">再発</i>対応済みなのにNG</span><span><i class="c-left">OK!</i>要確認（対応していないのにOK）</span><span><i style="box-shadow:inset 0 0 0 2px #7c3aed">●OK</i>前回の取込から変わった</span><span><i>＝OK</i>前回の取込と同じ</span></div>`;
   return `<div class="body">${h}</div>`;
 }
@@ -1018,7 +1032,7 @@ pane.addEventListener("click",e=>{
   if(a==="pf"){S.pf=t.dataset.k;if(S.pf!=="ng")S.pfng="all";render();return;}
   if(a==="pfng"){S.pfng=t.dataset.k;render();return;}
   if(a==="closeas"){if(e.target.closest("[data-stop]")&&t.classList.contains("sheet"))return;S.asheet=null;S.newBug=false;render();return;}
-  if(a==="scol"){const set=S.view==="bugs"?S.bcols:S.acols,k=t.dataset.k,was=set.has(k);set.clear();if(k&&!was)set.add(k);if(S.view==="bugs")S.bsel.clear();render();return;}
+  if(a==="scol"){const set=S.view==="bugs"?S.bcols:S.view==="progress"?S.pcols:S.acols,k=t.dataset.k,was=set.has(k);set.clear();if(k&&!was)set.add(k);if(S.view==="bugs")S.bsel.clear();render();return;}
   if(a==="aclear"){S.sel.clear();render();return;}
   if(a==="acell"){const id=t.dataset.id,st=cellBy(id).step;
     if(S.sel.size&&cellBy([...S.sel][0]).step!==st){toast(`列をまたいだ選択はできません（${stepOf(cellBy([...S.sel][0]).step).l}を選択中）`);return;}
@@ -1031,6 +1045,9 @@ pane.addEventListener("click",e=>{
     commit({screen:"割り当て",op:"外す",bug:+b,cells:[c]});toast(`バグ${b}を外しました`);return;}
   if(a==="doimport"){const el=document.getElementById("rn-new");if(el&&S.imp){S.imp.rname=el.value.trim();if(S.add)S.add.rname=S.imp.rname;}doImport();return;}
   if(a==="docopy"){doCopy();return;}
+  if(a==="stepbar"){S.stepbar=true;render();return;}
+  if(a==="stepbarclose"){S.stepbar=false;render();return;}
+  if(a==="stepsel"){S.pcols.clear();if(t.dataset.k)S.pcols.add(t.dataset.k);S.stepbar=false;render();return;}
   if(a==="sumopen"){S.sum=true;render();return;}
   if(a==="sumclose"){S.sum=false;render();return;}
   if(a==="topn"){const n=Math.max(1,Math.min(S.cust2.list.length||30,S.cust2.topN+(+t.dataset.k)));if(n===S.cust2.topN)return;S.cust2.topN=n;S.cust2.list.forEach(c=>{c.on=c.rank>0&&c.rank<=n;});render();
