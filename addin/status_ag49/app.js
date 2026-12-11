@@ -4,7 +4,7 @@
  * ============================================================ */
 (function(){
 "use strict";
-const APP_VERSION="rev_20261211_o";
+const APP_VERSION="rev_20261211_p";
 const COMMON_BASE="https://ymatsuda-cmyk.github.io/tools/addin/common";
 const {STEPS,SH,str,nowText,dayText}=Store;
 let DOCS=[],OWNERS=[];
@@ -282,7 +282,7 @@ async function writeCommon(ctx,m,allProg){
   // バグ（起票・状況）
   const bws=wss.getItem(SH.bug),today=dayText();
   S.bugs.forEach(b=>{
-    if(b.isNew){b.row=S.pos.bugNext++;bws.getRangeByIndexes(b.row,0,1,9).values=[[b.id,b.title,b.status,today,"",today,S.user,b.cause,b.docId||""]];b.isNew=false;}
+    if(b.isNew){b.row=S.pos.bugNext++;bws.getRangeByIndexes(b.row,0,1,10).values=[[b.id,b.title,b.status,today,b.owner||"",today,S.user,b.cause,b.docId||"",b.desc||""]];b.isNew=false;}
     else if(S.dirtyBugs.has(b.id)){bws.getCell(b.row,2).values=[[b.status]];bws.getCell(b.row,3).values=[[today]];}
   });
   S.dirtyBugs.clear();
@@ -801,7 +801,7 @@ function vAsheet(){
    one?`<div class="card"><h3><span>今付いているバグ</span></h3>${cur1.length?cur1.map(l=>{const b=bugOf(l.bug);return `<div class="row" style="cursor:default"><div class="x"><span>バグ${b.id} ${esc(b.title)}</span><small>${l.st}</small></div>${l.st==="未対応"?`<button class="btn" data-act="unlink" data-k="${l.bug}:${l.cell}">外す</button>`:""}</div>`;}).join(""):`<div class="empty" style="padding:10px">まだありません</div>`}</div>`:
      `<div style="font-size:12px;color:var(--sub)">今のバグIDは残したまま、選んだバグを追加します。</div>`)+
    `<div class="blist" role="listbox" aria-label="追加するバグ">${m.length?`<div class="grp">発生起因＝${cause}</div>`+m.map(it).join(""):""}${o.length?`<div class="grp">${m.length?"その他":"未完了のバグ"}</div>`+o.map(it).join(""):""}</div>`+
-   (S.newBug?`<div style="display:flex;flex-direction:column;gap:6px;border:1px dashed var(--rtm);border-radius:8px;padding:8px"><label style="font-size:11px;color:var(--sub)">新しいバグのタイトル<input type="text" id="nb-title" placeholder="例：名称の全角数字が変換されない"></label><small style="color:var(--sub)">発生起因：${cause||"（工程が1つのとき自動）"} ・ ID ${Math.max(...S.bugs.map(b=>b.id))+1}（自動採番）・ 状況：新規</small><button class="btn p" data-act="createbug">起票して${ids.length}件に割り当て</button></div>`:`<button class="btn" data-act="newbug" style="border-style:dashed;color:var(--rtm);border-color:var(--rtm)">＋ 新しいバグを起票して割り当て</button>`)+
+   (S.newBug?`<div style="display:flex;flex-direction:column;gap:6px;border:1px dashed var(--rtm);border-radius:8px;padding:8px"><label style="font-size:11px;color:var(--sub)">新しいバグのタイトル<input type="text" id="nb-title" placeholder="例：名称の全角数字が変換されない"></label><label style="font-size:11px;color:var(--sub)">事象内容（バグシートの再現手順に記録）<textarea id="nb-desc" rows="4" placeholder="例：様式3の文書12で、名称「ＡＢＣ１２３」が全角のまま出力される" style="width:100%;box-sizing:border-box;font:inherit;font-size:13px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;resize:vertical;background:var(--bg);color:var(--ink)"></textarea></label><label style="font-size:11px;color:var(--sub)">担当者<select id="nb-owner">${(OWNERS.length?OWNERS:[S.user||""]).map(o=>`<option value="${esc(o)}"${o===S.user?" selected":""}>${esc(o)}</option>`).join("")}</select></label><small style="color:var(--sub)">発生起因：${cause||"（工程が1つのとき自動）"} ・ ID ${Math.max(0,...S.bugs.map(b=>b.id))+1}（自動採番）・ 状況：新規</small><button class="btn p" data-act="createbug">起票して${ids.length}件に割り当て</button></div>`:`<button class="btn" data-act="newbug" style="border-style:dashed;color:var(--rtm);border-color:var(--rtm)">＋ 新しいバグを起票して割り当て</button>`)+
    (edit?`<button class="btn big" data-act="aeditdel" style="color:var(--recur);border-color:var(--recur)">バグ${S.efrom}を外す（${ids.length}件）</button><button class="btn p big" data-act="aeditdo"${S.bug&&S.bug!==S.efrom?"":" disabled"}>${S.bug&&S.bug!==S.efrom?`バグ${S.efrom} → バグ${S.bug} に修正（${ids.length}件）`:"変更後のバグを選んでください"}</button>`:
    `<button class="btn p big" data-act="assign"${S.bug?"":" disabled"}>${S.bug?`バグ${S.bug}を${ids.length}件に割り当て`:"バグを選んでください"}</button>`)+`</div></div>`;
 }
@@ -987,10 +987,10 @@ pane.addEventListener("click",e=>{
       if(!has)S.links.push(newLink(to,c,now,`バグ${from}から修正`));});
     S.asheet=null;S.sel.clear();S.bug=null;commit({screen:"割り当て",op:"修正",bug:to,from:"バグ"+from,to:"バグ"+to,cells:ids,count:n});toast(`${n}件をバグ${from} → バグ${to}に修正しました`);return;}
   if(a==="newbug"){S.newBug=true;render();const el=document.getElementById("nb-title");if(el)el.focus();return;}
-  if(a==="createbug"){if(needUser())return;const ti=document.getElementById("nb-title").value.trim();if(!ti){document.getElementById("nb-title").focus();return;}
+  if(a==="createbug"){if(needUser())return;const ti=document.getElementById("nb-title").value.trim();if(!ti){document.getElementById("nb-title").focus();return;}const desc=(document.getElementById("nb-desc")||{value:""}).value.trim(),own=(document.getElementById("nb-owner")||{value:S.user}).value||S.user||"";
     const ids=S.asheet?S.asheet.ids:[];const st=[...new Set(ids.map(id=>cellBy(id).step))];const id=Math.max(0,...S.bugs.map(b=>b.id))+1,now=nowText();
     const docs=[...new Set(ids.map(x=>docOf(cellBy(x)).doc))];
-    S.bugs.push({id,title:ti,status:"新規",owner:"",cause:st.length===1?stepOf(st[0]).l:"",isNew:true,docId:docs.length===1?docs[0]:""});
+    S.bugs.push({id,title:ti,status:"新規",owner:own,desc,cause:st.length===1?stepOf(st[0]).l:"",isNew:true,docId:docs.length===1?docs[0]:""});
     const edit=S.asheet&&S.asheet.kind==="edit",from=S.efrom;
     if(edit)S.links=S.links.filter(l=>!(ids.includes(l.cell)&&l.bug===from&&l.st!=="完了"));
     ids.forEach(c=>{if(!S.links.some(l=>l.bug===id&&l.cell===c))S.links.push(newLink(id,c,now));});
