@@ -4,7 +4,7 @@
  * ============================================================ */
 (function(){
 "use strict";
-const APP_VERSION="rev_20261211_f";
+const APP_VERSION="rev_20261211_g";
 const COMMON_BASE="https://ymatsuda-cmyk.github.io/tools/addin/common";
 const {STEPS,SH,str,nowText,dayText}=Store;
 let DOCS=[],OWNERS=[];
@@ -276,7 +276,7 @@ function render(){
   let h="";
   if(v==="history")h=vHistory();else if(v==="progress")h=vProgress();else if(v==="import")h=vImport();else if(v==="result")h=vResult();else if(v==="assign")h=vAssign();else h=vBugs();
   const un=counts("").un, open=S.links.filter(l=>(l.st==="未対応"||l.st==="再発")&&val(l.cell)!=="OK").length;
-  const tab=(k,l,n)=>`<button data-act="tab" data-v="${k}" aria-current="${(v===k)||(k==="progress"&&(v==="import"||v==="result"))}">${l}${n?`<span class="cnt">${n}</span>`:""}</button>`;
+  const tab=(k,l,n)=>`<button data-act="tab" data-v="${k}" aria-current="${(v===k)||(k==="history"&&(v==="import"||v==="result"))}">${l}${n?`<span class="cnt">${n}</span>`:""}</button>`;
   // 同じ画面の再描画ではスクロール位置を保つ（画面やタブが変わったときだけ先頭へ）
   const key=v+"|"+(v==="bugs"?S.btab:v==="history"?S.htab:""),same=key===render.key;
   const keep=same?[...pane.querySelectorAll(".body,.blist,.sheet>div")].map(el=>el.scrollTop):[];
@@ -349,7 +349,7 @@ function vProgress(){
   const w=n=>(c.all?n/c.all*100:0).toFixed(1)+"%";
   const pchip=(act,key,l,n,on)=>`<button class="chip" data-act="${act}" data-k="${key}" aria-pressed="${on}">${l}${n==null?"":" "+n}</button>`;
   let h=head("進捗（AG-49）",`シート：${SH.prog} ・ ${APP_VERSION}`)+
-   `<div class="round"><div class="r"><small>回次</small>${S.rounds.length?`<b>${rlabel(r)}（最新）</b><small>更新日時 ${tsLong(r.ts)} ・ この回次の取込 ${r.n}回${r.re?` ・ 再反映 ${r.re}回`:""}${r.same?" ・ ＝前回と同じ内容":""}</small>`:`<b>まだありません</b><small>判定結果のJSONを取り込んでください</small>`}</div><button class="btn j" data-act="tab" data-v="import">JSON取込</button></div>`+
+   `<div class="round"><div class="r"><small>回次</small>${S.rounds.length?`<b>${rlabel(r)}（最新）</b><small>更新日時 ${tsLong(r.ts)} ・ この回次の取込 ${r.n}回${r.re?` ・ 再反映 ${r.re}回`:""}${r.same?" ・ ＝前回と同じ内容":""}</small>`:`<b>まだありません</b><small>判定結果のJSONを取り込んでください</small>`}</div><button class="btn j" data-act="apiupd" title="判定結果をAPIから取得して、今の回次に反映します">更新</button></div>`+
    `<div class="sum"><label>顧客名<select data-act="cust"><option value="">すべて</option>${custs.map(x=>`<option${x===S.cust?" selected":""}>${esc(x)}</option>`).join("")}</select></label>`+
    `<div class="g"><div class="l"><b>OK ${rate}%</b><span>全${c.all}</span></div><div class="bar" role="img" aria-label="OK ${c.ok}、NG（済）${c.ngDone}、NG（未）${c.ngTodo}、未 ${c.none}"><div style="width:${w(c.ok)};background:var(--done)"></div><div style="width:${w(c.ngDone)};background:var(--wait)"></div><div style="width:${w(c.ngTodo)};background:var(--ng)"></div><div style="width:${w(c.none)};background:var(--line)"></div></div>`+
    `<div class="gl"><span><i style="background:var(--done)"></i>OK ${c.ok}</span><span><i style="background:var(--wait)"></i>NG（済）${c.ngDone}</span><span><i style="background:var(--ng)"></i>NG（未）${c.ngTodo}</span><span><i style="background:var(--line)"></i>未 ${c.none}</span></div></div></div>`+
@@ -402,7 +402,7 @@ const nextRoundNo=()=>Math.max(0,...S.rmeta.map(x=>x.no),...S.rounds.map(x=>x.no
 function vImport(){
   const r=cur(),im=S.imp,p=im&&im.p,ip=impPlan(),last=lastImp();
   const pl=ip&&ip.mode!=="old"?plan(ip.next,ip.mode==="re"?last.seq:0,ip.base.v):null;
-  let h=`<div class="body">${head("JSON取込","最新の取込と更新日時を比べ、取り込む回次を選びます","progress")}<div class="sec">`+
+  let h=`<div class="body">${head("JSON取込","最新の取込と更新日時を比べ、取り込む回次を選びます","history")}<div class="sec">`+
    `<div class="card"><h3><span>1 ファイル</span></h3><div style="padding:8px 10px;display:flex;flex-direction:column;gap:6px"><div class="drop" data-drop="1"><b>ここにJSONファイルをドラッグ</b><small>または</small><input type="file" accept=".json,application/json" data-act="impfile" aria-label="判定結果のJSONファイル"></div>`+
    (im?`<small style="color:var(--sub)">${esc(im.name)}${p&&p.ts?` ・ 更新日時 <b style="color:var(--ink)">${p.ts}</b>`:""}${p&&p.version?` ・ version ${esc(p.version)}`:""}</small>`:`<small style="color:var(--sub)">判定結果のJSON（JSON定義に沿ったもの）を選んでください。</small>`)+`</div></div>`;
   if(p&&p.fatal.length)h+=`<div class="msg err"><b>このファイルは取り込めません</b><br>${p.fatal.map(esc).join("<br>")}</div>`;
@@ -479,6 +479,12 @@ function renameRound(no){
   commit({screen:"JSON取込",op:"回次名を変更",from:old,to:v,count:0,note:`回次${no}`},ctx=>{if(row!==undefined)Store.writeRows(ctx.workbook.worksheets.getItem(SH.round),row,[[no,v,m.at,m.by]],Store.HEAD.round.length);});
   toast(`回次${no}の名前を「${v||"（なし）"}」にしました`);
 }
+/* ---------------- 更新（API） ---------------- */
+/* 判定結果をAPIから取得して、今の回次に反映する。API の仕様が決まるまでは案内だけ出す */
+const API_URL="";
+async function apiUpdate(){
+  if(!API_URL){toast("「更新」はAPIの設定待ちです。今は履歴タブの「JSON取込」を使ってください。");return;}
+}
 /* ---------------- クリア ---------------- */
 const CLR={
   last:{t:"最新の取込を取り消す",m:()=>{const l=lastImp(),r=cur();return `取込番号${l.seq}（${r.name?`回次${r.no} ${r.name}`:`回次${r.no}`}・更新日時 ${tsLong(l.ts)}）を消し、F〜K列を1つ前の取込の値に戻します。この取込で付いた完了・再発は「対応済み」に戻します。${S.imps.filter(x=>x.round===l.round).length===1?`回次${l.round}の取込はこれだけなので、回次${l.round}は名前を残して「予定」に戻ります。`:""}バグの割り当てはそのまま残ります。`;}},
@@ -499,7 +505,7 @@ async function doClear(kind){
     rebuildRounds();bugReopen();note=`取込番号${l.seq}（回次${l.round}・${l.ts||"移行"}）を取り消し${dropRound?`。回次${dropRound}は予定に戻った`:""}`;
   }else{S.imps=[];if(kind==="all")S.rmeta=[];S.rounds=[];note=kind==="all"?"すべて初期化":`回次${nRounds}件・取込${nImps}件を消去`;}
   if(kind==="all"){S.links=[];S.orphans=[];}
-  S.confirm=null;S.busy++;S.view="progress";render();
+  S.confirm=null;S.busy++;S.view="history";render();
   try{
     await (chain=chain.then(()=>Excel.run(async ctx=>{
       const wss=ctx.workbook.worksheets,H=Store.HEAD;
@@ -592,13 +598,13 @@ async function doImport(){
 function vResult(){
   const p=S.lastResult; if(!p)return vProgress();
   const blk=(color,n,t,d,btn,act)=>`<div class="card" style="border-color:${color}"><div class="stat" style="border-top:none"><b style="color:${color}">${n}</b><span><b>${t}</b><br><small>${d}</small></span></div>${btn?`<div style="padding:0 10px 10px"><button class="btn" style="width:100%;border-color:${color};color:${color}" data-act="tab" data-v="${act}">${btn}</button></div>`:""}</div>`;
-  return `<div class="body">${head(`${p.mode==="re"?"再反映しました":p.newRound?"新しい回次を作りました":p.toPlanned?"次の回次に進みました":"取り込みました"}：${rlabel(cur())}`,`${esc(cur().at)} ・ 取込番号${lastImp().seq} ・ 変化 ${p.chg}件`,"progress")}<div class="sec">
+  return `<div class="body">${head(`${p.mode==="re"?"再反映しました":p.newRound?"新しい回次を作りました":p.toPlanned?"次の回次に進みました":"取り込みました"}：${rlabel(cur())}`,`${esc(cur().at)} ・ 取込番号${lastImp().seq} ・ 変化 ${p.chg}件`,"history")}<div class="sec">
    ${blk("var(--done)",p.done.length,"⑥ 完了（対応済み → OK）","該当のバグ×セルを完了にしました。全セル完了のバグは完了扱いになります。","バグ対応タブ（完了）を見る","bugsdone")}
    ${blk("var(--recur)",p.recur.length,"再発（対応済み → NG）","もう一度対応が必要です。","バグ対応タブ（再発）で見る","bugsrecur")}
    ${blk("var(--wait)",p.left.length,"要確認（対応していないのにOK）","バグは未対応のまま、判定はOKになったセル。","バグ対応タブ（要確認）で確認","bugs7")}
    ${blk("var(--ng)",p.newng.length,"新しいNG（未割当）","この回次で初めてNGになったセル。","② バグIDを割り当てる","assign")}
    <div style="font-size:11px;color:var(--sub)">記録先：進捗_AG-49（F〜K列${p.noComment?"":"・コメント"}）・_回次・_取込・_判定・_割当・_操作・_log・バグ${p.noComment?"<br>このExcelではコメントを書けませんでした（結果／正解は _判定 シートにあります）":""}</div>
-   <button class="btn big" data-act="tab" data-v="progress">進捗タブに戻る</button></div></div>`;
+   <div style="display:flex;gap:8px"><button class="btn big" style="flex:1" data-act="tab" data-v="history">履歴タブに戻る</button><button class="btn big" style="flex:1" data-act="tab" data-v="progress">進捗タブを見る</button></div></div></div>`;
 }
 /* 割り当て：進捗と同じ一覧（NGのみ）。セルは常に複数選択（同じ工程だけ）。割り当てボタンでバグを設定 */
 function aMatch(c){
@@ -692,11 +698,12 @@ function roundDiff(i){
 }
 function vHistory(){
   const n=S.rounds.length,all=S.cells.length;
-  if(!n)return head("履歴","回次ごとの判定結果")+`<div class="body"><div class="empty">まだ回次がありません。進捗タブの「JSON取込」で判定結果を取り込んでください。</div></div>`;
+  const ibar=`<div class="round"><div class="r"><small>回次</small>${n?`<b>${rlabel(cur())}（最新）</b><small>更新日時 ${tsLong(cur().ts)} ・ この回次の取込 ${cur().n}回</small>`:`<b>まだありません</b><small>判定結果のJSONを取り込んでください</small>`}</div><button class="btn j" data-act="tab" data-v="import">JSON取込</button></div>`;
+  if(!n)return head("履歴","回次ごとの判定結果")+ibar+`<div class="body"><div class="empty">まだ回次がありません。「JSON取込」で判定結果を取り込んでください。</div></div>`;
   if(S.hround==null||S.hround>=n)S.hround=n-1;
   const i=S.hround,r=S.rounds[i],p=i>0?S.rounds[i-1].v:null,d=roundDiff(i);
   const tabs=`<div class="rtabs" role="tablist"><button role="tab" aria-selected="${S.htab==="round"}" data-act="htab" data-k="round">回次別</button><button role="tab" aria-selected="${S.htab==="step"}" data-act="htab" data-k="step">工程別</button></div>`;
-  let h=head("履歴","回次ごとの判定結果")+tabs+`<div class="body"><div class="sec">`;
+  let h=head("履歴","回次ごとの判定結果")+ibar+tabs+`<div class="body"><div class="sec">`;
   const shown=S.rounds.map((x,k)=>k).slice(-4);
   const stepVal=(k,ri)=>{const cs=S.cells.filter(c=>c.step===k),v=S.rounds[ri].v;const ng=cs.filter(c=>v[c.id]==="NG").length,ok=cs.filter(c=>v[c.id]==="OK").length;return {ng,ok,all:cs.length,rate:Math.round(ok/cs.length*100)};};
   const valCell=(v,ch,tip,hasPrev)=>{const cls=v==="OK"?"c-ok":v==="NG"?"c-ng":"";return `<td><span class="cell ${cls}" tabindex="0" style="display:block;padding:4px 0;cursor:default;${ch?"box-shadow:inset 0 0 0 2px #7c3aed":""}" data-tip="${esc(tip)}">${ch?"●":hasPrev?"<span style='color:var(--sub);font-weight:400'>＝</span>":""}${v||"未"}</span></td>`;};
@@ -823,6 +830,7 @@ pane.addEventListener("click",e=>{
   if(a==="unlink"){if(needUser())return;const [b,c]=t.dataset.k.split(":");S.links=S.links.filter(l=>!(String(l.bug)===b&&l.cell===c));
     commit({screen:"割り当て",op:"外す",bug:+b,cells:[c]});toast(`バグ${b}を外しました`);return;}
   if(a==="doimport"){doImport();return;}
+  if(a==="apiupd"){apiUpdate();return;}
   if(a==="acc"){const k=t.dataset.k;S.acc[k]=!S.acc[k];render();return;}
   if(a==="radd"){S.radd=true;render();const el=document.getElementById("ra-input");if(el)el.focus();return;}
   if(a==="raddcancel"){S.radd=false;render();return;}
