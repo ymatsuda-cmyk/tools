@@ -4,7 +4,7 @@
  * ============================================================ */
 (function(){
 "use strict";
-const APP_VERSION="rev_20261211_p";
+const APP_VERSION="rev_20261211_r";
 const COMMON_BASE="https://ymatsuda-cmyk.github.io/tools/addin/common";
 const {STEPS,SH,str,nowText,dayText}=Store;
 let DOCS=[],OWNERS=[];
@@ -66,8 +66,8 @@ function stateOf(id){
   return {k:"none",t:"未"};
 }
 const CLS={ok:"c-ok",ng:"c-ng",un:"c-un",wait:"c-wait",done:"c-done",recur:"c-recur",left:"c-left",none:""};
-function counts(cust){
-  const cs=S.cells.filter(c=>!cust||docOf(c).cust===cust);
+function counts(cust,scoped){
+  const cs=S.cells.filter(c=>cust?docOf(c).cust===cust:(!scoped||custVisible(docOf(c).cust)));
   const r={all:cs.length,ok:0,ng:0,none:0,un:0,wait:0,recur:0,left:0,chg:0,ngDone:0,ngTodo:0};
   const prev=S.rounds.length>1?S.rounds[S.rounds.length-2].v:{};
   cs.forEach(c=>{const v=val(c.id),st=stateOf(c.id).k;if(v==="OK")r.ok++;else if(v==="NG")r.ng++;else r.none++;
@@ -101,14 +101,40 @@ async function load(){
     if(Store.needsLineCol(raw.values.prog||[])){await addLineCol(raw);raw=await Store.loadAll();}
     if(raw.exists.round&&!raw.exists.imp){await upgradeImports(raw);raw=await Store.loadAll();}
     if(!raw.exists.round||!raw.exists.imp||!raw.exists.judge||!raw.exists.link||!raw.exists.op){await migrate(raw);raw=await Store.loadAll();}
+    if(!raw.exists.cust){await addCustSheet();raw=await Store.loadAll();}
     apply(raw);
     S.loading=false;
     if(!S.user)S.pick=true;
     render();
   }catch(e){S.loading=false;S.err="読み込みに失敗しました："+(e&&e.message||e);render();}
 }
+/* 顧客シェアの管理シート（見えるシート。Excelで直接直す）：件数・含める顧客名・サマリ上位社数 */
+async function addCustSheet(){
+  await Excel.run(async ctx=>{
+    const ws=ctx.workbook.worksheets.add(SH.cust),H=Store.HEAD.cust,n=Store.CUST_SEED.length;
+    ws.getRangeByIndexes(0,0,1,H.length).values=[H];
+    ws.getRangeByIndexes(0,0,1,H.length).format.font.bold=true;
+    ws.getRangeByIndexes(1,0,n,4).values=Store.CUST_SEED.map(r=>r.map(x=>x===null?"":x));
+    ws.getRangeByIndexes(1,5,n,1).formulas=Store.CUST_SEED.map((r,i)=>[`=IF(A${i+2}<=$L$4,"○","")`]);
+    ws.getRangeByIndexes(1,7,n,2).formulas=Store.CUST_SEED.map((r,i)=>[`=IFERROR(D${i+2}/$L$2,"")`,`=IFERROR(SUM(D$2:D${i+2})/$L$2,"")`]);
+    ws.getRangeByIndexes(1,7,n,2).numberFormat=Store.CUST_SEED.map(()=>["0.0%","0.0%"]);
+    ws.getRange("K1:L4").values=[["設定","値"],["全体件数",Store.CUST_TOTAL],["期間・出典","2026年1〜8月の受注伝票"],["サマリ上位社数",5]];
+    ws.getRange("K1:L1").format.font.bold=true;
+    ws.getRange("K6").values=[["使い方：L4（サマリ上位社数）＝順位が上位N社の顧客だけを進捗に表示する（F列の○）。「含める顧客名」は、進捗_AG-49 の顧客名のうちこの顧客に数えるものを「/」で区切って書く（空なら顧客名と同じ）。件数・全体件数（L2）を直すとシェアも変わる。"]];
+    await ctx.sync();
+  });
+}
+function readCust(rows){
+  rows=rows||[];const out=[];
+  const topN=nint((rows[3]||[])[11])||5,t2=nint((rows[1]||[])[11]);
+  for(let r=1;r<rows.length;r++){const v=rows[r]||[];const name=str(v[1]);if(!name)continue;
+    const al=str(v[4]),rank=nint(v[0]);
+    out.push({rank,name,br:nint(v[2]),cnt:nint(v[3]),names:al?al.split("/").map(x=>x.trim()).filter(Boolean):[name],on:rank>0&&rank<=topN,note:str(v[6])});}
+  return {list:out,total:t2||out.reduce((n,c)=>n+c.cnt,0),topN};
+}
 function apply(raw){
   const V=raw.values;
+  S.cust2=readCust(V.cust||[]);
   const model=Store.buildModel(V.prog||[]);
   S.model=model;DOCS=model.docs;S.cells=model.cells;
   const kidx=Store.keyIndex(model);S.kidx=kidx;
@@ -316,7 +342,7 @@ function render(){
   const keep=same?[...pane.querySelectorAll(".body,.blist,.sheet>div")].map(el=>el.scrollTop):[];
   render.key=key;
   const err=S.err?`<div class="msg err" role="alert" style="margin:6px 12px">${esc(S.err)} <button class="btn" data-act="errclose" style="height:26px;margin-left:6px">閉じる</button></div>`:"";
-  pane.innerHTML=(S.busy?`<div class="busy" aria-label="保存中"></div>`:"")+h+err+`<nav class="tabbar">${tab("history","履歴")}${tab("progress","進捗")}${tab("assign","割り当て",un)}${tab("bugs","バグ対応",open)}</nav>`+(S.asheet?vAsheet():"")+(S.pick?vPick():"")+(S.confirm?vConfirm():"")+(S.toast?`<div class="toast" role="status" style="display:flex;gap:8px;align-items:center"><span style="flex:1">${esc(S.toast)}</span>${S.toastUndo&&S.undo?`<button data-act="undo" style="background:none;border:1px solid #fff6;color:#fff;border-radius:6px;padding:4px 10px;font:inherit;cursor:pointer">元に戻す</button>`:""}</div>`:"");
+  pane.innerHTML=(S.busy?`<div class="busy" aria-label="保存中"></div>`:"")+h+err+`<nav class="tabbar">${tab("history","履歴")}${tab("progress","進捗")}${tab("assign","割り当て",un)}${tab("bugs","バグ対応",open)}</nav>`+(S.asheet?vAsheet():"")+(S.pick?vPick():"")+(S.sum?vSummary():"")+(S.confirm?vConfirm():"")+(S.toast?`<div class="toast" role="status" style="display:flex;gap:8px;align-items:center"><span style="flex:1">${esc(S.toast)}</span>${S.toastUndo&&S.undo?`<button data-act="undo" style="background:none;border:1px solid #fff6;color:#fff;border-radius:6px;padding:4px 10px;font:inherit;cursor:pointer">元に戻す</button>`:""}</div>`:"");
   stickyTops();
   if(same)pane.querySelectorAll(".body,.blist,.sheet>div").forEach((el,i)=>{if(keep[i]!=null)el.scrollTop=keep[i];});
 }
@@ -350,7 +376,7 @@ function openMenu(){
 function grid(o){
   const cols=o.cols,custs=[...new Set(DOCS.map(d=>d.cust))];
   let body="";
-  custs.filter(cu=>!o.cust||cu===o.cust).forEach(cu=>{
+  custs.filter(cu=>!o.cust||cu===o.cust).filter(cu=>!o.vis||o.vis(cu)).forEach(cu=>{
     let cpart="";
     const forms=[...new Set(DOCS.filter(d=>d.cust===cu).map(d=>d.form))].sort((a,b)=>(+a-+b)||String(a).localeCompare(String(b)));
     forms.filter(f=>!o.form||f===o.form).forEach(fm=>{
@@ -368,7 +394,7 @@ function grid(o){
       });
       if(fpart)cpart+=`<tr class="fm"><th colspan="${cols.length+1}">様式${fm}</th></tr>`+fpart;
     });
-    if(cpart)body+=`<tr class="cu"><th colspan="${cols.length+1}">${esc(cu)}</th></tr>`+cpart;
+    if(cpart){const sh=shareOf(cu);body+=`<tr class="cu"><th colspan="${cols.length+1}">${esc(cu)}${sh?` <small style="font-weight:400;opacity:.85">シェア ${(sh.share*100).toFixed(1)}%${sh.c.on?"":"（対象外）"}</small>`:""}</th></tr>`+cpart;}
   });
   if(!body)return `<div class="empty">条件に合うものはありません</div>`;
   return `<table class="t"><thead><tr><th class="nm" style="width:${cols.length<=2?50:37}%">文書／名称</th>${cols.map(s=>`<th>${s.s}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table>`;
@@ -376,14 +402,36 @@ function grid(o){
 function stepChips(set){
   return `<div style="font-size:11px;color:var(--sub);margin-top:2px">工程（1つ選ぶとその工程だけ表示）</div><div style="display:flex;flex-wrap:wrap;gap:4px"><button class="chip" data-act="scol" data-k="" aria-pressed="${!set.size}">すべて</button>${STEPS.map(s=>`<button class="chip" data-act="scol" data-k="${s.k}" aria-pressed="${set.has(s.k)}">${s.l}</button>`).join("")}</div>`;
 }
+/* 進捗シートの顧客名 → 顧客シェアの行（顧客名か「含める顧客名」に一致） */
+/* 進捗に出す顧客：シェア表にあって上位N社の外のものだけ隠す（表にない顧客は出す） */
+function custVisible(cu){const s=shareOf(cu);return !s||s.c.on;}
+function shareOf(name){const c=(S.cust2&&S.cust2.list||[]).find(x=>x.name===name||x.names.includes(name));if(!c)return null;
+  const tot=S.cust2.total||0;return {c,share:tot?c.cnt/tot:0};}
+function vSummary(){
+  const L=S.cust2&&S.cust2.list||[];if(!L.length)return "";
+  const tot=S.cust2.total||0,custs=[...new Set(DOCS.map(d=>d.cust))];
+  // 顧客（シェア行）ごとに、含めた顧客名のセルをまとめる
+  const rows=L.filter(x=>x.on).map(x=>{const cs=S.cells.filter(c=>x.names.includes(docOf(c).cust)||docOf(c).cust===x.name);
+    const ok=cs.filter(c=>val(c.id)==="OK").length,ng=cs.filter(c=>val(c.id)==="NG").length;
+    return {x,share:tot?x.cnt/tot:0,all:cs.length,ok,ng,in:cs.length>0};}).sort((a,b)=>b.share-a.share);
+  if(!rows.length)return `<div class="sheet" data-act="sumclose"><div data-stop="1"><b>サマリ</b><div class="empty">表示する顧客がありません（${SH.cust} シートの L4 に社数を入れてください）</div><button class="btn" data-act="sumclose">閉じる</button></div></div>`;
+  const pct=v=>(v*100).toFixed(1)+"%",cum=rows.reduce((n,r)=>n+r.share,0),inR=rows.filter(r=>r.in);
+  const wsum=inR.reduce((n,r)=>n+r.share,0),wok=inR.reduce((n,r)=>n+r.share*(r.all?r.ok/r.all:0),0);
+  return `<div class="sheet" data-act="sumclose"><div data-stop="1"><div style="display:flex;gap:8px;align-items:center"><b style="flex:1">サマリ</b><button class="ib" data-act="sumclose" aria-label="閉じる">✕</button></div>`+
+   `<div style="display:flex;gap:8px;align-items:center;font-size:13px">上位<button class="ib" data-act="topn" data-k="-1" aria-label="減らす">−</button><b>${S.cust2.topN}</b><button class="ib" data-act="topn" data-k="1" aria-label="増やす">＋</button>社を進捗に表示（Excel L4 に保存）</div>`+
+   `<div style="font-size:13px"><b>累計シェア ${pct(cum)}</b>${wsum?` ・ シェア加重OK率 <b>${pct(wok/wsum)}</b>`:""}</div>`+
+   `<div style="display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,2fr) 44px 44px;gap:4px 8px;align-items:center;font-size:12px;margin-top:6px"><small style="color:var(--sub)">顧客</small><small style="color:var(--sub)">シェア</small><small style="color:var(--sub);text-align:right">件数</small><small style="color:var(--sub);text-align:right">OK率</small>`+
+   rows.map(r=>`<span title="${esc((r.x.names.length>1||r.x.names[0]!==r.x.name?"含める顧客名："+r.x.names.join("／")+"\n":"")+(r.x.br?"支店数 "+r.x.br+"\n":"")+r.x.note)}">${esc(r.x.name)}${r.in?"":` <small style="color:var(--sub)">（シートに無し）</small>`}</span><span style="display:flex;align-items:center;gap:6px"><span style="flex:1;height:8px;background:var(--line);border-radius:4px;overflow:hidden"><i style="display:block;height:100%;width:${(r.share*100/Math.max(...rows.map(z=>z.share))).toFixed(1)}%;background:var(--jba)"></i></span><b style="min-width:42px;text-align:right">${pct(r.share)}</b></span><span style="text-align:right">${r.x.cnt}</span><span style="text-align:right">${r.in&&r.all?Math.round(r.ok/r.all*100)+"%":"－"}</span>`).join("")+
+   `</div><div style="font-size:11px;color:var(--sub)">件数・含める顧客名・上位社数は Excel の「${SH.cust}」シートで管理（全体 ${tot.toLocaleString()}件）。</div></div></div>`;
+}
 function vProgress(){
-  const r=cur(),c=counts(S.cust),k=counts("");
-  const custs=[...new Set(DOCS.map(d=>d.cust))];
+  const r=cur(),c=counts(S.cust,true),k=counts("");
+  const custs=[...new Set(DOCS.map(d=>d.cust))].filter(custVisible);
   const rate=c.all?Math.round(c.ok/c.all*100):0;
   const w=n=>(c.all?n/c.all*100:0).toFixed(1)+"%";
   const pchip=(act,key,l,n,on)=>`<button class="chip" data-act="${act}" data-k="${key}" aria-pressed="${on}">${l}${n==null?"":" "+n}</button>`;
   let h=head("進捗（AG-49）",`シート：${SH.prog} ・ ${APP_VERSION}`)+
-   `<div class="round"><div class="r"><small>回次</small>${S.rounds.length?`<b>${rlabel(r)}（最新）</b><small>更新日時 ${tsLong(r.ts)} ・ この回次の取込 ${r.n}回${r.re?` ・ 再反映 ${r.re}回`:""}${r.same?" ・ ＝前回と同じ内容":""}</small>`:`<b>まだありません</b><small>判定結果のJSONを取り込んでください</small>`}</div><button class="btn j" data-act="upd" title="判定結果のJSONを選び、今の回次に反映します（ファイルを画面にドラッグしても反映できます）">更新</button><input type="file" id="upd-file" accept=".json,application/json" data-act="updfile" hidden></div>`+
+   `<div class="round"><div class="r"><small>回次</small>${S.rounds.length?`<b>${rlabel(r)}（最新）</b><small>更新日時 ${tsLong(r.ts)} ・ この回次の取込 ${r.n}回${r.re?` ・ 再反映 ${r.re}回`:""}${r.same?" ・ ＝前回と同じ内容":""}</small>`:`<b>まだありません</b><small>判定結果のJSONを取り込んでください</small>`}</div><button class="btn j" data-act="upd" title="判定結果のJSONを選び、今の回次に反映します（ファイルを画面にドラッグしても反映できます）">更新</button><button class="btn" data-act="sumopen" style="background:transparent;color:#fff;border-color:#fff8" title="顧客シェアとOK率のサマリ">サマリ</button><input type="file" id="upd-file" accept=".json,application/json" data-act="updfile" hidden></div>`+
    `<div class="sum"><label>顧客名<select data-act="cust"><option value="">すべて</option>${custs.map(x=>`<option${x===S.cust?" selected":""}>${esc(x)}</option>`).join("")}</select></label>`+
    `<div class="g"><div class="l"><b>OK ${rate}%</b><span>全${c.all}</span></div><div class="bar" role="img" aria-label="OK ${c.ok}、NG（済）${c.ngDone}、NG（未）${c.ngTodo}、未 ${c.none}"><div style="width:${w(c.ok)};background:var(--done)"></div><div style="width:${w(c.ngDone)};background:var(--wait)"></div><div style="width:${w(c.ngTodo)};background:var(--ng)"></div><div style="width:${w(c.none)};background:var(--line)"></div></div>`+
    `<div class="gl"><span><i style="background:var(--done)"></i>OK ${c.ok}</span><span><i style="background:var(--wait)"></i>NG（済）${c.ngDone}</span><span><i style="background:var(--ng)"></i>NG（未）${c.ngTodo}</span><span><i style="background:var(--line)"></i>未 ${c.none}</span></div></div></div>`+
@@ -397,7 +445,7 @@ function vProgress(){
     const tip=hasPrev?(ch?`前回の取込：${b||"未"} → 今回：${v||"未"}`:"前回の取込と同じ"):"";
     return `<td><span class="cell ${CLS[st.k]}" title="${esc(tip)}" style="display:block;cursor:default;${S.cmp&&ch?"box-shadow:inset 0 0 0 2px #7c3aed":""}">${mark}${st.t}</span></td>`;};
   h+=`<div style="font-size:11px;color:var(--sub);padding:0 12px 6px">判定結果のJSONは「更新」で選ぶか、この画面にドラッグすると今の回次に反映します。</div>`;
-  h+=grid({cols:STEPS,hit:keep,td,cust:S.cust,allItems:S.pf==="all"});
+  h+=grid({cols:STEPS,hit:keep,td,cust:S.cust,allItems:S.pf==="all",vis:custVisible});
   h+=`<div class="legend"><span><i class="c-un">NG</i>未割当</span><span><i class="c-ng">NG3</i>未対応</span><span><i class="c-wait">NG3</i>対応済み＝再確認待ち</span><span><i class="c-done">OK✓</i>完了</span><span><i class="c-recur">再発</i>対応済みなのにNG</span><span><i class="c-left">OK!</i>要確認（対応していないのにOK）</span><span><i style="box-shadow:inset 0 0 0 2px #7c3aed">●OK</i>前回の取込から変わった</span><span><i>＝OK</i>前回の取込と同じ</span></div>`;
   return `<div class="body">${h}</div>`;
 }
@@ -963,6 +1011,10 @@ pane.addEventListener("click",e=>{
     commit({screen:"割り当て",op:"外す",bug:+b,cells:[c]});toast(`バグ${b}を外しました`);return;}
   if(a==="doimport"){const el=document.getElementById("rn-new");if(el&&S.imp){S.imp.rname=el.value.trim();if(S.add)S.add.rname=S.imp.rname;}doImport();return;}
   if(a==="docopy"){doCopy();return;}
+  if(a==="sumopen"){S.sum=true;render();return;}
+  if(a==="sumclose"){S.sum=false;render();return;}
+  if(a==="topn"){const n=Math.max(1,Math.min(S.cust2.list.length||30,S.cust2.topN+(+t.dataset.k)));if(n===S.cust2.topN)return;S.cust2.topN=n;S.cust2.list.forEach(c=>{c.on=c.rank>0&&c.rank<=n;});render();
+    Excel.run(async ctx=>{ctx.workbook.worksheets.getItem(SH.cust).getRange("L4").values=[[n]];await ctx.sync();}).catch(()=>{toast("上位社数をシートに書けませんでした");});return;}
   if(a==="upd"){const el=document.getElementById("upd-file");if(el){el.value="";el.click();}return;}
   if(a==="acc"){const k=t.dataset.k;S.acc[k]=!S.acc[k];render();return;}
   if(a==="radd"){S.radd=true;render();const el=document.getElementById("ra-input");if(el)el.focus();return;}
