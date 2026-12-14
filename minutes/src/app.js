@@ -1099,7 +1099,7 @@ function detailHTML(it) {
     hasT ? `<button class="btn sm" data-act="summarize" data-id="${it.id}" ${S.busy[it.id] ? 'disabled' : ''}>${it.st === 'ok' ? '再要約' : '要約する'}</button>` : '',
     hasT ? `<button class="btn sm" data-act="claude" data-id="${it.id}">Claude.ai で${it.st === 'ok' ? '再要約' : '要約'}</button>` : '',
     hasT && canEditBody(it) ? `<button class="btn sm" data-act="sum-text" data-id="${it.id}" title="ほかで作った要約テキストを貼り付けて、要約だけを入れ替えます">要約テキストで${it.st === 'ok' ? '入れ替え' : '登録'}</button>` : '',
-    it.st === 'ok' ? `<button class="btn sm" data-act="dl-md" data-id="${it.id}" title="議事の内容をMarkdownファイルでダウンロードします">⬇ MD</button>` : '',
+    it.st === 'ok' ? `<button class="btn sm" data-act="dl-md" data-id="${it.id}" title="議事の内容をMarkdownファイルでダウンロードします">⬇ 出力</button>` : '',
     S.admin ? `<button class="btn sm" data-act="groups" data-id="${it.id}">閲覧グループ</button>` : '',
     canDel ? `<button class="btn sm danger" data-act="delete" data-id="${it.id}">削除</button>` : '',
   ].join('')
