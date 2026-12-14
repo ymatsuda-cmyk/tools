@@ -82,17 +82,21 @@
   /* ---------- 進捗_AG-49 → 文書とセル ---------- */
   /* values: A列〜L列（1行目から）。B列（文書ID）に値のある行が文書の先頭。A列は結合可（上の値を引き継ぐ）。
      D列＝行番号（JSONの行番号と照合）、E列＝名称。oldLayout=true は行番号列を入れる前の並び（D列＝名称）。
-     空行が2行続いたところで一覧は終わり（その下のメモ書きは読まない） */
+     L列（備考）が「削除」の行は除外（文書の先頭行なら文書ごと）。空行が2行続いたところで一覧は終わり（その下のメモ書きは読まない） */
   function buildModel(values, oldLayout) {
     const docs = [], cells = [];
     const old = oldLayout === undefined ? !hasLineCol(values) : oldLayout;
-    let cur = null, lastCust = "", blank = 0;
+    let cur = null, lastCust = "", blank = 0, skipDoc = false;
     for (let r = HEADER_ROWS; r < values.length; r++) {
       const v = values[r] || [];
       const cust = str(v[0]), doc = str(v[1]), form = str(v[2]), name = str(v[old ? 3 : 4]), lineRaw = old ? "" : str(v[3]);
       if (!cust && !doc && !name) { if (++blank >= 2 && docs.length) break; continue; } // 空行が2行続いたら一覧の終わり（下のメモ書きは読まない）
       blank = 0;
-      if (cust) lastCust = cust;
+      if (cust) lastCust = cust; // 除外行でもA列の顧客名は引き継ぐ（下の行の顧客名が空欄のため）
+      // L列（備考）が「削除」の行は読まない。文書の先頭行が「削除」ならその文書は丸ごと除外、途中の行なら その行だけ除外
+      const del = str(v[11]).replace(/\s/g, "") === "削除";
+      if (doc) skipDoc = del; else if (!cur) skipDoc = del;
+      if (del || skipDoc) continue;
       if (doc || !cur) { cur = { g: docs.length, key: String(docs.length), cust: lastCust, doc: doc, form: form, items: [], rows: [], lines: [], firstRow: r }; docs.push(cur); }
       cur.items.push(name); cur.rows.push(r); cur.lines.push(lineRaw);
     }
