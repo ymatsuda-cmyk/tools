@@ -1207,6 +1207,7 @@ function minutesMarkdown(it, s, n) {
   } else L.push('ToDo はありません。')
   L.push('')
   if (n?.memo) L.push('## メモ', '', n.memo, '')
+  L.push('## マインドマップ', '', '（markmap 等で読み込めるアウトライン形式）', '', '```markdown', mapSource(it, s).trim(), '```', '')
   return L.join('\n')
 }
 
