@@ -18,8 +18,7 @@
 
 const LOADERS = {
   outlook: () => import('./providers/outlook.js'),
-  json: () => import('./providers/json.js'),
-  jsonbin: () => import('./providers/jsonbin.js')
+  json: () => import('./providers/json.js')
 }
 
 /** アカウントに色を指定しなかったときの並び順 */
