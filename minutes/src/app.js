@@ -1099,6 +1099,7 @@ function detailHTML(it) {
     hasT ? `<button class="btn sm" data-act="summarize" data-id="${it.id}" ${S.busy[it.id] ? 'disabled' : ''}>${it.st === 'ok' ? '再要約' : '要約する'}</button>` : '',
     hasT ? `<button class="btn sm" data-act="claude" data-id="${it.id}">Claude.ai で${it.st === 'ok' ? '再要約' : '要約'}</button>` : '',
     hasT && canEditBody(it) ? `<button class="btn sm" data-act="sum-text" data-id="${it.id}" title="ほかで作った要約テキストを貼り付けて、要約だけを入れ替えます">要約テキストで${it.st === 'ok' ? '入れ替え' : '登録'}</button>` : '',
+    it.st === 'ok' ? `<button class="btn sm" data-act="dl-md" data-id="${it.id}" title="議事の内容をMarkdownファイルでダウンロードします">⬇ 出力</button>` : '',
     S.admin ? `<button class="btn sm" data-act="groups" data-id="${it.id}">閲覧グループ</button>` : '',
     canDel ? `<button class="btn sm danger" data-act="delete" data-id="${it.id}">削除</button>` : '',
   ].join('')
@@ -1175,6 +1176,38 @@ function bodyAll(it) {
     ${memo}
     <p class="foot">要約：${esc(s.model || '—')}${s.edited ? ' ・ 手直し済み' : ''} ・ 時刻を押すと、その発言を文字起こしで表示します</p>
   </div>`
+}
+
+/** 議事の内容を Markdown 文字列にする（サマリ・論点別・決定事項・ToDo・メモ） */
+function minutesMarkdown(it, s, n) {
+  const L = []
+  const tt = (t) => (t ? ` (${t})` : '')
+  L.push(`# ${it.title}`, '', `- 日時：${toDate(it.date).getFullYear()}/${md(it.date)} ${hm(it.date)}`, `- 長さ：${fmtDur(it.dur)}`, '')
+  L.push('## サマリ', '', s.summary || s.cardSummary || '（なし）', '')
+  L.push('## 論点別', '')
+  if (s.agenda.length) {
+    s.agenda.forEach((a) => {
+      L.push(`### ${a.topic}${tt(a.t)}`, '')
+      a.points.forEach((p) => L.push(`- ${p.text}${tt(p.t)}`))
+      if (a.points.length) L.push('')
+      if (a.outcome) L.push(`**結論：** ${a.outcome}`, '')
+    })
+  } else L.push('論点はありません。', '')
+  if (s.topics.length) L.push('### 未解決の論点', '', ...s.topics.map((t) => `- ${t}`), '')
+  L.push('## 決定事項', '')
+  L.push(...(s.decisions.length ? s.decisions.map((d) => `- ${d.text}${tt(d.t)}`) : ['決定事項はありません。']), '')
+  L.push('## ToDo', '')
+  const todos = s.todos || []
+  if (todos.length) {
+    todos.forEach((t, i) => {
+      const meta = [t.owner && `担当：${t.owner}`, t.due && `期限：${t.due}`].filter(Boolean).join(' / ')
+      L.push(`- [${doneOf(n, todoKey(t, i)) ? 'x' : ' '}] ${t.text}${meta ? `（${meta}）` : ''}`)
+      logsOf(n, todoKey(t, i)).forEach((g) => L.push(`  - ${fmtLog(g.d)} ${g.x}`))
+    })
+  } else L.push('ToDo はありません。')
+  L.push('')
+  if (n?.memo) L.push('## メモ', '', n.memo, '')
+  return L.join('\n')
 }
 
 function memoSection(it, n) {
@@ -2612,6 +2645,19 @@ const ACT = {
     S.seek = { t: parseT(a.dataset.t), scrolled: false }
     S.dtab = 'tr'
     paintDetail()
+  },
+  'dl-md': async (a) => {
+    const it = S.byId.get(a.dataset.id)
+    const s = cached(it, 's'), n = cached(it, 'n')
+    if (!s) { toast('要約がまだ読み込まれていません。', true); return }
+    const text = minutesMarkdown(it, s, n)
+    const name = `${String(it.date || '').slice(0, 10).replace(/-/g, '')}_${it.title}`.replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 80) + '.md'
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/markdown;charset=utf-8' }))
+    const l = document.createElement('a')
+    l.href = url; l.download = name
+    document.body.appendChild(l); l.click(); l.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+    toast('Markdown をダウンロードしました。')
   },
   'copy-tr': async (a) => {
     const t = cached(S.byId.get(a.dataset.id), 't')
