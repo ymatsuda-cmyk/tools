@@ -13,7 +13,9 @@
     --border-strong:#3B4049;
     --text:#EDEBE6;
     --text-secondary:#9A968D;
-    --text-muted:#66625A;
+    --text-muted:#86827A;
+    --shadow-hover:0 10px 24px rgba(0,0,0,0.38);
+    --badge-bg:rgba(20,23,28,0.62);
     --accent:#5FA8A0;
     --accent-soft:rgba(95,168,160,0.16);
     --danger:#D9694F;
@@ -36,7 +38,9 @@
     --border-strong:#CBC6B8;
     --text:#211E19;
     --text-secondary:#5C564A;
-    --text-muted:#8C8676;
+    --text-muted:#78725F;
+    --shadow-hover:0 8px 20px rgba(60,50,30,0.14);
+    --badge-bg:rgba(255,255,255,0.86);
     --accent:#3E8F86;
     --accent-soft:rgba(62,143,134,0.14);
     --danger:#C1503A;
@@ -45,17 +49,17 @@
   body{
     margin:0;background:var(--bg);color:var(--text);
     font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic",sans-serif;
-    -webkit-font-smoothing:antialiased;
+    -webkit-font-smoothing:antialiased;line-height:1.5;
   }
   .mono{font-family:ui-monospace,"SF Mono",Menlo,monospace;}
-  .wrap{max-width:1100px;margin:0 auto;padding:0 20px 80px;}
+  .wrap{max-width:1160px;margin:0 auto;padding:0 24px 80px;}
 
   /* dash-fixedの上側のすき間はpadding-top側に持たせる。wrap側に持たせると、
      スクロール開始直後だけsticky化前の位置からガタつくため */
   .dash-fixed{position:sticky;top:0;z-index:10;background:var(--bg);padding-top:24px;display:flow-root;}
   .links-fixed{position:sticky;top:var(--dash-fixed-h,0px);z-index:5;background:var(--bg);display:flow-root;}
-  header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px;}
-  header h1{font-size:20px;font-weight:600;margin:0;letter-spacing:0.2px;}
+  header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;}
+  header h1{font-size:22px;font-weight:700;margin:0;letter-spacing:0.3px;}
   .head-actions{display:flex;gap:8px;}
   .icon-btn{
     background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
@@ -72,7 +76,9 @@
   .main-tabs{display:flex;gap:4px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:3px;margin-bottom:14px;width:fit-content;max-width:100%;overflow-x:auto;}
   .main-tabs button{flex:0 0 auto;background:transparent;border:none;color:var(--text-muted);font-size:13px;padding:7px 16px;border-radius:7px;cursor:pointer;}
   .main-tabs .add-tab{font-size:18px;line-height:1;padding:6px 10px;}
-  .main-tabs button.active{background:var(--surface-2);color:var(--text);}
+  .main-tabs button{transition:color .15s ease,background .15s ease;}
+  .main-tabs button:hover:not(.active){color:var(--text-secondary);}
+  .main-tabs button.active{background:var(--surface-2);color:var(--text);font-weight:600;box-shadow:inset 0 -2px 0 var(--accent);}
   .view[hidden]{display:none;}
 
   .monitor-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;}
@@ -403,12 +409,14 @@
   }
   .size-group button.active{background:var(--surface-2);color:var(--text);}
 
-  .chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:16px;}
+  .chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:18px;scrollbar-width:thin;}
   .chip{
     flex-shrink:0;font-size:12px;padding:6px 12px;border-radius:20px;cursor:pointer;
     border:1px solid var(--border);color:var(--text-secondary);white-space:nowrap;transition:all .15s ease;
   }
-  .chip.active{background:var(--accent-soft);color:var(--accent);border-color:transparent;}
+  .chip.active{background:var(--accent-soft);color:var(--accent);border-color:var(--accent);font-weight:600;}
+  .chip-count{margin-left:6px;font-size:10px;color:var(--text-muted);font-family:ui-monospace,"SF Mono",Menlo,monospace;}
+  .chip.active .chip-count{color:var(--accent);}
   .chip:hover:not(.active){border-color:var(--border-strong);color:var(--text);}
 
   .grid{
@@ -418,15 +426,16 @@
   }
   .card{
     background:var(--surface);border:var(--card-border-w) solid var(--border);border-radius:var(--card-radius);
-    overflow:hidden;cursor:pointer;position:relative;
+    overflow:hidden;cursor:pointer;position:relative;display:flex;flex-direction:column;
     transition:border-color .2s ease,transform .18s ease,box-shadow .2s ease;
   }
   .card:hover{
-    border-color:var(--border-strong);
-    transform:scale(1.07);
-    box-shadow:0 14px 32px rgba(0,0,0,0.5);
+    border-color:var(--accent);
+    transform:translateY(-3px);
+    box-shadow:var(--shadow-hover);
     z-index:4;
   }
+  .card:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
   .card.dragging{opacity:0.4;transform:none;box-shadow:none;cursor:grabbing;}
   .grid.reordering .card:hover{transform:none;box-shadow:none;}
   .card[data-size="wide"]{grid-column:span 2;}
@@ -436,7 +445,7 @@
   .card[data-size="wide"] .thumb{height:var(--thumb-h);}
 
   .thumb{
-    position:relative;height:var(--thumb-h);background:var(--surface-2);
+    position:relative;height:var(--thumb-h);background:var(--surface-2);flex-shrink:0;
     display:flex;align-items:center;justify-content:center;overflow:hidden;
   }
   .thumb img,.thumb video{
@@ -475,35 +484,67 @@
   .tile.cat-cloud   {background:#1D2C3D;color:#7FB0E0;}
   .tile.cat-chat    {background:#3A1F2C;color:#E0709D;}
   .tile.cat-calendar{background:#3A311A;color:#E0BA5F;}
+  /* 白背景では、同じ色味の淡いタイルにする（暗いタイルが浮いて見えないように） */
+  html[data-theme="light"] .tile.cat-ai      {background:#ECE8FB;color:#6A5AC8;}
+  html[data-theme="light"] .tile.cat-excel   {background:#E3F2E6;color:#3C8A50;}
+  html[data-theme="light"] .tile.cat-youtube {background:#FBE6E6;color:#C24C4B;}
+  html[data-theme="light"] .tile.cat-site    {background:#E4EEF8;color:#3B76AD;}
+  html[data-theme="light"] .tile.cat-code    {background:#DFF2EF;color:#268C7D;}
+  html[data-theme="light"] .tile.cat-doc     {background:#FAEEDF;color:#B06F2A;}
+  html[data-theme="light"] .tile.cat-db      {background:#DFF2EF;color:#268C7D;}
+  html[data-theme="light"] .tile.cat-cloud   {background:#E4EEF8;color:#3B76AD;}
+  html[data-theme="light"] .tile.cat-chat    {background:#FAE4EE;color:#BA4579;}
+  html[data-theme="light"] .tile.cat-calendar{background:#FAF1DC;color:#A07B1A;}
 
   .type-badge{
     position:absolute;top:8px;right:8px;width:22px;height:22px;border-radius:6px;
-    background:rgba(20,23,28,0.8);display:flex;align-items:center;justify-content:center;
+    background:var(--badge-bg);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;
     font-size:11px;color:var(--text-secondary);z-index:2;
   }
   .type-badge svg{width:13px;height:13px;}
   .run-badge{
-    position:absolute;bottom:8px;left:8px;font-size:10px;padding:3px 7px;border-radius:5px;
-    background:rgba(20,23,28,0.8);color:var(--text-secondary);z-index:2;
+    position:absolute;bottom:8px;left:8px;font-size:10px;padding:2px 7px;border-radius:5px;letter-spacing:0.4px;
+    background:var(--badge-bg);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:var(--text-secondary);z-index:2;
   }
   .card-actions{position:absolute;top:8px;left:8px;display:none;gap:4px;z-index:3;}
   .card:hover .card-actions{display:flex;}
   .mini-btn{
-    width:22px;height:22px;border-radius:6px;background:rgba(20,23,28,0.8);
+    width:22px;height:22px;border-radius:6px;background:var(--badge-bg);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
     color:var(--text-secondary);display:flex;align-items:center;justify-content:center;
     font-size:11px;cursor:pointer;border:none;
   }
   .mini-btn:hover{color:var(--text);}
   .mini-btn.del:hover{color:var(--danger);}
 
-  .card-body{padding:10px 11px 12px;}
+  .card-body{padding:11px 12px 12px;display:flex;flex-direction:column;gap:7px;flex:1;min-width:0;}
   .card-title{
-    font-size:13px;font-weight:600;line-height:1.4;margin:0 0 3px;overflow:hidden;
+    font-size:13.5px;font-weight:600;line-height:1.45;margin:0;overflow:hidden;
     text-overflow:ellipsis;display:-webkit-box;line-clamp:2;-webkit-line-clamp:2;-webkit-box-orient:vertical;
   }
   .card-meta{font-size:11px;color:var(--text-muted);}
-  .card-updated{font-size:10px;color:var(--text-muted);margin-top:3px;}
-  .card-path{font-size:10px;color:var(--text-muted);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .card-updated{font-size:10px;color:var(--text-muted);white-space:nowrap;flex-shrink:0;}
+  .card-path{font-size:10px;color:var(--text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .card-foot{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:auto;min-width:0;}
+  /* カテゴリ名は、サムネイルのカテゴリ色と同じ系統の小さなラベルで見せる */
+  .card-cat{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+    font-size:10.5px;font-weight:600;padding:2px 8px;border-radius:99px;
+    background:var(--surface-2);color:var(--text-secondary);}
+  .card-cat.cat-ai{background:rgba(167,156,232,0.16);color:#B4AAF0;}
+  .card-cat.cat-excel{background:rgba(127,196,141,0.16);color:#8CCF99;}
+  .card-cat.cat-youtube{background:rgba(226,128,127,0.16);color:#EA8F8E;}
+  .card-cat.cat-site,.card-cat.cat-cloud{background:rgba(127,176,224,0.16);color:#8DBBE6;}
+  .card-cat.cat-code,.card-cat.cat-db{background:rgba(111,201,188,0.16);color:#7DD1C4;}
+  .card-cat.cat-doc{background:rgba(224,160,95,0.16);color:#E6AB70;}
+  .card-cat.cat-chat{background:rgba(224,112,157,0.16);color:#E87FA8;}
+  .card-cat.cat-calendar{background:rgba(224,186,95,0.16);color:#E6C370;}
+  html[data-theme="light"] .card-cat.cat-ai{background:#ECE8FB;color:#5B4BB8;}
+  html[data-theme="light"] .card-cat.cat-excel{background:#E3F2E6;color:#2E7A41;}
+  html[data-theme="light"] .card-cat.cat-youtube{background:#FBE6E6;color:#B03A39;}
+  html[data-theme="light"] .card-cat.cat-site,html[data-theme="light"] .card-cat.cat-cloud{background:#E4EEF8;color:#2F6699;}
+  html[data-theme="light"] .card-cat.cat-code,html[data-theme="light"] .card-cat.cat-db{background:#DFF2EF;color:#1E7A6C;}
+  html[data-theme="light"] .card-cat.cat-doc{background:#FAEEDF;color:#9A5E1F;}
+  html[data-theme="light"] .card-cat.cat-chat{background:#FAE4EE;color:#A8366A;}
+  html[data-theme="light"] .card-cat.cat-calendar{background:#FAF1DC;color:#8C6A12;}
 
   .empty{grid-column:1/-1;text-align:center;padding:60px 20px;color:var(--text-muted);}
   .empty .big{font-size:15px;color:var(--text-secondary);}
@@ -1074,7 +1115,7 @@
       <button data-tab="data">データ</button>
       <button data-tab="link">連携</button>
       <button data-tab="monitor">監視</button>
-      <button data-tab="json">JSON編集</button>
+      <button data-tab="json">JSON（上級）</button>
     </div>
 
     <div class="tab-panel active" data-panel="display">
@@ -1089,6 +1130,9 @@
           <option value="light">ライト（背景が白）</option>
         </select>
       </div>
+      <details class="acc">
+        <summary>カードの細かい調整</summary>
+        <div class="acc-body">
       <div class="field">
         <label>カード最小幅</label>
         <div class="range-row">
@@ -1131,6 +1175,8 @@
           <span class="val mono" id="v-fade"></span>
         </div>
       </div>
+        </div>
+      </details>
       <div class="field">
         <label>非表示カード</label>
         <div id="hiddenCards" class="hint">非表示のカードはありません</div>
@@ -1250,6 +1296,9 @@
         </div>
         <div class="hint">JSONの内容をそのまま入力欄に読み込みます。更新間隔などを直して保存できます</div>
       </div>
+      <details class="acc">
+        <summary>JSONで直接編集</summary>
+        <div class="acc-body">
       <div class="field">
         <label>監視対象（JSON）</label>
         <textarea id="s-monitors" spellcheck="false" style="min-height:180px;"></textarea>
@@ -1258,6 +1307,8 @@
           type を <code>copilot</code> / <code>manual</code> / <code>quota</code> にすると endpoint は不要です。</div>
       </div>
       <button class="btn btn-primary" id="btn-applymonitors" style="width:100%;">監視対象を保存</button>
+        </div>
+      </details>
     </div>
 
     <div class="tab-panel" data-panel="json">
@@ -1658,12 +1709,19 @@ function setStatus(msg){
 /* ---------- 描画 ---------- */
 function renderChips(){
   const cats = ['すべて', ...new Set(resources.map(r=>r.category).filter(Boolean))];
+  /* 件数はリンクタブに出ているカードだけで数える */
+  const shown = resources.filter(r=>DashboardConfig.isVisible(r) && DashboardConfig.cardTab(r, 'links', configuredTabs()) === 'links');
   const el = document.getElementById('chips');
   el.innerHTML = '';
   cats.forEach(cat=>{
     const c = document.createElement('div');
     c.className = 'chip' + (cat===activeCategory ? ' active' : '');
+    const n = cat==='すべて' ? shown.length : shown.filter(r=>r.category===cat).length;
     c.textContent = cat;
+    const count = document.createElement('span');
+    count.className = 'chip-count';
+    count.textContent = n;
+    c.appendChild(count);
     c.onclick = ()=>{ activeCategory = cat; render(); };
     el.appendChild(c);
   });
@@ -1675,6 +1733,34 @@ function formatUpdatedAt(iso){
   if(isNaN(d)) return '';
   const pad = n => String(n).padStart(2,'0');
   return `更新日時: ${d.getFullYear()}/${pad(d.getMonth()+1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/** カード用の短い更新日表示（今日 10:05 / 昨日 / 3日前 / 12/1 / 2025/12/1）。正確な日時は title に残す */
+function formatUpdatedShort(iso){
+  if(!iso) return '';
+  const d = new Date(iso);
+  if(isNaN(d)) return '';
+  const pad = n => String(n).padStart(2,'0');
+  const now = new Date();
+  const day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(now) - day(d)) / 86400000);
+  if(diff === 0) return `今日 ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  if(diff === 1) return '昨日';
+  if(diff > 1 && diff < 7) return `${diff}日前`;
+  if(d.getFullYear() === now.getFullYear()) return `${d.getMonth()+1}/${d.getDate()}`;
+  return `${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()}`;
+}
+
+function cardBodyHTML(r){
+  const upd = formatUpdatedShort(r.updatedAt);
+  return `<div class="card-body">
+        <div class="card-title">${esc(r.title)}</div>
+        ${cardPathHTML(r)}
+        <div class="card-foot">
+          <span class="card-cat cat-${categoryOf(r)}">${esc(r.category || '未分類')}</span>
+          ${upd ? `<span class="card-updated mono" title="${esc(formatUpdatedAt(r.updatedAt))}">${upd}</span>` : ''}
+        </div>
+      </div>`;
 }
 
 function thumbHTML(r){
@@ -1721,12 +1807,7 @@ function render(){
   grid.innerHTML = list.map(r=>`
     <div class="card" draggable="true" data-id="${r.id}" data-url="${r.url}" data-size="${r.cardSize||'normal'}">
       ${thumbHTML(r)}
-      <div class="card-body">
-        <div class="card-title">${r.title}</div>
-        <div class="card-meta mono">${r.category || '未分類'}</div>
-        ${cardPathHTML(r)}
-        <div class="card-updated mono">${formatUpdatedAt(r.updatedAt)}</div>
-      </div>
+      ${cardBodyHTML(r)}
     </div>`).join('');
 
   // autoplay属性が効かないブラウザでも再生されるよう明示的に呼ぶ
@@ -5388,7 +5469,7 @@ function renderCustomTabs(){
     grid.innerHTML = list.map(r=>`
       <div class="card" data-id="${esc(r.id)}" data-url="${esc(r.url)}" data-size="${esc(r.cardSize||'normal')}">
         ${thumbHTML(r)}
-        <div class="card-body"><div class="card-title">${esc(r.title)}</div><div class="card-meta mono">${esc(r.category || '未分類')}</div>${cardPathHTML(r)}<div class="card-updated mono">${formatUpdatedAt(r.updatedAt)}</div></div>
+        ${cardBodyHTML(r)}
       </div>`).join('');
     grid.querySelectorAll('.card').forEach(card=>card.addEventListener('click', e=>{
       if(!e.target.closest('.card-actions')) openResource(resources.find(x=>x.id===card.dataset.id));
