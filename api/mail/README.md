@@ -2,7 +2,7 @@
 
 受信トレイ（トップフォルダ）のメールを取ってくる共通の入口です。取得元は差し替えられ、
 Outlook（Microsoft Graph）、サインインなしで使えるJSON決め打ち、外部が書き込んだ
-JSONBinを読むだけの3つが入っています。
+ダッシュボードの保存先(GitHub)を読むだけの3つが入っています。
 アカウントは何個でも並べられます。サブフォルダは見ません。
 
 ```
@@ -12,11 +12,11 @@ api/mail/
 └── providers/
     ├── outlook.js         Microsoft Graph（受信トレイのみ）
     ├── json.js            サインイン不要。固定のメールや共有JSON
-    └── jsonbin.js         サインイン不要。JSONBinを読むだけ（書き込みは外部で行う）
+    └── github.js          サインイン不要。ダッシュボードの保存先(GitHub)の 名前/ フォルダを読む
 ```
 
-Outlook はブラウザから直接 Microsoft にサインインします。JSON・JSONBinはどちらもサインインも
-サーバーも要りません（JSONBinは読み込み専用で、書き込みは外部で行います）。
+Outlook はブラウザから直接 Microsoft にサインインします。JSON・GitHubはどちらもサインインも
+サーバーも要りません（GitHubは読み込み専用で、書き込みは Mac のスクリプトが行います）。
 
 ---
 
@@ -164,46 +164,47 @@ URL先のJSONは、次のどの形でも構いません。
 
 ---
 
-## JSONBinから受け取る（`provider: "jsonbin"`）
+## GitHubから受け取る（`provider: "github"`）
 
-`json`と同じくサインインが要りません。違いは、メール本文をダッシュボード側には持たせず、
-**外部（GAS・手動など）が [jsonbin.io](https://jsonbin.io/) のBinに書き込んだものを読むだけ**
-という点です。読み込み専用で、ダッシュボードからの書き込みはしません。
+JSONBin はやめました。代わりに、ダッシュボードの保存先リポジトリ（設定 > データ > GitHub。
+ふつうは `data` リポジトリ）の**保存フォルダ（既定 `dashboard`）の下に「名前」のフォルダを作り**、
+そこに置いた `mail.enc.json` を読みます。
+
+```
+data リポジトリ
+└── dashboard/            ← ダッシュボードの保存フォルダ（state.enc.json がある所）
+    └── <名前>/
+        └── mail.enc.json
+```
+
+- `<名前>` はアカウントの `name`、無ければ `id`。半角英数字と `.` `_` `-` だけ。
+- 中身は**ダッシュボードと同じパスフレーズ**で暗号化します（`common/ghvault.js` の `ghvault/v1`）。
+  トークンもパスフレーズもダッシュボードのGitHub接続をそのまま使うので、アカウントごとの設定はありません。
+- 読み込み専用です。書き込みは Mac の `mac/scripts/github/github_aes_sync.py` に
+  `"envelope": "ghvault"` の設定で行います（例: `mac/scripts/github/config/dashboard-mail.json`）。
+- 以前の `"provider": "jsonbin"` のアカウントも、この取得元で読みます（`binId`/`apiKey` は使いません）。
 
 ### アカウントの書き方
 
 ```json
-{ "id": "share", "label": "共有箱", "provider": "jsonbin", "maxAgeDays": 3,
-  "binId": "6512abcd1f2e3a4b5c6d7e8f",
-  "apiKey": "$2a$10$ここにX-Master-KeyかAccess Keyを入れる" }
+{ "id": "mail", "label": "共有箱", "provider": "github", "maxAgeDays": 3 }
 ```
 
 | キー | 必須 | 内容 |
 |---|---|---|
-| `binId` | 必須 | jsonbin.io のBin ID |
-| `apiKey` | 必須 | 読み込みに使うキー（`X-Master-Key`。Access Keyで読み込み専用に絞ってもよい） |
-| `maxAgeDays` | 任意 | このアカウントだけ有効期間を上書きする |
+| `name` | 任意 | フォルダ名。省略すると `id` |
 
-Bin1つにつきメールボックス1つの対応で、アカウントごとに別々のBin/キーを指定できます。
+### 中身の形
 
-### 外部からの書き込み方（例）
+「JSON で決め打ちする」の**配列・包んだオブジェクト・メール1件そのもの**の3通りが使えます。
 
-GASなど、ブラウザの外からBinの内容を丸ごと上書きします。
-
-```
-PUT https://api.jsonbin.io/v3/b/{binId}
-Content-Type: application/json
-X-Master-Key: {apiKey}
-
+```json
 [
-  { "subject": "お知らせ", "from": "info@example.com", "receivedAt": "2026-09-16T10:00:00+09:00" },
-  { "subject": "請求書",   "from": "billing@example.com", "receivedAt": "2026-09-15T09:00:00+09:00", "isRead": false }
+  { "subject": "お知らせ", "from": "info@example.com", "receivedAt": "2026-09-16T10:00:00+09:00" }
 ]
 ```
 
-中身の形は「JSON で決め打ちする」の**配列・包んだオブジェクト・メール1件そのもの**の
-3通りが使えます（NDJSONはJSONBinの性質上想定していません。1件の書き方は上の表と同じです）。
-まだ何も書き込んでいない（Binが空/存在しない）ときは、カードは「新着なし」として扱います。
+ファイルがまだ無いときは、カードは空として扱います。
 
 ---
 

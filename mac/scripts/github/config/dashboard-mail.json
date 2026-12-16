@@ -1,0 +1,17 @@
+{
+  "id": "dashboard-mail",
+  "description": "ダッシュボードのmailカード（provider: github, name: mail）向け。以前のJSONBin（jsonbin/config/mail.json）の置き換え",
+  "enabled": false,
+  "source_folder": "/Users/yuya/Library/CloudStorage/OneDrive-株式会社ライターム/data/mail",
+  "include": ["mail.json"],
+  "repository_root": "/Users/yuya/data",
+  "repo_subfolder": "dashboard/mail",
+  "branch": "main",
+  "commit_message": "auto: update dashboard mail data (encrypted)",
+  "remote_name": "origin",
+
+  "envelope": "ghvault",
+  "ghvault_app": "dashboard",
+  "account": "private",
+  "passphrase_file": "~/.config/github_aes_sync/dashboard.pass"
+}

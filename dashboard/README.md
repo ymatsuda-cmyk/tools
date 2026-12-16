@@ -216,7 +216,7 @@ clipstock の「完了ぶんをまとめて生成」を、clipstock を開かず
 | `space` | 最初に選んでおくパターン（省略可。省略時は spaces.json の既定） |
 | `model` | 最初に選んでおくAI（省略可。省略時は clipstock で選択中のもの） |
 | `showSpace` | `false` でパターンのコンボボックスを隠す。`space` の値で固定される |
-| `aiBinId` / `aiBinKey` / `aiBinPass` | AI用 JSONBin（`api/ai/` で編集する Bin）の Bin ID・APIキー・パスフレーズ（暗号化していなければ省略可）。設定画面の入力欄と同じ。空なら clipstock の JSONBin 設定を使う。取り込めたAI一覧・既定のAIがこのカードで使われる |
+| `aiName` | AI設定の名前（フォルダ名）。GitHub接続時、保存フォルダの下の `<aiName>/ai-settings.enc.json` からAI一覧・既定のAIを読む。省略時は `ai`。ファイルはカードの設定の「この端末のAI設定をGitHubに保存」で作る。無いときや未接続のときは、この端末のAI設定のまま動く |
 
 ### 今日の予定（`type: "schedule"`）
 
@@ -407,15 +407,12 @@ WBSカンバンアドインの `wbs` シートを、**遅延・本日〆**と**�
 { "id": "wbs", "name": "WBSカンバン", "type": "kanban", "cardSize": "wide" }
 ```
 
-`url`・`binId` をどちらも省略すると、既定の `data/kanban/wbs-tasks.enc.json`（GitHub Pages経由）から
+`url` を省略すると、既定の `data/kanban/wbs-tasks.enc.json`（GitHub Pages経由）から
 読みます。`mac/scripts/github/github_aes_sync.py` が暗号化して書き込んだものです。
 
 | キー | 内容 |
 |---|---|
 | `url` | 取得元を直接指定したいときのURL。省略時は既定のURLを使う |
-| `binId` | 旧方式。`url` を省略し、JSONBinから読みたいときに指定する（`jsonbin_sync.py` が書き込むBin） |
-| `keyType` | `binId` 使用時のみ。`none`（公開Bin・既定のおすすめ）/ `access`（Access Key）/ `master` |
-| `apiKey` | `binId` 使用時、`keyType` が `none` 以外のときの読み取りキー |
 | `user` | その担当者（N列）だけにする。省略で全員 |
 | `category` | その大分類（A列）と完全一致するものだけにする。省略ですべて |
 | `classification` | その小分類（B列）と完全一致するものだけにする。省略ですべて |

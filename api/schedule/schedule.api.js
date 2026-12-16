@@ -23,8 +23,11 @@
 const LOADERS = {
   outlook: () => import('./providers/outlook.js'),
   json: () => import('./providers/json.js'),
-  jsonbin: () => import('./providers/jsonbin.js')
+  github: () => import('./providers/github.js')
 }
+
+/** 以前の取得元名。JSONBinはやめたので、同じ名前のアカウントは GitHub から読む */
+const ALIASES = { jsonbin: 'github' }
 
 /** アカウントに色を指定しなかったときの並び順 */
 const PALETTE = ['#5FA8A0', '#8F7BD6', '#E0B252', '#D9694F', '#6F9FD8', '#B58AC4']
@@ -32,7 +35,7 @@ const PALETTE = ['#5FA8A0', '#8F7BD6', '#E0B252', '#D9694F', '#6F9FD8', '#B58AC4
 const loaded = new Map()
 
 function loadProvider(providerId) {
-  const key = providerId || 'outlook'
+  const key = ALIASES[providerId] || providerId || 'outlook'
   const load = LOADERS[key]
   if (!load) throw new Error(`知らない取得元です: ${key}`)
   if (!loaded.has(key)) loaded.set(key, load())

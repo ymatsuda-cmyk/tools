@@ -12,6 +12,11 @@ repository_root/repo_subfolder に置き、commit / push する。
 - 設定ごとに GitHub アカウント（SSH鍵 / トークン / コミット者）を切り替えられる。
   アカウントの秘密情報はリポジトリ外の accounts ファイルに置く。
 
+- "envelope": "ghvault" にすると、ダッシュボード（common/ghvault.js）と同じ形式
+  （ghvault/v1）で暗号化する。ダッシュボードの保存先リポジトリ（data）の
+  dashboard/<名前>/ に置けば、ダッシュボードの「github」取得元がそのまま読める。
+  パスフレーズはダッシュボードの GitHub 接続と同じものにする。.json だけが対象。
+
 使い方:
   python3 github_aes_sync.py --config config/minutes-aes.json
   python3 github_aes_sync.py --config a.json --config b.json   # 複数
@@ -20,7 +25,7 @@ repository_root/repo_subfolder に置き、commit / push する。
   python3 github_aes_sync.py --config a.json --decrypt data/minutes/x.enc.json
 """
 
-APP_VERSION = "rev_20261002_aes1"
+APP_VERSION = "rev_20261216_ghvault1"
 
 import argparse
 import base64
@@ -41,6 +46,10 @@ PBKDF2_ITER = 250000
 
 # 既定のアカウント定義ファイル（リポジトリ外。トークン等はここにだけ置く）
 DEFAULT_ACCOUNTS_FILE = "~/.config/github_aes_sync/accounts.json"
+
+# ダッシュボード（common/ghvault.js）と同じ形式。片方だけ変えるとブラウザで復号できなくなる
+GHVAULT_FORMAT = "ghvault/v1"
+GHVAULT_ITER = 600000
 
 # 既定の暗号ファイル名の付け方: foo.json -> foo.enc.json / foo.csv -> foo.csv.enc.json
 DEFAULT_ENC_SUFFIX = ".enc.json"
@@ -263,6 +272,65 @@ def decrypt_envelope(envelope, passphrase):
         raise ValueError("復号できません（パスフレーズ違い、またはファイル破損）") from e
 
 
+def ghvault_app(config):
+    """"envelope": "ghvault" のときのアプリ名（common/ghvault.js の app）。それ以外は None。"""
+    if config.get("envelope", "kanban") != "ghvault":
+        return None
+    return config.get("ghvault_app", "dashboard")
+
+
+def encrypt_ghvault(plain, passphrase, app):
+    """common/ghvault.js の seal() と同じ封筒を作る（AAD は "ghvault:<app>"）。"""
+
+    AESGCM = _aesgcm()
+    salt = secrets.token_bytes(16)
+    iv = secrets.token_bytes(12)
+    key = derive_key(passphrase, salt, GHVAULT_ITER)
+    ct = AESGCM(key).encrypt(iv, plain, f"ghvault:{app}".encode("utf-8"))
+
+    b64 = lambda b: base64.b64encode(b).decode("ascii")
+    return {
+        "format": GHVAULT_FORMAT,
+        "app": app,
+        "kdf": {"name": "PBKDF2", "hash": "SHA-256", "iterations": GHVAULT_ITER, "salt": b64(salt)},
+        "cipher": {"name": "AES-GCM", "iv": b64(iv)},
+        "data": b64(ct),
+    }
+
+
+def decrypt_ghvault(envelope, passphrase, app):
+    if not isinstance(envelope, dict) or envelope.get("format") != GHVAULT_FORMAT:
+        raise ValueError("暗号ファイルの形式が違います")
+    if envelope.get("app") != app:
+        raise ValueError(f"別のアプリのデータファイルです（{envelope.get('app')}）")
+
+    from cryptography.exceptions import InvalidTag
+
+    AESGCM = _aesgcm()
+    salt = base64.b64decode(envelope["kdf"]["salt"])
+    iv = base64.b64decode(envelope["cipher"]["iv"])
+    ct = base64.b64decode(envelope["data"])
+    key = derive_key(passphrase, salt, int(envelope["kdf"].get("iterations", GHVAULT_ITER)))
+    try:
+        return AESGCM(key).decrypt(iv, ct, f"ghvault:{app}".encode("utf-8"))
+    except InvalidTag as e:
+        raise ValueError("復号できません（パスフレーズ違い、またはファイル破損）") from e
+
+
+def seal_for(config, plain, passphrase, fmt):
+    app = ghvault_app(config)
+    if app:
+        return encrypt_ghvault(plain, passphrase, app)
+    return encrypt_bytes(plain, passphrase, fmt)
+
+
+def open_for(config, envelope, passphrase):
+    app = ghvault_app(config)
+    if app:
+        return decrypt_ghvault(envelope, passphrase, app)
+    return decrypt_envelope(envelope, passphrase)
+
+
 # ============================================================
 # 平文の用意
 # ============================================================
@@ -343,6 +411,10 @@ def encrypt_folder(config, source_folder, target_folder, passphrase):
     for source_file in iter_sources(source_folder, patterns):
         target_file = target_folder / encrypted_name(source_file.name, suffix)
 
+        if ghvault_app(config) and not is_json_file(source_file):
+            print(f"  スキップ : {source_file.name}（ghvault 形式は .json だけ）")
+            continue
+
         try:
             plain, fmt = build_plain(source_file)
         except RuntimeError as e:
@@ -354,8 +426,8 @@ def encrypt_folder(config, source_folder, target_folder, passphrase):
         # 既存の暗号ファイルを復号し、平文が同じなら書き換えない
         if target_file.exists():
             try:
-                current = decrypt_envelope(
-                    json.loads(target_file.read_text(encoding="utf-8")), passphrase
+                current = open_for(
+                    config, json.loads(target_file.read_text(encoding="utf-8")), passphrase
                 )
                 if current == plain:
                     unchanged += 1
@@ -363,7 +435,7 @@ def encrypt_folder(config, source_folder, target_folder, passphrase):
             except (ValueError, KeyError, json.JSONDecodeError) as e:
                 print(f"  再暗号化 : {target_file.name}（{e}）")
 
-        envelope = encrypt_bytes(plain, passphrase, fmt)
+        envelope = seal_for(config, plain, passphrase, fmt)
         write_atomic(target_file, json.dumps(envelope, ensure_ascii=False))
         written.append(target_file)
 
@@ -566,8 +638,8 @@ def decrypt_file(config_path, enc_path):
     config = load_config(config_path)
     passphrase = load_passphrase(config)
     envelope = json.loads(Path(enc_path).read_text(encoding="utf-8"))
-    plain = decrypt_envelope(envelope, passphrase)
-    if envelope.get("format", "json") == "json":
+    plain = open_for(config, envelope, passphrase)
+    if ghvault_app(config) or envelope.get("format", "json") == "json":
         print(json.dumps(json.loads(plain.decode("utf-8")), ensure_ascii=False, indent=2))
     else:
         sys.stdout.buffer.write(plain)

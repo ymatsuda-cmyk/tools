@@ -10,6 +10,7 @@
  *   await vault.load()                 → { data, sha } ／ 保存ファイルがまだ無ければ null
  *   await vault.save(data, {force})    → 保存（他の端末が先に更新していれば Error.code === 'CONFLICT'。force:true で上書き）
  *   await vault.package()              → DeviceLink の包み（他の端末へ渡す用）
+ *   vault.sibling('jba/mail.enc.json') → 保存フォルダの下の別ファイルを、同じ接続・パスフレーズで読み書きする
  *
  *   // 接続の試行（保存はしない）→ 成功したら adopt で端末に保存する
  *   const t = GhVault.scratch(opts, conn, pass);  await t.check();  const r = await t.load();  vault.adopt(t);
@@ -187,8 +188,19 @@ function make(opt, persist, init){
       { app:opt.dlApp || app, label:`${conn.owner}/${conn.repo}` });
   }
 
+  /** 同じ接続・同じパスフレーズで、保存ファイルと同じフォルダの下にある別のファイルを読み書きする。
+   *  rel は「名前/ファイル名」（例 'jba/mail.enc.json'）。この端末には何も保存しない */
+  function sibling(rel){
+    need();
+    const r = String(rel || '').trim().replace(/^\/+|\/+$/g, '');
+    if (!r || !PATH_RE.test(r) || r.includes('..')) throw err('CONFIG', 'ファイルのパスが正しくありません');
+    const folder = conn.path.replace(/\/?[^\/]*$/, '');
+    return make(opt, false, { conn:{ ...conn, path:(folder ? folder + '/' : '') + r }, pass });
+  }
+
   return {
     configured: () => !!(conn && pass),
+    sibling,
     describe: () => conn ? { owner:conn.owner, repo:conn.repo, branch:conn.branch, path:conn.path, tokenSet:!!conn.token } : null,
     check, load, save, adopt, forget, package:pack,
     _state: () => ({ conn, pass, sha, salt, keys })

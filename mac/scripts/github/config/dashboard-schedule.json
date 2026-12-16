@@ -1,0 +1,17 @@
+{
+  "id": "dashboard-schedule",
+  "description": "ダッシュボードのscheduleカード（provider: github, name: schedule）向け。以前のJSONBin（jsonbin/config/schedule.json）の置き換え",
+  "enabled": false,
+  "source_folder": "/Users/yuya/Library/CloudStorage/OneDrive-株式会社ライターム/data/schedule",
+  "include": ["schedule.json"],
+  "repository_root": "/Users/yuya/data",
+  "repo_subfolder": "dashboard/schedule",
+  "branch": "main",
+  "commit_message": "auto: update dashboard schedule data (encrypted)",
+  "remote_name": "origin",
+
+  "envelope": "ghvault",
+  "ghvault_app": "dashboard",
+  "account": "private",
+  "passphrase_file": "~/.config/github_aes_sync/dashboard.pass"
+}

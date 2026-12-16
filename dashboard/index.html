@@ -874,18 +874,11 @@
       <div class="hint">棒グラフはパターン（動画・Web記事・other・music・golf…）ごとに1本ずつ並べます。総覧の「すべて」は外れます</div>
     </div>
     <div class="field" data-for="clipgen">
-      <label>AI用 JSONBin の Bin ID</label>
-      <input type="text" id="mf-clipgen-binid" placeholder="空欄なら clipstock の JSONBin 設定を使う" autocomplete="off" spellcheck="false">
-      <div class="hint">api/ai/ で編集する Bin。ここの「既定のAI」とモデル一覧をそのまま使います</div>
-    </div>
-    <div class="field" data-for="clipgen">
-      <label>AI用 JSONBin の APIキー（X-Master-Key）</label>
-      <input type="password" id="mf-clipgen-binkey" autocomplete="off">
-    </div>
-    <div class="field" data-for="clipgen">
-      <label>AI用 JSONBin のパスフレーズ</label>
-      <input type="password" id="mf-clipgen-binpass" placeholder="暗号化していなければ空欄" autocomplete="off">
-      <div class="hint">この3つはこのカードの設定として保存されます（この端末のブラウザ内）</div>
+      <label>AI設定の名前（フォルダ名）</label>
+      <input type="text" id="mf-clipgen-ainame" placeholder="ai" autocomplete="off" spellcheck="false">
+      <div class="hint">GitHub（設定 &gt; データ）の保存フォルダの下の <span class="mono">名前/ai-settings.enc.json</span> から「既定のAI」とモデル一覧を読みます。空欄なら <span class="mono">ai</span>。ファイルが無いときは、この端末のAI設定のまま動きます</div>
+      <button type="button" class="icon-btn" id="mf-clipgen-aipush" style="width:100%;margin-top:8px;">この端末のAI設定をGitHubに保存</button>
+      <div class="hint" id="mf-clipgen-aipush-note"></div>
     </div>
     <div class="field" data-for="manual">
       <label>単位</label>
@@ -976,9 +969,9 @@
       <div class="hint">何件でも並べられます。clientId は Azure のアプリ登録で発行するIDです。
         <span class="mono">"provider": "json"</span> にすると、サインインなしで
         <span class="mono">events</span>（直書き）や <span class="mono">url</span>（外部JSON）から予定を出せます。
-        <span class="mono">"provider": "jsonbin"</span> にすると、外部（GAS・手動など）が
-        <span class="mono">binId</span> のJSONBinに書き込んだ予定を読み込めます（読み込み専用、
-        <span class="mono">binId</span>/<span class="mono">apiKey</span> をアカウントごとに設定）。
+        <span class="mono">"provider": "github"</span> にすると、GitHub（設定 &gt; データ）の保存フォルダの下の
+        <span class="mono">名前/schedule.enc.json</span> から予定を読み込めます（名前は <span class="mono">"name"</span>、無ければ <span class="mono">id</span>。
+        中身はダッシュボードと同じパスフレーズで暗号化。Mac の <span class="mono">github_aes_sync.py</span> が書き込みます）。
         用意のしかたは <span class="mono">api/schedule/README.md</span> を見てください</div>
       <div class="hint" id="hint-sch-redirect">リダイレクトURI: 読み込み中…</div>
     </div>
@@ -999,9 +992,9 @@
       <div class="hint">何件でも並べられます。受信トレイ（トップフォルダ）のメールだけを対象にします。
         <span class="mono">"provider": "json"</span> にすると、サインインなしで
         <span class="mono">mails</span>（直書き）や <span class="mono">url</span>（外部JSON）からメールを出せます。
-        <span class="mono">"provider": "jsonbin"</span> にすると、外部（GAS・手動など）が
-        <span class="mono">binId</span> のJSONBinに書き込んだメールを読み込めます（読み込み専用、
-        <span class="mono">binId</span>/<span class="mono">apiKey</span> をアカウントごとに設定）。
+        <span class="mono">"provider": "github"</span> にすると、GitHub（設定 &gt; データ）の保存フォルダの下の
+        <span class="mono">名前/mail.enc.json</span> からメールを読み込めます（名前は <span class="mono">"name"</span>、無ければ <span class="mono">id</span>。
+        中身はダッシュボードと同じパスフレーズで暗号化。Mac の <span class="mono">github_aes_sync.py</span> が書き込みます）。
         用意のしかたは <span class="mono">api/mail/README.md</span> を見てください</div>
       <div class="hint" id="hint-mail-redirect">リダイレクトURI: 読み込み中…</div>
     </div>
@@ -1047,21 +1040,6 @@
       <label>データJSONのURL</label>
       <input type="text" id="mf-kb-url" placeholder="https://ymatsuda-cmyk.github.io/tools-beta/data/kanban/wbs-tasks.enc.json">
       <div class="hint">空欄なら既定のURL（<span class="mono">data/kanban/wbs-tasks.enc.json</span>）から取得します。中身は暗号文（<span class="mono">mac/scripts/github/github_aes_sync.py</span> が書き込みます）なので、公開URLでも読まれて困りません</div>
-    </div>
-    <div class="field" data-for="kanban">
-      <label>JSONBin Bin ID（旧方式）</label>
-      <input type="text" id="mf-kb-binid" placeholder="6512abcd1f2e3a4b5c6d7e8f">
-      <div class="hint">上のURLが空欄のときだけ使います。Mac の <span class="mono">jsonbin_sync.py</span> が暗号化して書き込むBinです。用意のしかたは <span class="mono">api/kanban/README.md</span> を見てください</div>
-    </div>
-    <div class="field" data-for="kanban">
-      <label>読み取りキー（JSONBin使用時のみ）</label>
-      <select id="mf-kb-keytype">
-        <option value="none">なし（公開Bin）</option>
-        <option value="access">Access Key（読み取り専用）</option>
-        <option value="master">X-Master-Key</option>
-      </select>
-      <input type="text" id="mf-kb-apikey" placeholder="$2a$10$..." style="margin-top:6px;">
-      <div class="hint">中身は暗号文なので、公開Binでも読まれて困りません。キーを使う場合も、書き込みのできる X-Master-Key は避けてください（この設定は index.json に入ります）</div>
     </div>
     <div class="field" data-for="kanban">
       <label>パスフレーズ</label>
@@ -1490,6 +1468,29 @@ const VAULT_OPT = { app:'dashboard', defaultPath:'dashboard/state.enc.json' };
 const VAULT = window.GhVault ? GhVault.create(VAULT_OPT) : null;   // 読み込めなかったとき（初回からオフラインなど）はローカル保存のまま動く
 const DL_APP = 'dashboard';
 const vaultOn = () => !!(VAULT && VAULT.configured());
+
+/* ---------- カードのデータ（以前のJSONBinの置き換え） ----------
+   保存先リポジトリの保存フォルダ（既定 dashboard）の下に「名前」のフォルダを作り、そこに暗号化して置く。
+     例: data リポジトリ / dashboard / jba / mail.enc.json
+   暗号化の鍵はダッシュボード本体と同じパスフレーズ。api/mail・api/schedule の github 取得元が
+   globalThis.DashboardData を通して読む（トークンとパスフレーズはこのページの外に出さない）。 */
+const DATA_NAME_RE = /^[A-Za-z0-9._-]{1,64}$/;
+const dataFiles = new Map();
+function dataFile(name, file){
+  name = String(name || '').trim();
+  if(!DATA_NAME_RE.test(name) || name.includes('..')) throw new Error('名前「' + name + '」はフォルダ名に使えません（半角英数字と . _ - だけ）');
+  if(!vaultOn()) throw new Error('GitHub（設定 > データ）に接続すると使えます');
+  const d = VAULT.describe();
+  const key = [d.owner, d.repo, d.branch, d.path, name, file].join('|');
+  if(!dataFiles.has(key)) dataFiles.set(key, VAULT.sibling(name + '/' + file));
+  return dataFiles.get(key);
+}
+window.DashboardData = Object.freeze({
+  ready: () => vaultOn(),
+  async read(name, file){ const r = await dataFile(name, file).load(); return r ? r.data : null; },
+  async write(name, file, data){ return dataFile(name, file).save(data, { force:true }); },
+  where(name, file){ const d = VAULT && VAULT.describe(); return d ? d.owner + '/' + d.repo + ' の ' + vaultFolder(d.path) + '/' + name + '/' + file : ''; }
+});
 /* GitHubの内容を読めた（または「まだ無い」と確認できた）あとだけ保存を許す。読めないまま保存してGitHub側の中身を消さないため */
 let remoteReady = false;
 let rsTimer = null, rsRunning = false, rsDirty = false;
@@ -3514,12 +3515,36 @@ function clipgenStateOf(m){
   return clipgenState[m.id];
 }
 
+const AI_SETTINGS_FILE = 'ai-settings.enc.json';
+const aiNameOf = m => (m && m.aiName) || 'ai';
+
+/** AI設定の取り込み元。GitHubに接続していて、名前のフォルダにファイルがあればその中身。無ければこの端末の設定のまま */
+async function clipgenAiSource(m){
+  if(!vaultOn()) return { localOnly:true, note:'GitHubに未接続のため、この端末のAI設定を使っています' };
+  try{
+    const data = await window.DashboardData.read(aiNameOf(m), AI_SETTINGS_FILE);
+    if(data && data.llmSettings) return { llmSettings:data.llmSettings };
+    return { localOnly:true, note:'GitHubにAI設定がまだ無いため、この端末のAI設定を使っています（カードの設定から保存できます）' };
+  }catch(err){
+    return { localOnly:true, note:'GitHubのAI設定を読めませんでした（' + vaultErrText(err) + '）。この端末のAI設定を使っています' };
+  }
+}
+
+/** この端末のAI設定（clipstock・api/ai と共有の localStorage）を、GitHubの名前のフォルダに暗号化して置く */
+async function pushClipgenAiSettings(name){
+  const api = await clipgenModule();
+  const llmSettings = api.localSettings();
+  if(!llmSettings || !Array.isArray(llmSettings.connections) || !llmSettings.connections.length) throw new Error('この端末にAI設定がありません（api/ai/ か clipstock で設定してください）');
+  await window.DashboardData.write(name, AI_SETTINGS_FILE, { llmSettings, savedAt:new Date().toISOString() });
+  return window.DashboardData.where(name, AI_SETTINGS_FILE);
+}
+
 /** 選択肢をそろえる。1枚目のカードが読めば2枚目以降はモジュールのキャッシュに乗る */
 async function loadClipgenOptions(m, refresh){
   const st = clipgenState[m.id];
   try{
     const api = await clipgenModule();
-    const sync = await api.syncSettings(refresh, { binId:m.aiBinId, apiKey:m.aiBinKey, passphrase:m.aiBinPass }); st.syncNote = sync && !sync.ok ? sync.message : '';   /* api/ai/ で決めたAI接続・既定を JSONBin から取り込む */
+    const sync = await api.syncSettings(refresh, await clipgenAiSource(m)); st.syncNote = sync && !sync.ok ? sync.message : '';   /* AI接続・既定を GitHub（保存フォルダ/名前/ai-settings.enc.json）から取り込む */
     st.spaces = await api.spaces();
     st.models = api.models();
     if(!st.spaces.some(s => s.id === st.spaceId)) st.spaceId = st.spaces[0] ? st.spaces[0].id : '';
@@ -3687,7 +3712,7 @@ function clipgenPicks(m, st){
         ${st.models.map(x => `<option value="${esc(x.key)}" ${x.key === st.modelKey ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}
       </select>`);
   }
-  if(st.syncNote) rows.push(`<div style="font-size:11px;color:#D9694F;line-height:1.4">AI一覧はこの端末の設定です(api/ai の内容は未反映): ${esc(st.syncNote)}</div>`);
+  if(st.syncNote) rows.push(`<div style="font-size:11px;color:#D9694F;line-height:1.4">${esc(st.syncNote)}</div>`);
   return rows.length ? `<div class="gen-picks">${rows.join('')}</div>` : '';
 }
 
@@ -4969,7 +4994,7 @@ function wireAgent(card){
 
 /* ============================================================
    WBSカンバン
-   wbsシート → Power Automate（export-wbs.ts）→ OneDrive → Mac（暗号化）→ JSONBin を
+   wbsシート → Power Automate（export-wbs.ts）→ OneDrive → Mac（暗号化）→ GitHub Pages を
    api/kanban/kanban.api.js 経由で読み、遅延・本日〆／今週・来週の4行を消化バーで出す。
    分類（classify）は kanban.api.js 側にあり、ここでは描画のたびに呼ぶだけ。
    パスフレーズは index.json には入れず、このブラウザの localStorage にだけ置く
@@ -5043,9 +5068,6 @@ async function loadKanban(m){
     const api = await kanbanModule();
     cur.data = await api.load({
       url: m.url || '',
-      binId: m.url ? '' : m.binId,
-      apiKey: m.keyType === 'none' ? '' : m.apiKey,
-      keyType: m.keyType,
       passphrase: kanbanPass(m.id)
     });
     cur.error = '';
@@ -6045,9 +6067,8 @@ function fillMonitorForm(m){
   F('mf-lines').value = m.lines || (Array.isArray(m.rows) ? m.rows.length : 1);
   F('mf-clipgen-total').value = m.total || '';
   F('mf-clipgen-chart').value = m.chart === 'bar' ? 'bar' : 'ring';
-  F('mf-clipgen-binid').value = m.aiBinId || '';
-  F('mf-clipgen-binkey').value = m.aiBinKey || '';
-  F('mf-clipgen-binpass').value = m.aiBinPass || '';
+  F('mf-clipgen-ainame').value = m.aiName || '';
+  F('mf-clipgen-aipush-note').textContent = '';
   F('mf-sch-max').value = m.max || 5;
   F('mf-sch-hidepast').value = m.hidePast ? 'hide' : 'show';
   F('mf-sch-defaultview').value = m.defaultView === 'week' ? 'week' : 'today';
@@ -6065,9 +6086,6 @@ function fillMonitorForm(m){
   F('mf-agent-max').value = m.max || 5;
   F('mf-agent-url').value = m.dashboardUrl || '';
   F('mf-kb-url').value = m.url || '';
-  F('mf-kb-binid').value = m.binId || '';
-  F('mf-kb-keytype').value = ['none','access','master'].includes(m.keyType) ? m.keyType : (m.apiKey ? 'access' : 'none');
-  F('mf-kb-apikey').value = m.apiKey || '';
   F('mf-kb-pass').value = '';
   F('mf-kb-pass').placeholder = m.id && kanbanPass(m.id) ? '保存済み（変えるときだけ入力）' : 'このブラウザにだけ保存します';
   F('mf-kb-user').value = m.user || '';
@@ -6085,6 +6103,21 @@ function fillMonitorForm(m){
 
 /** 編集中のID。新規追加のときは null */
 let editingMonitorId = null;
+
+/* AI設定をGitHubに保存（clipgenカードの設定） */
+F('mf-clipgen-aipush').onclick = async ()=>{
+  const note = F('mf-clipgen-aipush-note');
+  const name = F('mf-clipgen-ainame').value.trim() || 'ai';
+  if(!DATA_NAME_RE.test(name)){ note.textContent = '名前は半角英数字と . _ - だけにしてください'; return; }
+  if(!vaultOn()){ note.textContent = 'GitHub（設定 > データ）に接続してから保存してください'; return; }
+  note.textContent = '保存中…';
+  try{
+    const where = await pushClipgenAiSettings(name);
+    note.textContent = '保存しました（' + where + '）';
+  }catch(err){
+    note.textContent = '保存できませんでした：' + vaultErrText(err);
+  }
+};
 
 function openMonitorModal(type, id){
   const base = id ? allMonitors().find(m => m.id === id) : null;
@@ -6165,10 +6198,10 @@ function buildMonitor(){
     else delete m.total;
     if(F('mf-clipgen-chart').value === 'bar') m.chart = 'bar';
     else delete m.chart;
-    [['aiBinId','mf-clipgen-binid'],['aiBinKey','mf-clipgen-binkey'],['aiBinPass','mf-clipgen-binpass']].forEach(([k,id])=>{
-      const v = F(id).value.trim();
-      if(v) m[k] = v; else delete m[k];
-    });
+    const aiName = F('mf-clipgen-ainame').value.trim();
+    if(aiName && !DATA_NAME_RE.test(aiName)) throw new Error('AI設定の名前は半角英数字と . _ - だけにしてください');
+    if(aiName && aiName !== 'ai') m.aiName = aiName; else delete m.aiName;
+    ['aiBinId','aiBinKey','aiBinPass'].forEach(k => delete m[k]);   // 以前のJSONBin設定は捨てる
   }
   if(type === 'schedule'){
     m.max = Math.max(1, Math.min(20, Number(F('mf-sch-max').value) || 5));
@@ -6228,14 +6261,7 @@ function buildMonitor(){
   if(type === 'kanban'){
     const url = F('mf-kb-url').value.trim();
     if(url) m.url = url; else delete m.url;
-    const binId = F('mf-kb-binid').value.trim();
-    if(binId) m.binId = binId; else delete m.binId;
-    m.keyType = F('mf-kb-keytype').value;
-    const apiKey = F('mf-kb-apikey').value.trim();
-    if(!url && binId && m.keyType !== 'none'){
-      if(!apiKey) throw new Error('読み取りキーを入力するか、「なし（公開Bin）」を選んでください');
-      m.apiKey = apiKey;
-    }else delete m.apiKey;
+    ['binId','keyType','apiKey'].forEach(k => delete m[k]);   // 以前のJSONBin設定は捨てる
     const user = F('mf-kb-user').value.trim();
     if(user) m.user = user; else delete m.user;
     const category = F('mf-kb-category').value.trim();
