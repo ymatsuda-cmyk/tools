@@ -1703,18 +1703,27 @@ function siteInfo(url){
   const brand = { 'claude.ai':'C', 'github.com':'G', 'docs.google.com':'G', 'drive.google.com':'G', 'youtube.com':'Y', 'youtu.be':'Y', 'x.com':'X' }[host];
   return { host, name, mark: brand || (/(^|\.)notion\.(so|site)$/.test(host) ? 'N' : host.charAt(0).toUpperCase()) };
 }
+// URL だけの行の直前の行が見出し（#### macropad）か短い行（アプリ）なら、それをリンク名にする
+function nameAbove(text){
+  if (!text) return '';
+  const h = /^#{1,6}\s+(.+)$/.exec(text);
+  const t = (h ? h[1] : text).trim().replace(/==/g, '').replace(/^\*\*|\*\*$/g, '');
+  if (!t || /https?:\/\//.test(t)) return '';
+  if (!h && (t.length > 30 || /^[ \t\u3000]/.test(text) || /^[・\-*+■□●◆>|!→⇒※]/.test(t))) return '';
+  return t;
+}
 function siteTone(host){ let h = 0; for (const c of host) h = (h * 31 + c.charCodeAt(0)) >>> 0; return 'tone' + (h % 5); }
 class LinkCardWidget extends WidgetType {
-  constructor(url){ super(); this.url = url; }
-  eq(o){ return o.url === this.url; }
+  constructor(url, name){ super(); this.url = url; this.name = name || ''; }
+  eq(o){ return o.url === this.url && o.name === this.name; }
   toDOM(){
     const s = siteInfo(this.url);
     const card = document.createElement('span'); card.className = 'cm-lcard';
     card.title = `${this.url}\nクリックで編集／↗ で開く`;
     const fav = document.createElement('span'); fav.className = 'fav ' + siteTone(s.host); fav.textContent = s.mark;
     const tx = document.createElement('span'); tx.className = 'tx';
-    const t1 = document.createElement('span'); t1.className = 't1'; t1.textContent = s.name || s.host;
-    const t2 = document.createElement('span'); t2.className = 't2'; t2.textContent = this.url.replace(/^https?:\/\/(www\.)?/, '');
+    const t1 = document.createElement('span'); t1.className = 't1'; t1.textContent = this.name || s.name || s.host;
+    const t2 = document.createElement('span'); t2.className = 't2'; t2.textContent = (this.name && s.name ? s.name + ' · ' : '') + this.url.replace(/^https?:\/\/(www\.)?/, '');
     tx.append(t1, t2);
     const go = document.createElement('span'); go.className = 'go'; go.textContent = '↗'; go.setAttribute('role', 'button'); go.setAttribute('aria-label', `開く：${this.url}`);
     go.addEventListener('mousedown', e => { e.preventDefault(); e.stopPropagation(); });
@@ -1735,7 +1744,9 @@ function buildLinks(v){
       const only = urlOnlyRe.exec(line.text);
       if (only && trimUrl(only[2]) === only[2] && !onLine(n)){
         const s = line.from + only[1].length;
-        out.push(Decoration.replace({ widget:new LinkCardWidget(only[2]) }).range(s, s + only[2].length));
+        let above = '';
+        for (let k = n - 1; k >= 1 && k >= n - 3; k--){ const t = doc.line(k).text; if (t.trim()){ if (!urlOnlyRe.test(t)) above = nameAbove(t); break; } }
+        out.push(Decoration.replace({ widget:new LinkCardWidget(only[2], above) }).range(s, s + only[2].length));
         continue;
       }
       urlRe.lastIndex = 0; let m;
@@ -5772,7 +5783,7 @@ function updateLinkBtn(){
 function linkLabel(text, url, prev){
   var md = /\[([^\]\n]+)\]\(\s*$/.exec(text.slice(0, text.indexOf(url)));
   if (md) return md[1].trim();
-  var before = text.slice(0, text.indexOf(url)).replace(/^[ \t\u3000]*(- \[[ xX]?\]|[-*+・■□●◆>]|\d+[.)])?[ \t\u3000]*/, '').replace(/[ \t\u3000:：→⇒（(「『\[]+$/, '').replace(/==/g, '').trim();
+  var before = text.slice(0, text.indexOf(url)).replace(/^[ \t\u3000]*(- \[[ xX]?\]|[-*+・■□●◆>→⇒※]|\d+[.)])?[ \t\u3000]*/, '').replace(/[ \t\u3000:：→⇒（(「『\[]+$/, '').replace(/==/g, '').trim();
   if (before && before.length <= 40) return before;
   if (!before && prev && prev.length <= 30 && !/https?:\/\//.test(prev) && !/^#|^[-*・■]|^- \[/.test(prev)) return prev.replace(/==/g, '');
   return '';
@@ -5784,13 +5795,14 @@ function collectLinks(){
     var lines = m.body.split('\n'), title = '（見出しなし）', prev = '', short = null;
     for (var i = 0; i < lines.length; i++){
       var L = lines[i], h = /^#{1,6}\s+(.+)$/.exec(L), s = L.trim();
-      if (h){ title = h[1].trim(); prev = ''; short = null; continue; }
+      if (h){ title = h[1].trim(); prev = L; short = null; continue; }
       if (L.indexOf('http') >= 0){
         var re = /https?:\/\/[^\s<>"'`）)\]」』、。，　]+/g, mm;
         while ((mm = re.exec(L))){
           var url = mm[0].replace(/[.,;:!?…]+$/, ''); if (url.length < 10) continue;
-          var site = siteInfo(url), grp = short || title, lab = linkLabel(L, url, prev);
-          if (lab === grp) lab = '';
+          var site = siteInfo(url), grp = short || title, lab;
+          if (s === url) lab = nameAbove(prev);   // URL だけの行は、直前の見出し・短い行をリンク名に
+          else { lab = linkLabel(L, url, /^#|^[ \t\u3000]/.test(prev) ? '' : prev.trim()); if (lab === grp) lab = ''; }
           out.push({ memo:m, line:i, url:url, site:site, group:grp, title: lab || site.name || site.host, order:i });
         }
       }
@@ -5798,7 +5810,7 @@ function collectLinks(){
         var indented = /^[ \t\u3000]/.test(L);
         if (!indented && !/https?:\/\//.test(s) && s.length <= 20 && !/^[・\-*+■□●◆>|!→⇒※]/.test(s)) short = s;
         else if (!indented && !/^https?:\/\//.test(s) && !/^- \[/.test(s)) short = null;
-        prev = s;
+        prev = L;
       }
     }
   });
