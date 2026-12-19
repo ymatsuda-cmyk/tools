@@ -308,6 +308,68 @@ main{display:flex;flex-direction:column;min-height:0;background:var(--panel)}
 .statusbar{display:flex;align-items:center;gap:16px;padding:6px 12px;border-top:1px solid var(--line);font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
 .statusbar #pos{margin-right:auto}
 #back{display:none}
+
+/* リンク */
+.cm-url{color:var(--accent);text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--accent) 45%,transparent);text-underline-offset:2px;word-break:break-all}
+.cm-urlopen{display:inline-grid;place-items:center;width:1.35em;height:1.35em;margin:0 .15em 0 .25em;border-radius:5px;border:1px solid var(--line);background:var(--panel);color:var(--accent);font-size:.8em;line-height:1;text-decoration:none;vertical-align:.1em;cursor:pointer;user-select:none}
+.cm-urlopen:hover{border-color:var(--accent)}
+@media (hover:none){.cm-urlopen{width:1.7em;height:1.7em}}
+#taskBody .tx a{color:var(--accent);word-break:break-all}
+/* ショートカット設定 */
+.keyrow .keyrec{min-width:110px;font-variant-numeric:tabular-nums;letter-spacing:.04em}
+.keyrow .keyrec.on{border-color:var(--accent);color:var(--accent)}
+.keyrow .keyreset{padding:6px 8px;font-size:12px}
+.keyrow .note.warn{color:var(--warn)}
+
+/* ---------- タスク（メモ内の - [ ] を一覧・可視化） ---------- */
+#taskBtn{display:inline-flex;align-items:center;gap:5px;padding:5px 10px}
+#taskBtn svg{width:17px;height:17px}
+#taskBtn .n{font-size:12px;font-variant-numeric:tabular-nums;color:var(--accent);font-weight:600}
+#taskBtn .n:empty{display:none}
+#list .tcnt{display:inline-flex;align-items:center;gap:2px;margin-right:6px;padding:0 6px;border-radius:999px;border:1px solid var(--line);font-size:11px;line-height:1.6;color:var(--accent);background:var(--panel);cursor:pointer;vertical-align:1px}
+#list .tcnt:hover{border-color:var(--accent)}
+#taskDlg form{grid-template-rows:auto auto minmax(0,1fr)}
+#taskDlg .tbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#taskDlg .tbar select{width:auto;max-width:100%;flex:1 1 180px;padding:6px 8px}
+#taskDlg .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+#taskDlg .seg button{border:0;border-radius:0;padding:6px 12px;background:var(--panel);color:var(--muted)}
+#taskDlg .seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+#taskDlg .tsum{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;font-size:13px;color:var(--muted)}
+#taskDlg .tsum b{font-size:20px;color:var(--ink);font-variant-numeric:tabular-nums;margin-right:2px}
+#taskDlg .tsum .od b{color:var(--warn)}
+#taskDlg .tsum .bar{flex:1 1 160px}
+.tbarline{height:6px;border-radius:999px;background:var(--line);overflow:hidden}
+.tbarline i{display:block;height:100%;background:var(--accent);border-radius:999px;transition:width .25s}
+#taskBody{overflow:auto;min-height:0;padding:2px}
+#taskBody .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px;align-items:start}
+#taskBody .card{border:1px solid var(--line);border-radius:10px;background:var(--paper);padding:10px 10px 8px}
+#taskBody .card.alldone{opacity:.7}
+#taskBody .ch{display:flex;align-items:baseline;gap:8px;margin-bottom:6px}
+#taskBody .ch h3{margin:0;font-size:15px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#taskBody .ch .memo{font-size:11px;color:var(--muted);font-weight:normal;margin-left:6px}
+#taskBody .ch .cnt{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+#taskBody .card .tbarline{margin-bottom:6px}
+#taskBody ul{list-style:none;margin:0;padding:0}
+#taskBody li.tk{display:flex;align-items:flex-start;gap:8px;padding:6px 4px;border-radius:6px}
+#taskBody li.tk:hover{background:var(--panel)}
+#taskBody li.tk input{width:20px;height:20px;flex:none;margin:1px 0 0;accent-color:var(--accent);cursor:pointer}
+#taskBody li.tk .tx{flex:1;min-width:0;cursor:pointer;font-size:14px;line-height:1.45;word-break:break-word}
+#taskBody li.tk.done .tx{color:var(--muted);text-decoration:line-through}
+#taskBody li.tk.star .tx{font-weight:600}
+#taskBody li.tk .tx mark{background:var(--mark,rgba(240,200,60,.38));color:inherit;border-radius:2px}
+#taskBody li.tk .nt{display:block;font-size:12px;color:var(--muted);font-weight:normal;margin-top:2px;white-space:pre-wrap}
+#taskBody .due{display:inline-block;margin-left:6px;padding:0 6px;border-radius:999px;font-size:11px;line-height:1.6;border:1px solid var(--line);color:var(--muted);font-weight:normal;text-decoration:none;vertical-align:1px}
+#taskBody .due.over{background:var(--warn);border-color:var(--warn);color:#fff}
+#taskBody .due.today{border-color:var(--warn);color:var(--warn)}
+#taskBody .due.soon{border-color:var(--amber);color:var(--amber)}
+#taskBody .from{display:block;font-size:11px;color:var(--muted);font-weight:normal}
+#taskBody .more{border:0;background:none;padding:4px;font-size:12px;color:var(--muted)}
+#taskBody .add{margin-top:4px;padding:6px 8px;font-size:14px;background:var(--panel)}
+#taskBody .none{color:var(--muted);font-size:13px;padding:24px;text-align:center}
+#taskBody .flat{max-width:720px}
+#taskBody h4{margin:14px 0 4px;font-size:13px;color:var(--muted)}
+#taskBody h4:first-child{margin-top:0}
+@media (max-width:720px){#taskDlg.wide{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border-radius:0;padding:12px}#taskDlg form{max-height:calc(100dvh - 24px);height:100%}#taskBody .grid{grid-template-columns:1fr}#taskBtn .lb{display:none}}
 @media (max-width:820px){
   #app,#app.side-hidden{grid-template-columns:1fr}
   #app.side-hidden aside{visibility:visible}
@@ -713,6 +775,7 @@ body.kb #panes .host .cm-content{padding-top:6px;padding-bottom:30vh}
     <button class="ib" id="sideBtn" title="一覧を隠す（⌘B / Ctrl+B）" aria-label="一覧を隠す" aria-expanded="true" aria-controls="side"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M9.5 4.5v15"/><path d="M5.5 8.5h2M5.5 11.5h2"/></svg></button>
     <span class="brand">MemoStock</span>
     <button type="button" id="status" aria-live="polite" aria-haspopup="dialog" aria-expanded="false" title="同期の状態（クリックで詳細）"></button>
+    <button id="taskBtn" title="タスクを一覧（メモの - [ ] を集めて表示）" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4" width="6" height="6" rx="1.5"/><path d="m4.8 16.2 1.6 1.6 2.8-3"/><path d="M13 7h7.5M13 16.5h7.5"/></svg><span class="lb">タスク</span><span class="n" id="taskCnt"></span></button>
     <button id="newBtn" class="primary">新規メモ</button>
     <button id="syncBtn" title="今すぐ同期（⌘S / Ctrl+S）">同期</button>
     <button id="openSettings2">設定</button>
@@ -871,6 +934,20 @@ body.kb #panes .host .cm-content{padding-top:6px;padding-bottom:30vh}
   </form>
 </dialog>
 
+<dialog id="taskDlg" class="wide" aria-labelledby="taskTitle">
+  <form method="dialog">
+    <div class="dhead"><h2 id="taskTitle">タスク</h2><button value="close" class="ib" title="閉じる（Esc）" aria-label="閉じる"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div style="display:grid;gap:8px">
+      <div class="tbar">
+        <select id="taskMemo" aria-label="対象のメモ"></select>
+        <span class="seg" role="group" aria-label="並べ方"><button type="button" id="tvGroup" aria-pressed="true">見出し別</button><button type="button" id="tvDue" aria-pressed="false">期限・★</button></span>
+        <span class="seg" role="group" aria-label="表示"><button type="button" id="tfOpen" aria-pressed="true">未完了</button><button type="button" id="tfAll" aria-pressed="false">すべて</button></span>
+      </div>
+      <div class="tsum" id="taskSum"></div>
+    </div>
+    <div id="taskBody"></div>
+  </form>
+</dialog>
 <dialog id="histDlg" class="wide" aria-labelledby="histTitle">
   <form method="dialog">
     <div class="dhead"><h2 id="histTitle">変更履歴</h2><button value="close" class="ib" title="閉じる（Esc）" aria-label="閉じる"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
@@ -940,6 +1017,11 @@ body.kb #panes .host .cm-content{padding-top:6px;padding-bottom:30vh}
       <div class="fontpick" id="fontPick" role="group" aria-label="本文のフォント"></div>
       <div class="optrow"><span class="lb">Face ID・Touch ID で開く<span class="note" id="bioNote"></span></span><button type="button" id="bioBtn" class="hidden"></button></div>
       <div id="bioForm"></div>
+    </fieldset>
+    <fieldset><legend>入力とショートカット</legend>
+      <label class="check"><input type="checkbox" id="taskEnterChk"> チェックボックスの行で Enter を押すと、次の行にもチェックボックスを付ける（空の行で Enter を押すと外れる）</label>
+      <div id="keyPrefs"></div>
+      <p class="hint">キーのボタンを押してから、割り当てたい組み合わせを押します。Esc で取り消し、Delete で割り当てなし。</p>
     </fieldset>
     <p>保存すると、設定は暗号化されてメモのリポジトリ（memostock-settings.json）に送られます。</p>
     <div class="row">
@@ -1532,6 +1614,152 @@ function buildHeadings(v){
   }
   return Decoration.set(out, true);
 }
+/* ---------- リンク：本文の URL を下線つきで表示し、横の ↗ をタップ（または ⌘／Ctrl＋クリック）で開く ---------- */
+const urlRe = /https?:\/\/[^\s<>"'`）)\]」』、。，　]+/g;
+const trimUrl = u => u.replace(/[.,;:!?…]+$/, '');
+class LinkWidget extends WidgetType {
+  constructor(url){ super(); this.url = url; }
+  eq(o){ return o.url === this.url; }
+  toDOM(){
+    const a = document.createElement('a');
+    a.className = 'cm-urlopen'; a.href = this.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+    a.textContent = '↗'; a.title = `開く：${this.url}`; a.setAttribute('aria-label', a.title);
+    a.addEventListener('mousedown', e => e.preventDefault());
+    a.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); window.open(this.url, '_blank', 'noopener'); });
+    return a;
+  }
+  ignoreEvent(){ return true; }
+}
+function buildLinks(v){
+  const out = [], doc = v.state.doc;
+  for (const { from, to } of v.visibleRanges){
+    for (let n = doc.lineAt(from).number, z = doc.lineAt(to).number; n <= z; n++){
+      const line = doc.line(n);
+      if (line.text.indexOf('http') < 0) continue;
+      urlRe.lastIndex = 0; let m;
+      while ((m = urlRe.exec(line.text))){
+        const u = trimUrl(m[0]); if (u.length < 10) continue;
+        const s = line.from + m.index, e = s + u.length;
+        out.push(Decoration.mark({ class:'cm-url', attributes:{ 'data-url':u, title:`${u}\n⌘／Ctrl＋クリックで開く` } }).range(s, e));
+        out.push(Decoration.widget({ widget:new LinkWidget(u), side:1 }).range(e));
+      }
+    }
+  }
+  return Decoration.set(out, true);
+}
+const linkPlugin = ViewPlugin.fromClass(class {
+  constructor(v){ this.decorations = buildLinks(v); }
+  update(u){ if (u.docChanged || u.viewportChanged) this.decorations = buildLinks(u.view); }
+}, {
+  decorations: v => v.decorations,
+  eventHandlers: {
+    mousedown(e){
+      if (!(e.metaKey || e.ctrlKey)) return false;
+      const el = e.target.closest?.('.cm-url'); if (!el) return false;
+      e.preventDefault(); window.open(el.dataset.url, '_blank', 'noopener'); return true;
+    }
+  }
+});
+
+/* ---------- ショートカット（設定で変更可。settings.input に保存して端末間で共有） ---------- */
+const IS_MAC = /Mac|iPhone|iPad|iPod/.test(navigator.platform) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+const INPUT_DEFAULT = { taskEnter:true, keys:{ check:'Mod-Shift-9', done:'Mod-Enter' } };
+const KEY_ACTIONS = [
+  ['check', 'チェックボックスを付ける／外す', v => { insertCheckbox(v); return true; }],
+  ['done',  'チェックを入れる／外す（完了の切り替え）', v => toggleTaskDone(v)]
+];
+// 既にアプリやエディタが使っている組み合わせ（ぶつかったら知らせる）
+const KEY_RESERVED = { 'Mod-s':'同期', 'Mod-k':'検索', 'Mod-b':'一覧の表示切替', 'Mod-Shift-f':'集中モード', 'Mod-z':'元に戻す', 'Mod-Shift-z':'やり直す', 'Mod-y':'やり直す',
+  'Mod-a':'すべて選択', 'Mod-c':'コピー', 'Mod-v':'貼り付け', 'Mod-x':'切り取り', 'Mod-Shift-h':'マーカー', 'Mod-Shift-x':'マーカーを消す', 'Mod-Alt-m':'コメント',
+  'Mod-Alt-0':'見出し解除', 'Mod-Alt-1':'見出し1', 'Mod-Alt-2':'見出し2', 'Mod-Alt-3':'見出し3', 'Mod-Alt-4':'見出し4', 'Mod-]':'字下げ', 'Mod-[':'字下げ解除', 'Tab':'字下げ', 'Enter':'改行' };
+const inputCfg = () => {
+  const c = settings?.input || {};
+  return { taskEnter: c.taskEnter !== false, keys: { ...INPUT_DEFAULT.keys, ...(c.keys || {}) } };
+};
+function comboOf(e){
+  const k = e.key;
+  if (['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Process', 'Dead', 'Unidentified'].includes(k)) return null;
+  let key = /^Key[A-Z]$/.test(e.code) ? e.code.slice(3).toLowerCase() : /^Digit\d$/.test(e.code) ? e.code.slice(5)
+          : /^Numpad\d$/.test(e.code) ? e.code.slice(6) : k === ' ' ? 'Space' : k.length === 1 ? k.toLowerCase() : k;
+  const p = [];
+  if (IS_MAC ? e.metaKey : e.ctrlKey) p.push('Mod');
+  if (IS_MAC && e.ctrlKey) p.push('Ctrl');
+  if (e.altKey) p.push('Alt');
+  if (e.shiftKey) p.push('Shift');
+  p.push(key);
+  return p.join('-');
+}
+function comboLabel(c){
+  if (!c) return '（なし）';
+  return c.split('-').map(x => IS_MAC
+    ? ({ Mod:'⌘', Ctrl:'⌃', Alt:'⌥', Shift:'⇧', Enter:'↩', Space:'Space', Backspace:'⌫', ArrowUp:'↑', ArrowDown:'↓', ArrowLeft:'←', ArrowRight:'→' }[x] ?? (x.length > 1 ? x : x.toUpperCase()))
+    : ({ Mod:'Ctrl+', Alt:'Alt+', Shift:'Shift+', Space:'Space' }[x] ?? (x.length > 1 ? x : x.toUpperCase()))).join('');
+}
+function customKeys(v, e){
+  if (e.isComposing || e.keyCode === 229) return false;
+  const c = comboOf(e); if (!c) return false;
+  const keys = inputCfg().keys;
+  for (const [id, , run] of KEY_ACTIONS) if (keys[id] && keys[id] === c) return run(v);
+  return false;
+}
+// 今の行のタスクのチェックを入れる／外す（タスクでない行はタスクにする）
+function toggleTaskDone(v){
+  const st = v.state, changes = [], seen = new Set();
+  for (const r of st.selection.ranges){
+    for (let n = st.doc.lineAt(r.from).number; n <= st.doc.lineAt(r.to).number; n++){
+      if (seen.has(n)) continue; seen.add(n);
+      const line = st.doc.line(n), m = taskRe.exec(line.text);
+      if (m){ const at = line.from + m[1].length + 3; changes.push({ from:at, to:at + m[2].length, insert: /x/i.test(m[2]) ? ' ' : 'x' }); }
+    }
+  }
+  if (!changes.length){ insertCheckbox(v); return true; }
+  v.dispatch({ changes, userEvent:'input' });
+  return true;
+}
+function updateKeyTitles(){
+  const k = inputCfg().keys, b = $('#checkBtn');
+  if (b){ b.title = `チェックボックスを挿入（行頭に - [ ] を付ける）　${comboLabel(k.check)}\n完了の切り替え　${comboLabel(k.done)}`; }
+}
+
+/* 設定ダイアログの「入力とショートカット」 */
+let inputDraft = null;
+function renderInputPrefs(){
+  if (!inputDraft) inputDraft = JSON.parse(JSON.stringify(inputCfg()));
+  $('#taskEnterChk').checked = inputDraft.taskEnter;
+  const box = $('#keyPrefs'); box.textContent = '';
+  for (const [id, label] of KEY_ACTIONS){
+    const row = document.createElement('div'); row.className = 'optrow keyrow';
+    const lb = document.createElement('span'); lb.className = 'lb'; lb.textContent = label;
+    const note = document.createElement('span'); note.className = 'note';
+    const cur = inputDraft.keys[id];
+    const clash = cur && (KEY_RESERVED[cur] || KEY_ACTIONS.find(([o]) => o !== id && inputDraft.keys[o] === cur)?.[1]);
+    if (clash){ note.textContent = `「${clash}」と同じキーです`; note.classList.add('warn'); }
+    lb.append(note);
+    const rec = document.createElement('button'); rec.type = 'button'; rec.className = 'keyrec'; rec.textContent = comboLabel(cur);
+    rec.title = 'クリックしてから、割り当てたいキーを押してください（Esc で取り消し）';
+    rec.onclick = () => {
+      rec.textContent = 'キーを押す…'; rec.classList.add('on');
+      const onKey = e => {
+        e.preventDefault(); e.stopPropagation();
+        if (e.key === 'Escape'){ done(); return; }
+        if (e.key === 'Backspace' || e.key === 'Delete'){ inputDraft.keys[id] = ''; done(); return; }
+        const c = comboOf(e); if (!c) return;
+        if (!/^(Mod|Ctrl|Alt)-/.test(c) && !/^F\d+$/.test(c)){ rec.textContent = '⌘／Ctrl などと組み合わせて…'; return; }
+        inputDraft.keys[id] = c; done();
+      };
+      const done = () => { window.removeEventListener('keydown', onKey, true); rec.removeEventListener('blur', done); renderInputPrefs(); };
+      window.addEventListener('keydown', onKey, true);
+      rec.addEventListener('blur', done);
+    };
+    const rs = document.createElement('button'); rs.type = 'button'; rs.className = 'keyreset'; rs.textContent = '既定';
+    rs.title = `既定（${comboLabel(INPUT_DEFAULT.keys[id])}）に戻す`;
+    rs.disabled = cur === INPUT_DEFAULT.keys[id];
+    rs.onclick = () => { inputDraft.keys[id] = INPUT_DEFAULT.keys[id]; renderInputPrefs(); };
+    row.append(lb, rec, rs); box.append(row);
+  }
+}
+$('#taskEnterChk').onchange = e => { if (inputDraft) inputDraft.taskEnter = e.target.checked; };
+
 const headingPlugin = ViewPlugin.fromClass(class {
   constructor(v){ this.decorations = buildHeadings(v); }
   update(u){
@@ -1995,6 +2223,20 @@ function indentCmd(v, dir){
 }
 // Enter：前の行の先頭の空白（スペース・タブ）をそのまま引き継ぐ
 function newlineKeepIndent(v){
+  if (inputCfg().taskEnter && v.state.selection.ranges.length === 1){
+    const r = v.state.selection.main, line = v.state.doc.lineAt(r.from);
+    const m = /^([ \t]*)- \[[ xX]?\]( ?)/.exec(line.text);
+    if (m && r.from >= line.from + m[0].length && v.state.doc.lineAt(r.to).number === line.number){
+      if (!line.text.slice(m[0].length).trim()){
+        // 中身のないチェックボックス行で Enter → チェックボックスを外して終わる
+        v.dispatch({ changes:{ from:line.from + m[1].length, to:line.to }, selection:{ anchor:line.from + m[1].length }, userEvent:'delete' });
+        return true;
+      }
+      const insert = '\n' + m[1] + '- [ ] ';
+      v.dispatch({ changes:{ from:r.from, to:r.to, insert }, selection:{ anchor:r.from + insert.length }, scrollIntoView:true, userEvent:'input' });
+      return true;
+    }
+  }
   v.dispatch(v.state.changeByRange(r => {
     const line = v.state.doc.lineAt(r.from);
     const ws = /^[ \t]*/.exec(line.text)[0].slice(0, Math.max(0, r.from - line.from));
@@ -3152,9 +3394,11 @@ function makeState(text){
       EditorView.lineWrapping,
       placeholder('ここに書きます。行頭に「# 」〜「#### 」で見出し'),
       headingPlugin,
+      linkPlugin,
       blockExt,
       indentUnit.of('\t'),
       keymap.of([
+        { any: customKeys },
         { key:'Enter', run: newlineKeepIndent },
         { key:'Tab', run: v => indentCmd(v, 1) },
         { key:'Shift-Tab', run: v => indentCmd(v, -1) },
@@ -3658,6 +3902,7 @@ $('#favFilter').onclick = () => { favOnly = !favOnly; renderList(); };
 
 function renderList(){
   if (renamingId && document.activeElement?.classList.contains('rename')) return;  // 名前の入力中は描き直さない
+  updateTaskBtn(); updateKeyTitles();
   renderTagCloud(); renderFilters(); renderFolders();
   const q = parseQuery($('#q').value);
   const key = JSON.stringify(q.words);
@@ -3780,6 +4025,8 @@ function renderList(){
       fp.innerHTML = folderIcon; fp.append(folderOf(m).split('/').pop()); fp.title = folderOf(m);
       ss.append(fp);
     }
+    const tc = openTaskCount(m.body);
+    if (tc){ const b = document.createElement('span'); b.className = 'tcnt'; b.textContent = '☐' + tc; b.title = `未完了のタスク ${tc} 件（クリックで一覧）`; b.onclick = e => { e.stopPropagation(); openTasks(m.id); }; ss.append(b); }
     const sn = q.words.length && h ? snippetOf(h, q.words) : null;
     if (sn){ ss.append(`${fmt(m.updatedAt)}　`); markInto(ss, sn.text, sn.hits); ss.classList.add('hit'); }
     else ss.append(`${fmt(m.updatedAt)}　${firstLine(m.body)}`);
@@ -4654,6 +4901,7 @@ async function lock(){
   setFocus(false);   // 自動ロックでも集中モードを終える
   if (dlg.open) dlg.close('cancel');
   closeSyncPop();
+  if ($('#taskDlg').open) $('#taskDlg').close();
   if (cfgTimer) await saveSettings().catch(() => {});
   if (hasPending()) await sync();
   await saveLocal();
@@ -4681,6 +4929,7 @@ function openSettings(){
   $('#cfgWhere').textContent = `設定は ${c.owner}/${c.repo} の ${SETTINGS_PATH} に、パスフレーズで暗号化して保存しています。`;
   renderDevLink();
   renderFontPick(); renderBio();
+  inputDraft = null; renderInputPrefs();
   dlg.showModal();
 }
 dlg.addEventListener('close', async () => {
@@ -4693,6 +4942,8 @@ dlg.addEventListener('close', async () => {
     folder:f.folder.value.trim().replace(/^\/+|\/+$/g, '') || 'memos',
     token:f.token.value.trim()
   };
+  if (inputDraft) settings.input = inputDraft;
+  updateKeyTitles();
   const c = cfg();
   if (prev.owner !== c.owner || prev.repo !== c.repo || prev.branch !== c.branch || prev.folder !== c.folder){
     shas = {}; for (const m of memos) dirtyIds.add(m.id);   // 保存先が変わったら全件を送り直す
@@ -5162,6 +5413,251 @@ function takeJoin(){
     conn.clear(); conn.set(c);
   }catch(err){ alert(err.message === 'DeviceLink の形式ではありません' ? 'リンクを読み取れませんでした。もう一度コピーし直してください' : err.message); }
 }
+/* ---------- タスク：メモ内の「- [ ] 」を集めて可視化し、その場でチェック・追加・ジャンプできる ---------- */
+// 見出し（#### JBA）や、タスクの直前にある短い行（「アプリ」「その他」など）をグループ名として扱う。
+// インデントされた続きの行は補足、「→12/1」「（12/11）」「2026-12-31」は期限として読み取る。
+var taskState = { memo:null, view:'group', all:false, openDone:new Set() };
+function taskLineRe(){ return /^([ \t]*)- \[([ xX]?)\](?=\s|$)[ \t]*(.*)$/; }
+function openTaskCount(body){
+  if (!body || body.indexOf('[') < 0) return 0;
+  var n = 0, re = /^[ \t]*- \[ ?\](?=\s|$)[ \t]*(\S.*)?$/gm, m;
+  while ((m = re.exec(body))) if (m[1] && m[1].trim()) n++;
+  return n;
+}
+function updateTaskBtn(){
+  var el = document.getElementById('taskCnt'); if (!el) return;
+  var n = 0; for (var i = 0; i < memos.length; i++) n += openTaskCount(memos[i].body);
+  el.textContent = n ? String(n) : '';
+  document.getElementById('taskBtn').title = n ? `未完了のタスク ${n} 件（メモの - [ ] を集めて表示）` : 'タスクを一覧（メモの - [ ] を集めて表示）';
+}
+function parseDue(text){
+  var today = new Date(); today.setHours(0, 0, 0, 0);
+  var y, mo, d, m;
+  if ((m = /(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/.exec(text))){ y = +m[1]; mo = +m[2]; d = +m[3]; }
+  else if ((m = /(?:→|⇒|期限[:：]?|〆|締切[:：]?|[（(])\s*(\d{1,2})\/(\d{1,2})(?!\d)/.exec(text))){ mo = +m[1]; d = +m[2]; }
+  else return null;
+  if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+  if (!y){
+    y = today.getFullYear();
+    var c = new Date(y, mo - 1, d);
+    if (c - today > 183 * 864e5) y--; else if (today - c > 183 * 864e5) y++;
+  }
+  var dt = new Date(y, mo - 1, d), diff = Math.round((dt - today) / 864e5);
+  return { t:dt.getTime(), label:`${mo}/${d}`, cls: diff < 0 ? 'over' : diff === 0 ? 'today' : diff <= 3 ? 'soon' : '', diff:diff };
+}
+function parseTasks(m){
+  var lines = m.body.split('\n'), groups = [], g = null, pending = null, last = null, re = taskLineRe();
+  function newGroup(title, line){ g = { memo:m, title:title, line:line, tasks:[], blanks:[], lastLine:line }; groups.push(g); }
+  for (var i = 0; i < lines.length; i++){
+    var L = lines[i], t = re.exec(L);
+    if (t){
+      if (pending){ newGroup(pending.title, pending.line); pending = null; }
+      else if (!g) newGroup('（見出しなし）', -1);
+      g.lastLine = i;
+      var text = t[3].trim();
+      if (!text){ g.blanks.push(i); last = null; continue; }
+      last = { memo:m, group:g, line:i, indent:t[1], done:t[2].toLowerCase() === 'x', text:text, notes:[], star:/[★☆!！]/.test(text), due:parseDue(text) };
+      g.tasks.push(last);
+      continue;
+    }
+    var h = /^#{1,6}\s+(.+)$/.exec(L);
+    if (h){ newGroup(h[1].trim(), i); pending = null; last = null; continue; }
+    var s = L.trim();
+    if (!s){ last = null; continue; }
+    if (last && /^[ \t\u3000]/.test(L)){ last.notes.push(s); continue; }
+    last = null;
+    if (/^(https?:\/\/|!\[)/.test(s)) continue;   // URL や画像は見出しの判定に影響させない
+    pending = (s.length <= 20 && !/^[・\-*+■□●◆>|]/.test(s)) ? { title:s.replace(/^[*_]+|[*_]+$/g, ''), line:i } : null;
+  }
+  return groups.filter(function(x){ return x.tasks.length; });
+}
+function memosWithTasks(){
+  var r = [];
+  for (var i = 0; i < memos.length; i++){
+    var m = memos[i]; if (m.body.indexOf('[') < 0) continue;
+    var gs = parseTasks(m); if (!gs.length) continue;
+    var open = 0, all = 0;
+    gs.forEach(function(g){ g.tasks.forEach(function(t){ all++; if (!t.done) open++; }); });
+    r.push({ m:m, open:open, all:all });
+  }
+  r.sort(function(a, b){ return b.open - a.open || b.m.updatedAt - a.m.updatedAt; });
+  return r;
+}
+// メモの1行を書き換える（開いているエディタがあればそこに反映して、元に戻すも効くようにする）
+function editMemoLines(m, from, to, insertLines){
+  var p = panes.find(function(q){ return q.view && q.active === m.id; });
+  var lines = m.body.split('\n');
+  if (p){
+    var doc = p.view.state.doc;
+    if (to < from){   // 挿入：from 行の末尾に足す
+      var ln = doc.line(from + 1);
+      p.view.dispatch({ changes:{ from:ln.to, to:ln.to, insert:'\n' + insertLines.join('\n') } });
+    }else{
+      var a = doc.line(from + 1), b = doc.line(to + 1);
+      p.view.dispatch({ changes:{ from:a.from, to:b.to, insert:insertLines.join('\n') } });
+    }
+    return;
+  }
+  if (to < from) lines.splice(from + 1, 0, ...insertLines);
+  else lines.splice(from, to - from + 1, ...insertLines);
+  m.body = lines.join('\n'); m.updatedAt = Date.now(); dirtyIds.add(m.id);
+  for (var i = 0; i < panes.length; i++) panes[i].states.delete(m.id);
+  renderList(); renderTabs(); schedule();
+}
+function toggleTask(t){
+  var cur = t.memo.body.split('\n')[t.line];
+  if (cur == null || !taskLineRe().test(cur)) { renderTasks(); return; }
+  editMemoLines(t.memo, t.line, t.line, [cur.replace(/- \[[ xX]?\]/, t.done ? '- [ ]' : '- [x]')]);
+  renderTasks();
+}
+function addTask(g, text){
+  text = text.trim(); if (!text) return;
+  var indent = g.tasks.length ? g.tasks[g.tasks.length - 1].indent : '';
+  var line = indent + '- [ ] ' + text;
+  var blank = g.blanks.find(function(i){ return i > (g.tasks.length ? g.tasks[g.tasks.length - 1].line : g.line); }) ?? g.blanks[0];
+  if (blank != null) editMemoLines(g.memo, blank, blank, [line]);
+  else {
+    var after = g.tasks[g.tasks.length - 1].line;
+    var lines = g.memo.body.split('\n');
+    while (after + 1 < lines.length && /^[ \t\u3000]+\S/.test(lines[after + 1]) && !taskLineRe().test(lines[after + 1])) after++;   // 補足行の後ろに
+    editMemoLines(g.memo, after, after - 1, [line]);
+  }
+  renderTasks();
+  var inp = document.querySelector(`#taskBody .add[data-k="${CSS.escape(g.memo.id + ':' + g.title)}"]`);
+  if (inp) inp.focus();
+}
+function jumpToTask(t){
+  document.getElementById('taskDlg').close();
+  openMemo(t.memo.id);
+  var v = curView(); if (!v) return;
+  var n = Math.min(t.line + 1, v.state.doc.lines), ln = v.state.doc.line(n);
+  v.dispatch({ selection:{ anchor:ln.to }, effects: EditorView.scrollIntoView(ln.from, { y:'center' }) });
+  v.focus();
+}
+function linkInto(el, s){
+  var re = /https?:\/\/[^\s<>"'`）)\]」』、。，　]+/g, at = 0, m;
+  while ((m = re.exec(s))){
+    if (m.index > at) el.append(s.slice(at, m.index));
+    var a = document.createElement('a'); a.href = m[0]; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = m[0];
+    a.onclick = function(e){ e.stopPropagation(); };
+    el.append(a); at = m.index + m[0].length;
+  }
+  if (at < s.length) el.append(s.slice(at));
+}
+function taskTextInto(el, text){
+  var parts = text.split(/(==[^=]+==)/);
+  parts.forEach(function(s){
+    if (/^==[^=]+==$/.test(s)){ var mk = document.createElement('mark'); mk.textContent = s.slice(2, -2); el.append(mk); }
+    else if (s) linkInto(el, s);
+  });
+}
+function taskRow(t, showFrom){
+  var li = document.createElement('li');
+  li.className = 'tk' + (t.done ? ' done' : '') + (t.star ? ' star' : '');
+  var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = t.done;
+  cb.setAttribute('aria-label', (t.done ? '未完了に戻す：' : '完了にする：') + t.text);
+  cb.onchange = function(){ toggleTask(t); };
+  var tx = document.createElement('span'); tx.className = 'tx'; tx.title = 'タップでメモのこの行へ移動';
+  if (showFrom){ var fr = document.createElement('span'); fr.className = 'from'; fr.textContent = (taskState.memo === '*' ? nameOf(t.memo) + ' › ' : '') + t.group.title; tx.append(fr); }
+  taskTextInto(tx, t.text);
+  if (t.due && !t.done){ var d = document.createElement('span'); d.className = 'due ' + t.due.cls; d.textContent = t.due.cls === 'over' ? `${t.due.label} 期限切れ` : t.due.cls === 'today' ? '今日まで' : t.due.label; tx.append(d); }
+  if (t.notes.length){ var nt = document.createElement('span'); nt.className = 'nt'; linkInto(nt, t.notes.join('\n')); tx.append(nt); }
+  tx.onclick = function(){ jumpToTask(t); };
+  li.append(cb, tx);
+  return li;
+}
+function bar(pct){ var b = document.createElement('div'); b.className = 'tbarline'; var i = document.createElement('i'); i.style.width = pct + '%'; b.append(i); return b; }
+function renderTasks(){
+  var list = memosWithTasks(), sel = document.getElementById('taskMemo');
+  if (taskState.memo !== '*' && !list.some(function(x){ return x.m.id === taskState.memo; })) taskState.memo = list.length ? list[0].m.id : '*';
+  sel.textContent = '';
+  var oa = document.createElement('option'); oa.value = '*';
+  var tot = list.reduce(function(a, x){ return a + x.open; }, 0);
+  oa.textContent = `すべてのメモ（未完了 ${tot}）`; sel.append(oa);
+  list.forEach(function(x){ var o = document.createElement('option'); o.value = x.m.id; o.textContent = `${nameOf(x.m)}（未完了 ${x.open} / ${x.all}）`; sel.append(o); });
+  sel.value = taskState.memo;
+  document.getElementById('tvGroup').setAttribute('aria-pressed', taskState.view === 'group');
+  document.getElementById('tvDue').setAttribute('aria-pressed', taskState.view === 'due');
+  document.getElementById('tfOpen').setAttribute('aria-pressed', !taskState.all);
+  document.getElementById('tfAll').setAttribute('aria-pressed', taskState.all);
+
+  var groups = [];
+  list.forEach(function(x){ if (taskState.memo === '*' || x.m.id === taskState.memo) groups = groups.concat(parseTasks(x.m)); });
+  var tasks = []; groups.forEach(function(g){ tasks = tasks.concat(g.tasks); });
+  var done = tasks.filter(function(t){ return t.done; }).length, open = tasks.length - done;
+  var over = tasks.filter(function(t){ return !t.done && t.due && t.due.cls === 'over'; }).length;
+  var pct = tasks.length ? Math.round(done / tasks.length * 100) : 0;
+  var sum = document.getElementById('taskSum'); sum.textContent = '';
+  sum.innerHTML = `<span><b>${open}</b>未完了</span><span><b>${done}</b>完了</span>` + (over ? `<span class="od"><b>${over}</b>期限切れ</span>` : '') + `<span>${pct}%</span>`;
+  var bw = document.createElement('span'); bw.className = 'bar'; bw.append(bar(pct)); sum.append(bw);
+
+  var body = document.getElementById('taskBody'), keep = body.scrollTop; body.textContent = '';
+  if (!tasks.length){ var no = document.createElement('div'); no.className = 'none'; no.textContent = 'タスクはまだありません。メモに「- [ ] 内容」と書くとここに出ます'; body.append(no); return; }
+
+  if (taskState.view === 'due'){
+    var flat = document.createElement('div'); flat.className = 'flat';
+    var pick = tasks.filter(function(t){ return taskState.all || !t.done; });
+    var sections = [
+      ['期限切れ・今日', pick.filter(function(t){ return !t.done && t.due && t.due.diff <= 0; })],
+      ['期限あり', pick.filter(function(t){ return !t.done && t.due && t.due.diff > 0; })],
+      ['★ 重要', pick.filter(function(t){ return !t.done && !t.due && t.star; })],
+      ['その他', pick.filter(function(t){ return !t.done && !t.due && !t.star; })],
+      ['完了', pick.filter(function(t){ return t.done; })]
+    ];
+    sections.forEach(function(s){
+      if (!s[1].length) return;
+      if (s[0] !== 'その他' && s[0] !== '完了') s[1].sort(function(a, b){ return (a.due ? a.due.t : 0) - (b.due ? b.due.t : 0); });
+      var h = document.createElement('h4'); h.textContent = `${s[0]}（${s[1].length}）`; flat.append(h);
+      var ul = document.createElement('ul'); s[1].forEach(function(t){ ul.append(taskRow(t, true)); }); flat.append(ul);
+    });
+    body.append(flat); body.scrollTop = keep; return;
+  }
+
+  var grid = document.createElement('div'); grid.className = 'grid';
+  groups.forEach(function(g){
+    var key = g.memo.id + ':' + g.title;
+    var gd = g.tasks.filter(function(t){ return t.done; }), go = g.tasks.filter(function(t){ return !t.done; });
+    var card = document.createElement('section'); card.className = 'card' + (go.length ? '' : ' alldone');
+    var ch = document.createElement('div'); ch.className = 'ch';
+    var h3 = document.createElement('h3'); h3.textContent = g.title; h3.title = g.title;
+    if (taskState.memo === '*'){ var mm = document.createElement('span'); mm.className = 'memo'; mm.textContent = nameOf(g.memo); h3.append(mm); }
+    var cnt = document.createElement('span'); cnt.className = 'cnt'; cnt.textContent = `${gd.length}/${g.tasks.length}`;
+    ch.append(h3, cnt); card.append(ch, bar(Math.round(gd.length / g.tasks.length * 100)));
+    var ul = document.createElement('ul');
+    go.forEach(function(t){ ul.append(taskRow(t, false)); });
+    var showDone = taskState.all || taskState.openDone.has(key);
+    if (gd.length && showDone) gd.forEach(function(t){ ul.append(taskRow(t, false)); });
+    card.append(ul);
+    if (gd.length && !taskState.all){
+      var mb = document.createElement('button'); mb.type = 'button'; mb.className = 'more';
+      mb.textContent = showDone ? '完了を隠す' : `完了 ${gd.length} 件を表示`;
+      mb.onclick = function(){ if (taskState.openDone.has(key)) taskState.openDone.delete(key); else taskState.openDone.add(key); renderTasks(); };
+      card.append(mb);
+    }
+    var add = document.createElement('input'); add.className = 'add'; add.placeholder = '＋ タスクを追加（Enter）'; add.dataset.k = key;
+    add.setAttribute('enterkeyhint', 'done');
+    add.onkeydown = function(e){ if (e.key === 'Enter' && !e.isComposing){ e.preventDefault(); addTask(g, add.value); } };
+    card.append(add);
+    grid.append(card);
+  });
+  body.append(grid); body.scrollTop = keep;
+}
+function openTasks(id){
+  var cur = id || curId();
+  var cm = cur && find(cur);
+  if (cm && parseTasks(cm).length) taskState.memo = cur;
+  taskState.openDone.clear();
+  renderTasks();
+  var d = document.getElementById('taskDlg');
+  if (!d.open) d.showModal();
+}
+document.getElementById('taskBtn').onclick = function(){ openTasks(); };
+document.getElementById('taskMemo').onchange = function(e){ taskState.memo = e.target.value; renderTasks(); };
+document.getElementById('tvGroup').onclick = function(){ taskState.view = 'group'; renderTasks(); };
+document.getElementById('tvDue').onclick = function(){ taskState.view = 'due'; renderTasks(); };
+document.getElementById('tfOpen').onclick = function(){ taskState.all = false; renderTasks(); };
+document.getElementById('tfAll').onclick = function(){ taskState.all = true; renderTasks(); };
+
 takeJoin();
 // ロック画面を開いたままのタブでリンクを開いたとき（# だけ変わって再読み込みされない）
 window.addEventListener('hashchange', () => {
