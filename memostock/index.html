@@ -309,6 +309,50 @@ main{display:flex;flex-direction:column;min-height:0;background:var(--panel)}
 .statusbar #pos{margin-right:auto}
 #back{display:none}
 
+/* リンクカード（本文で URL だけの行） */
+.cm-lcard{display:inline-flex;align-items:center;gap:10px;max-width:min(520px,100%);border:1px solid var(--line);border-radius:10px;padding:6px 10px;margin:2px 0;background:var(--paper);vertical-align:middle;cursor:text;line-height:1.35}
+.cm-lcard:hover{border-color:var(--muted)}
+.cm-lcard .tx{display:flex;flex-direction:column;min-width:0}
+.cm-lcard .t1{font-size:.92em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cm-lcard .t2{font-size:.72em;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:400px}
+.cm-lcard .go,#linkBody .go{flex:none;display:inline-grid;place-items:center;width:26px;height:26px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--accent);text-decoration:none;cursor:pointer;font-size:13px}
+.cm-lcard .go:hover,#linkBody .go:hover{border-color:var(--accent)}
+.fav{flex:none;width:26px;height:26px;border-radius:6px;display:inline-grid;place-items:center;font-size:12px;font-weight:700;font-family:system-ui,sans-serif}
+.fav.tone0{background:#E8E6FB;color:#3C3489}.fav.tone1{background:#E1F5EE;color:#085041}.fav.tone2{background:#FBEBDD;color:#7A3B10}.fav.tone3{background:#FBEAF0;color:#72243E}.fav.tone4{background:#E4E7EA;color:#333}
+@media (prefers-color-scheme:dark){.fav.tone0{background:#3C3489;color:#E8E6FB}.fav.tone1{background:#085041;color:#E1F5EE}.fav.tone2{background:#7A3B10;color:#FBEBDD}.fav.tone3{background:#72243E;color:#FBEAF0}.fav.tone4{background:#444;color:#eee}}
+/* リンク一覧 */
+#linkBtn{display:inline-flex;align-items:center;gap:5px;padding:5px 10px}
+#linkBtn svg{width:17px;height:17px}
+#linkBtn .n{font-size:12px;font-variant-numeric:tabular-nums;color:var(--accent);font-weight:600}
+#linkBtn .n:empty{display:none}
+#linkDlg form{grid-template-rows:auto auto minmax(0,1fr)}
+#linkDlg .tbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#linkDlg .tbar input{flex:1 1 180px;width:auto;padding:6px 10px}
+#linkDlg #linkSum{font-size:13px;color:var(--muted)}
+#linkDlg .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+#linkDlg .seg button{border:0;border-radius:0;padding:6px 12px;background:var(--panel);color:var(--muted)}
+#linkDlg .seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+#linkBody{overflow:auto;min-height:0;padding:2px}
+#linkBody .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(290px,100%),1fr));gap:12px;align-items:start}
+#linkBody .card{border:1px solid var(--line);border-radius:10px;background:var(--paper);padding:10px}
+#linkBody .ch{display:flex;align-items:baseline;gap:8px;margin-bottom:4px}
+#linkBody .ch h3{margin:0;font-size:15px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#linkBody .ch .memo{font-size:11px;color:var(--muted);font-weight:normal;margin-left:6px}
+#linkBody .ch .cnt{font-size:12px;color:var(--muted)}
+#linkBody ul{list-style:none;margin:0;padding:0}
+#linkBody ul.flat{max-width:720px}
+#linkBody li.lk{display:flex;align-items:center;gap:10px;padding:7px 4px;border-radius:6px}
+#linkBody li.lk:hover{background:var(--panel)}
+#linkBody .mid{flex:1;min-width:0;display:flex;flex-direction:column}
+#linkBody .tx{display:flex;flex-direction:column;min-width:0;color:inherit;text-decoration:none}
+#linkBody .t1,#linkBody .t2{display:block}
+#linkBody .card{min-width:0}
+#linkBody .t1{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#linkBody .t2{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#linkBody .from{align-self:flex-start;border:0;background:none;padding:0;font-size:11px;color:var(--accent);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#linkBody .none{color:var(--muted);font-size:13px;padding:24px;text-align:center}
+@media (max-width:720px){#linkDlg.wide{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border-radius:0;padding:12px}#linkDlg form{max-height:calc(100dvh - 24px);height:100%}#linkBody .grid{grid-template-columns:minmax(0,1fr)}#linkBtn .lb{display:none}}
+
 /* リンク */
 .cm-url{color:var(--accent);text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--accent) 45%,transparent);text-underline-offset:2px;word-break:break-all}
 .cm-urlopen{display:inline-grid;place-items:center;width:1.35em;height:1.35em;margin:0 .15em 0 .25em;border-radius:5px;border:1px solid var(--line);background:var(--panel);color:var(--accent);font-size:.8em;line-height:1;text-decoration:none;vertical-align:.1em;cursor:pointer;user-select:none}
@@ -775,6 +819,7 @@ body.kb #panes .host .cm-content{padding-top:6px;padding-bottom:30vh}
     <button class="ib" id="sideBtn" title="一覧を隠す（⌘B / Ctrl+B）" aria-label="一覧を隠す" aria-expanded="true" aria-controls="side"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M9.5 4.5v15"/><path d="M5.5 8.5h2M5.5 11.5h2"/></svg></button>
     <span class="brand">MemoStock</span>
     <button type="button" id="status" aria-live="polite" aria-haspopup="dialog" aria-expanded="false" title="同期の状態（クリックで詳細）"></button>
+    <button id="linkBtn" title="リンクを一覧（メモの URL を集めて表示）" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><span class="lb">リンク</span><span class="n" id="linkCnt"></span></button>
     <button id="taskBtn" title="タスクを一覧（メモの - [ ] を集めて表示）" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4" width="6" height="6" rx="1.5"/><path d="m4.8 16.2 1.6 1.6 2.8-3"/><path d="M13 7h7.5M13 16.5h7.5"/></svg><span class="lb">タスク</span><span class="n" id="taskCnt"></span></button>
     <button id="newBtn" class="primary">新規メモ</button>
     <button id="syncBtn" title="今すぐ同期（⌘S / Ctrl+S）">同期</button>
@@ -934,6 +979,17 @@ body.kb #panes .host .cm-content{padding-top:6px;padding-bottom:30vh}
   </form>
 </dialog>
 
+<dialog id="linkDlg" class="wide" aria-labelledby="linkTitle">
+  <form method="dialog">
+    <div class="dhead"><h2 id="linkTitle">リンク</h2><button value="close" class="ib" title="閉じる（Esc）" aria-label="閉じる"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="tbar">
+      <span id="linkSum"></span>
+      <span class="seg" role="group" aria-label="並べ方"><button type="button" id="lv_group" aria-pressed="true">見出し別</button><button type="button" id="lv_site" aria-pressed="false">サイト別</button><button type="button" id="lv_recent" aria-pressed="false">更新順</button></span>
+      <input type="search" id="linkQ" placeholder="リンクを絞り込み" aria-label="リンクを絞り込み" autocomplete="off">
+    </div>
+    <div id="linkBody"></div>
+  </form>
+</dialog>
 <dialog id="taskDlg" class="wide" aria-labelledby="taskTitle">
   <form method="dialog">
     <div class="dhead"><h2 id="taskTitle">タスク</h2><button value="close" class="ib" title="閉じる（Esc）" aria-label="閉じる"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
@@ -1630,12 +1686,58 @@ class LinkWidget extends WidgetType {
   }
   ignoreEvent(){ return true; }
 }
+// サイトごとの見やすい名前（ページのタイトルはブラウザから取れないため、URL の形から作る）
+function siteInfo(url){
+  let u; try{ u = new URL(url); }catch{ return { host:url, name:url, mark:'?' }; }
+  const host = u.hostname.replace(/^www\./, ''), seg = u.pathname.split('/').filter(Boolean).map(s => { try{ return decodeURIComponent(s); }catch{ return s; } });
+  let name = '';
+  if (host === 'claude.ai') name = seg[0] === 'project' ? 'Claude プロジェクト' : seg[0] === 'chat' ? 'Claude チャット' : seg[0] === 'artifact' || seg[0] === 'public' ? 'Claude アーティファクト' : 'Claude';
+  else if (host === 'github.com') name = seg.length >= 2 ? `${seg[0]}/${seg[1]}` + (seg.length > 2 && seg[seg.length - 1] !== seg[1] ? ` › ${seg[seg.length - 1]}` : '') : 'GitHub';
+  else if (/\.github\.io$/.test(host)) name = `${host.split('.')[0]}.github.io` + (seg.length ? ` › ${seg[seg.length - 1]}` : '');
+  else if (host === 'docs.google.com') name = { document:'Google ドキュメント', spreadsheets:'Google スプレッドシート', presentation:'Google スライド', forms:'Google フォーム' }[seg[0]] || 'Google ドキュメント';
+  else if (host === 'drive.google.com') name = 'Google ドライブ';
+  else if (/(^|\.)notion\.(so|site)$/.test(host)) name = 'Notion';
+  else if (host === 'youtube.com' || host === 'youtu.be' || host === 'm.youtube.com') name = 'YouTube';
+  else if (/sharepoint\.com$/.test(host)) name = 'SharePoint';
+  else if (host === 'x.com' || host === 'twitter.com') name = 'X';
+  const brand = { 'claude.ai':'C', 'github.com':'G', 'docs.google.com':'G', 'drive.google.com':'G', 'youtube.com':'Y', 'youtu.be':'Y', 'x.com':'X' }[host];
+  return { host, name, mark: brand || (/(^|\.)notion\.(so|site)$/.test(host) ? 'N' : host.charAt(0).toUpperCase()) };
+}
+function siteTone(host){ let h = 0; for (const c of host) h = (h * 31 + c.charCodeAt(0)) >>> 0; return 'tone' + (h % 5); }
+class LinkCardWidget extends WidgetType {
+  constructor(url){ super(); this.url = url; }
+  eq(o){ return o.url === this.url; }
+  toDOM(){
+    const s = siteInfo(this.url);
+    const card = document.createElement('span'); card.className = 'cm-lcard';
+    card.title = `${this.url}\nクリックで編集／↗ で開く`;
+    const fav = document.createElement('span'); fav.className = 'fav ' + siteTone(s.host); fav.textContent = s.mark;
+    const tx = document.createElement('span'); tx.className = 'tx';
+    const t1 = document.createElement('span'); t1.className = 't1'; t1.textContent = s.name || s.host;
+    const t2 = document.createElement('span'); t2.className = 't2'; t2.textContent = this.url.replace(/^https?:\/\/(www\.)?/, '');
+    tx.append(t1, t2);
+    const go = document.createElement('span'); go.className = 'go'; go.textContent = '↗'; go.setAttribute('role', 'button'); go.setAttribute('aria-label', `開く：${this.url}`);
+    go.addEventListener('mousedown', e => { e.preventDefault(); e.stopPropagation(); });
+    go.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); window.open(this.url, '_blank', 'noopener'); });
+    card.append(fav, tx, go);
+    return card;
+  }
+  ignoreEvent(e){ return !!e.target.closest?.('.go'); }   // カード本体のクリックはエディタに渡して、その行の編集に入る
+}
+const urlOnlyRe = /^([ \t]*)(https?:\/\/\S+)[ \t]*$/;
 function buildLinks(v){
-  const out = [], doc = v.state.doc;
+  const out = [], doc = v.state.doc, st = v.state;
+  const onLine = n => v.hasFocus && st.selection.ranges.some(r => doc.lineAt(r.from).number <= n && doc.lineAt(r.to).number >= n);
   for (const { from, to } of v.visibleRanges){
     for (let n = doc.lineAt(from).number, z = doc.lineAt(to).number; n <= z; n++){
       const line = doc.line(n);
       if (line.text.indexOf('http') < 0) continue;
+      const only = urlOnlyRe.exec(line.text);
+      if (only && trimUrl(only[2]) === only[2] && !onLine(n)){
+        const s = line.from + only[1].length;
+        out.push(Decoration.replace({ widget:new LinkCardWidget(only[2]) }).range(s, s + only[2].length));
+        continue;
+      }
       urlRe.lastIndex = 0; let m;
       while ((m = urlRe.exec(line.text))){
         const u = trimUrl(m[0]); if (u.length < 10) continue;
@@ -1649,7 +1751,7 @@ function buildLinks(v){
 }
 const linkPlugin = ViewPlugin.fromClass(class {
   constructor(v){ this.decorations = buildLinks(v); }
-  update(u){ if (u.docChanged || u.viewportChanged) this.decorations = buildLinks(u.view); }
+  update(u){ if (u.docChanged || u.viewportChanged || u.selectionSet || u.focusChanged) this.decorations = buildLinks(u.view); }
 }, {
   decorations: v => v.decorations,
   eventHandlers: {
@@ -3902,7 +4004,7 @@ $('#favFilter').onclick = () => { favOnly = !favOnly; renderList(); };
 
 function renderList(){
   if (renamingId && document.activeElement?.classList.contains('rename')) return;  // 名前の入力中は描き直さない
-  updateTaskBtn(); updateKeyTitles();
+  updateTaskBtn(); updateLinkBtn(); updateKeyTitles();
   renderTagCloud(); renderFilters(); renderFolders();
   const q = parseQuery($('#q').value);
   const key = JSON.stringify(q.words);
@@ -4902,6 +5004,7 @@ async function lock(){
   if (dlg.open) dlg.close('cancel');
   closeSyncPop();
   if ($('#taskDlg').open) $('#taskDlg').close();
+  if ($('#linkDlg').open) $('#linkDlg').close();
   if (cfgTimer) await saveSettings().catch(() => {});
   if (hasPending()) await sync();
   await saveLocal();
@@ -5527,7 +5630,7 @@ function addTask(g, text){
   if (inp) inp.focus();
 }
 function jumpToTask(t){
-  document.getElementById('taskDlg').close();
+  document.getElementById('taskDlg').close(); document.getElementById('linkDlg').close();
   openMemo(t.memo.id);
   var v = curView(); if (!v) return;
   var n = Math.min(t.line + 1, v.state.doc.lines), ln = v.state.doc.line(n);
@@ -5657,6 +5760,107 @@ document.getElementById('tvGroup').onclick = function(){ taskState.view = 'group
 document.getElementById('tvDue').onclick = function(){ taskState.view = 'due'; renderTasks(); };
 document.getElementById('tfOpen').onclick = function(){ taskState.all = false; renderTasks(); };
 document.getElementById('tfAll').onclick = function(){ taskState.all = true; renderTasks(); };
+
+/* ---------- リンク一覧：全メモの URL を集めて、見出し別・サイト別・更新順に表示 ---------- */
+var linkState = { view:'group', q:'' };
+function countLinks(body){ if (!body || body.indexOf('http') < 0) return 0; var m = body.match(/https?:\/\/[^\s<>"'`）)\]」』、。，　]+/g); return m ? m.length : 0; }
+function updateLinkBtn(){
+  var el = document.getElementById('linkCnt'); if (!el) return;
+  var n = 0; for (var i = 0; i < memos.length; i++) n += countLinks(memos[i].body);
+  el.textContent = n ? String(n) : '';
+}
+function linkLabel(text, url, prev){
+  var md = /\[([^\]\n]+)\]\(\s*$/.exec(text.slice(0, text.indexOf(url)));
+  if (md) return md[1].trim();
+  var before = text.slice(0, text.indexOf(url)).replace(/^[ \t\u3000]*(- \[[ xX]?\]|[-*+・■□●◆>]|\d+[.)])?[ \t\u3000]*/, '').replace(/[ \t\u3000:：→⇒（(「『\[]+$/, '').replace(/==/g, '').trim();
+  if (before && before.length <= 40) return before;
+  if (!before && prev && prev.length <= 30 && !/https?:\/\//.test(prev) && !/^#|^[-*・■]|^- \[/.test(prev)) return prev.replace(/==/g, '');
+  return '';
+}
+function collectLinks(){
+  var out = [];
+  memos.forEach(function(m){
+    if (m.body.indexOf('http') < 0) return;
+    var lines = m.body.split('\n'), title = '（見出しなし）', prev = '', short = null;
+    for (var i = 0; i < lines.length; i++){
+      var L = lines[i], h = /^#{1,6}\s+(.+)$/.exec(L), s = L.trim();
+      if (h){ title = h[1].trim(); prev = ''; short = null; continue; }
+      if (L.indexOf('http') >= 0){
+        var re = /https?:\/\/[^\s<>"'`）)\]」』、。，　]+/g, mm;
+        while ((mm = re.exec(L))){
+          var url = mm[0].replace(/[.,;:!?…]+$/, ''); if (url.length < 10) continue;
+          var site = siteInfo(url), grp = short || title, lab = linkLabel(L, url, prev);
+          if (lab === grp) lab = '';
+          out.push({ memo:m, line:i, url:url, site:site, group:grp, title: lab || site.name || site.host, order:i });
+        }
+      }
+      if (s){
+        var indented = /^[ \t\u3000]/.test(L);
+        if (!indented && !/https?:\/\//.test(s) && s.length <= 20 && !/^[・\-*+■□●◆>|!→⇒※]/.test(s)) short = s;
+        else if (!indented && !/^https?:\/\//.test(s) && !/^- \[/.test(s)) short = null;
+        prev = s;
+      }
+    }
+  });
+  return out;
+}
+function linkRow(l, showMemo){
+  var li = document.createElement('li'); li.className = 'lk';
+  var fav = document.createElement('span'); fav.className = 'fav ' + siteTone(l.site.host); fav.textContent = l.site.mark;
+  var tx = document.createElement('a'); tx.className = 'tx'; tx.href = l.url; tx.target = '_blank'; tx.rel = 'noopener noreferrer'; tx.title = l.url;
+  var t1 = document.createElement('span'); t1.className = 't1'; t1.textContent = l.title;
+  var t2 = document.createElement('span'); t2.className = 't2'; t2.textContent = l.url.replace(/^https?:\/\/(www\.)?/, '');
+  tx.append(t1, t2);
+  var from = document.createElement('button'); from.type = 'button'; from.className = 'from';
+  from.textContent = (showMemo ? nameOf(l.memo) + ' › ' : '') + l.group; from.title = 'メモのこの行へ移動';
+  from.onclick = function(){ jumpToTask(l); };
+  var go = document.createElement('a'); go.className = 'go'; go.href = l.url; go.target = '_blank'; go.rel = 'noopener noreferrer'; go.textContent = '↗'; go.setAttribute('aria-label', '開く：' + l.url);
+  var mid = document.createElement('span'); mid.className = 'mid'; mid.append(tx, from);
+  li.append(fav, mid, go);
+  return li;
+}
+function renderLinks(){
+  var all = collectLinks(), q = linkState.q.trim().toLowerCase();
+  var list = q ? all.filter(function(l){ return (l.url + ' ' + l.title + ' ' + l.group + ' ' + nameOf(l.memo)).toLowerCase().indexOf(q) >= 0; }) : all;
+  ['group', 'site', 'recent'].forEach(function(k){ document.getElementById('lv_' + k).setAttribute('aria-pressed', linkState.view === k); });
+  document.getElementById('linkSum').textContent = q ? `${list.length} / ${all.length} 件` : `${all.length} 件`;
+  var multi = new Set(all.map(function(l){ return l.memo.id; })).size > 1;
+  var body = document.getElementById('linkBody'); body.textContent = '';
+  if (!list.length){ var no = document.createElement('div'); no.className = 'none'; no.textContent = all.length ? '一致するリンクはありません' : 'リンクはまだありません。メモに https://… を書くとここに出ます'; body.append(no); return; }
+  if (linkState.view === 'recent'){
+    var ul = document.createElement('ul'); ul.className = 'flat';
+    list.slice().sort(function(a, b){ return b.memo.updatedAt - a.memo.updatedAt || b.line - a.line; }).forEach(function(l){ ul.append(linkRow(l, multi)); });
+    body.append(ul); return;
+  }
+  var groups = new Map();
+  list.forEach(function(l){
+    var key = linkState.view === 'site' ? l.site.host : l.memo.id + '\u0000' + l.group;
+    if (!groups.has(key)) groups.set(key, { title: linkState.view === 'site' ? l.site.host : l.group, memo:l.memo, items:[] });
+    groups.get(key).items.push(l);
+  });
+  var arr = [...groups.values()];
+  if (linkState.view === 'site') arr.sort(function(a, b){ return b.items.length - a.items.length || a.title.localeCompare(b.title); });
+  var grid = document.createElement('div'); grid.className = 'grid';
+  arr.forEach(function(g){
+    var card = document.createElement('section'); card.className = 'card';
+    var ch = document.createElement('div'); ch.className = 'ch';
+    var h3 = document.createElement('h3'); h3.textContent = g.title;
+    if (linkState.view === 'group' && multi){ var mm = document.createElement('span'); mm.className = 'memo'; mm.textContent = nameOf(g.memo); h3.append(mm); }
+    var c = document.createElement('span'); c.className = 'cnt'; c.textContent = g.items.length;
+    ch.append(h3, c); card.append(ch);
+    var ul = document.createElement('ul'); g.items.forEach(function(l){ ul.append(linkRow(l, linkState.view === 'site' || multi)); });
+    card.append(ul); grid.append(card);
+  });
+  body.append(grid);
+}
+function openLinks(){
+  linkState.q = ''; document.getElementById('linkQ').value = '';
+  renderLinks();
+  var d = document.getElementById('linkDlg'); if (!d.open) d.showModal();
+}
+document.getElementById('linkBtn').onclick = function(){ openLinks(); };
+document.getElementById('linkQ').oninput = function(e){ linkState.q = e.target.value; renderLinks(); };
+['group', 'site', 'recent'].forEach(function(k){ document.getElementById('lv_' + k).onclick = function(){ linkState.view = k; renderLinks(); }; });
 
 takeJoin();
 // ロック画面を開いたままのタブでリンクを開いたとき（# だけ変わって再読み込みされない）
