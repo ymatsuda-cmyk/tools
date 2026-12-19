@@ -1734,6 +1734,8 @@ class LinkCardWidget extends WidgetType {
   ignoreEvent(e){ return !!e.target.closest?.('.go'); }   // カード本体のクリックはエディタに渡して、その行の編集に入る
 }
 const urlOnlyRe = /^([ \t]*)(https?:\/\/\S+)[ \t]*$/;
+// 「macro https://…」のように、文字のあとに URL で終わる行（その文字をリンク名にしてカード表示）
+const namedUrlRe = /^([ \t\u3000]*)((?:[・\-*+■□●◆>→⇒※][ \t\u3000]*)?)([^\s#|][^\n]*?)[ \t\u3000:：]+(https?:\/\/\S+)[ \t\u3000]*$/;
 function buildLinks(v){
   const out = [], doc = v.state.doc, st = v.state;
   const onLine = n => v.hasFocus && st.selection.ranges.some(r => doc.lineAt(r.from).number <= n && doc.lineAt(r.to).number >= n);
@@ -1741,6 +1743,12 @@ function buildLinks(v){
     for (let n = doc.lineAt(from).number, z = doc.lineAt(to).number; n <= z; n++){
       const line = doc.line(n);
       if (line.text.indexOf('http') < 0) continue;
+      const named = !urlOnlyRe.test(line.text) && !taskRe.test(line.text) && !rowRe.test(line.text) ? namedUrlRe.exec(line.text) : null;
+      if (named && named[3].length <= 40 && !/https?:\/\//.test(named[3]) && trimUrl(named[4]) === named[4] && !onLine(n)){
+        const s = line.from + named[1].length;
+        out.push(Decoration.replace({ widget:new LinkCardWidget(named[4], named[3].replace(/==/g, '').trim()) }).range(s, line.to));
+        continue;
+      }
       const only = urlOnlyRe.exec(line.text);
       if (only && trimUrl(only[2]) === only[2] && !onLine(n)){
         const s = line.from + only[1].length;
