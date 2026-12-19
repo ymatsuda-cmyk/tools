@@ -334,6 +334,9 @@ main{display:flex;flex-direction:column;min-height:0;background:var(--panel)}
 #linkBody .card{border:1px solid var(--line);border-radius:10px;background:var(--paper);padding:10px}
 #linkBody .ch{display:flex;align-items:baseline;gap:8px;margin-bottom:4px}
 #linkBody .ch h3{margin:0;font-size:15px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#linkBody .ch h3.jump{cursor:pointer;border-radius:4px}
+#linkBody .ch h3.jump:hover{color:var(--accent);text-decoration:underline}
+#linkBody .ch h3.jump:hover .memo{color:var(--accent)}
 #linkBody .ch .memo{font-size:11px;color:var(--muted);font-weight:normal;margin-left:6px}
 #linkBody .ch .cnt{font-size:12px;color:var(--muted)}
 #linkBody ul{list-style:none;margin:0;padding:0}
@@ -5791,10 +5794,10 @@ function collectLinks(){
   var out = [];
   memos.forEach(function(m){
     if (m.body.indexOf('http') < 0) return;
-    var lines = m.body.split('\n'), title = '（見出しなし）', prev = '', short = null;
+    var lines = m.body.split('\n'), title = '（見出しなし）', titleLine = -1, prev = '', short = null, shortLine = -1;
     for (var i = 0; i < lines.length; i++){
       var L = lines[i], h = /^#{1,6}\s+(.+)$/.exec(L), s = L.trim();
-      if (h){ title = h[1].trim(); prev = L; short = null; continue; }
+      if (h){ title = h[1].trim(); titleLine = i; prev = L; short = null; continue; }
       if (L.indexOf('http') >= 0){
         var re = /https?:\/\/[^\s<>"'`）)\]」』、。，　]+/g, mm;
         while ((mm = re.exec(L))){
@@ -5802,12 +5805,12 @@ function collectLinks(){
           var site = siteInfo(url), grp = short || title, lab;
           if (s === url) lab = nameAbove(prev);   // URL だけの行は、直前の見出し・短い行をリンク名に
           else { lab = linkLabel(L, url, /^#|^[ \t\u3000]/.test(prev) ? '' : prev.trim()); if (lab === grp) lab = ''; }
-          out.push({ memo:m, line:i, url:url, site:site, group:grp, title: lab || site.name || site.host, order:i });
+          out.push({ memo:m, line:i, url:url, site:site, group:grp, groupLine: short ? shortLine : titleLine, title: lab || site.name || site.host, order:i });
         }
       }
       if (s){
         var indented = /^[ \t\u3000]/.test(L);
-        if (!indented && !/https?:\/\//.test(s) && s.length <= 20 && !/^[・\-*+■□●◆>|!→⇒※]/.test(s)) short = s;
+        if (!indented && !/https?:\/\//.test(s) && s.length <= 20 && !/^[・\-*+■□●◆>|!→⇒※]/.test(s)){ short = s; shortLine = i; }
         else if (!indented && !/^https?:\/\//.test(s) && !/^- \[/.test(s)) short = null;
         prev = L;
       }
@@ -5839,7 +5842,7 @@ function renderLinks(){
   var groups = new Map();
   list.forEach(function(l){
     var key = linkState.view === 'site' ? l.site.host : l.memo.id + '\u0000' + l.group;
-    if (!groups.has(key)) groups.set(key, { title: linkState.view === 'site' ? l.site.host : l.group, memo:l.memo, items:[] });
+    if (!groups.has(key)) groups.set(key, { title: linkState.view === 'site' ? l.site.host : l.group, memo:l.memo, line: l.groupLine >= 0 ? l.groupLine : l.line, items:[] });
     groups.get(key).items.push(l);
   });
   var arr = [...groups.values()];
@@ -5849,7 +5852,12 @@ function renderLinks(){
     var card = document.createElement('section'); card.className = 'card';
     var ch = document.createElement('div'); ch.className = 'ch';
     var h3 = document.createElement('h3'); h3.textContent = g.title;
-    if (linkState.view === 'group' && multi){ var mm = document.createElement('span'); mm.className = 'memo'; mm.textContent = nameOf(g.memo); h3.append(mm); }
+    if (linkState.view === 'group'){
+      h3.className = 'jump'; h3.tabIndex = 0; h3.setAttribute('role', 'button'); h3.title = `${nameOf(g.memo)} の「${g.title}」へ移動`;
+      h3.onclick = function(){ jumpToTask({ memo:g.memo, line:g.line }); };
+      h3.onkeydown = function(e){ if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); h3.onclick(); } };
+    }
+    if (linkState.view === 'group'){ var mm = document.createElement('span'); mm.className = 'memo'; mm.textContent = nameOf(g.memo); h3.append(mm); }
     var c = document.createElement('span'); c.className = 'cnt'; c.textContent = g.items.length;
     ch.append(h3, c); card.append(ch);
     var ul = document.createElement('ul'); g.items.forEach(function(l){ ul.append(linkRow(l, linkState.view === 'site' || multi)); });
