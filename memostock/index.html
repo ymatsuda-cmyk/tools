@@ -349,12 +349,65 @@ main{display:flex;flex-direction:column;min-height:0;background:var(--panel)}
 #linkBody .t1{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 #linkBody .fav{width:22px;height:22px;font-size:11px}
 #linkBody .none{color:var(--muted);font-size:13px;padding:24px;text-align:center}
+/* YouTube：サムネイルとアプリ内プレイヤー */
+.ytth{flex:none;position:relative;width:96px;aspect-ratio:16/9;border-radius:6px;overflow:hidden;background:#1b1f24;display:block}
+.ytth img{width:100%;height:100%;object-fit:cover;display:block}
+.ytth .nothumb{position:absolute;inset:0;display:grid;place-items:center;color:#fff;opacity:.75;font-size:18px}
+.ytth .pl{position:absolute;right:0;top:0;bottom:0;width:38%;background:rgba(0,0,0,.72);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:10px;line-height:1.2;font-variant-numeric:tabular-nums}
+.ytth .pl svg{width:16px;height:16px}
+.ytth .play{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.25);opacity:0;transition:opacity .15s}
+.ytth .play i{width:34px;height:24px;border-radius:7px;background:#E32;display:grid;place-items:center}
+.ytth .play i:after{content:"";border-left:9px solid #fff;border-top:6px solid transparent;border-bottom:6px solid transparent;margin-left:2px}
+a:hover .ytth .play,.yttile:hover .ytth .play{opacity:1}
+@media (hover:none){.ytth .play{opacity:.85;background:none}}
+#linkBody li.yt .tx{padding:4px}
+#linkBody li.yt .t1{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.35}
+#linkBody .ch .ytall{flex:none;padding:2px 8px;font-size:12px;border-radius:999px;color:var(--accent)}
+#linkBody .ythead{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 12px}
+#linkBody .ythead .note{font-size:12px;color:var(--muted)}
+#linkBody .ytgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(210px,100%),1fr));gap:14px 12px}
+#linkBody .yttile{display:grid;gap:6px;color:inherit;text-decoration:none;min-width:0;cursor:pointer;border-radius:10px;padding:4px}
+#linkBody .yttile:hover{background:var(--panel)}
+#linkBody .yttile .ytth{width:100%;border-radius:8px}
+#linkBody .yttile .t1{white-space:normal;font-size:13.5px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#linkBody .yttile .sub{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#linkDlg .seg .ytn{font-size:11px;margin-left:4px;opacity:.8;font-variant-numeric:tabular-nums}
+#ytDlg.wide{width:min(1180px,98vw);max-height:94vh;padding:12px 14px}
+#ytDlg form{grid-template-rows:auto minmax(0,1fr);max-height:calc(94vh - 24px)}
+#ytDlg .dhead h2{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}
+#ytDlg .ytwrap{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:12px;min-height:0}
+#ytDlg .ytmain{display:flex;flex-direction:column;gap:8px;min-width:0;min-height:0}
+#ytDlg .ytbox{position:relative;width:100%;aspect-ratio:16/9;max-height:calc(94vh - 150px);background:#000;border-radius:8px;overflow:hidden}
+#ytDlg .ytbox iframe,#ytDlg .ytbox #ytPlayer{position:absolute;inset:0;width:100%;height:100%;border:0}
+#ytDlg #ytMsg{position:absolute;inset:0;display:none;place-items:center;text-align:center;padding:20px;color:#fff;background:rgba(0,0,0,.82);font-size:14px;line-height:1.7}
+#ytDlg #ytMsg.on{display:grid}
+#ytDlg #ytMsg a{color:#9cc8ff}
+#ytDlg .ytctl{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+#ytDlg .ytctl button,#ytDlg .ytctl a{display:inline-flex;align-items:center;gap:4px;padding:5px 10px;font-size:13px}
+#ytDlg .ytctl a{border:1px solid var(--line);border-radius:6px;color:var(--accent);text-decoration:none;background:var(--paper)}
+#ytDlg .ytctl .sp{flex:1}
+#ytDlg .ytctl #ytPos{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+#ytDlg .ytctl button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+#ytDlg .ytq{overflow:auto;height:0;min-height:100%;border:1px solid var(--line);border-radius:8px;background:var(--paper);padding:4px;margin:0;list-style:none}
+#ytDlg .ytq li{display:flex;gap:8px;align-items:center;padding:5px;border-radius:6px;cursor:pointer;min-width:0}
+#ytDlg .ytq li:hover{background:var(--panel)}
+#ytDlg .ytq li[aria-current="true"]{background:color-mix(in srgb,var(--accent) 16%,transparent)}
+#ytDlg .ytq .no{flex:none;width:18px;text-align:right;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+#ytDlg .ytq li[aria-current="true"] .no{color:var(--accent);font-weight:700}
+#ytDlg .ytq .ytth{width:88px}
+#ytDlg .ytq .tt{min-width:0;display:grid;gap:2px}
+#ytDlg .ytq .t1{font-size:13px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#ytDlg .ytq .sub{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:820px){#ytDlg form{height:calc(94vh - 24px)}#ytDlg .ytwrap{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}#ytDlg .ytbox{max-height:none}#ytDlg .ytq{height:auto;min-height:0}}
+@media (max-width:720px){#ytDlg.wide{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border-radius:0;padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px))}#ytDlg form{max-height:100%;height:100%}#ytDlg .ytbox{border-radius:0;margin:0 -8px;width:calc(100% + 16px)}#ytDlg .ytctl .lb{display:none}}
 @media (max-width:720px){#linkDlg.wide{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border-radius:0;padding:12px}#linkDlg form{max-height:calc(100dvh - 24px);height:100%}#linkBody .grid{grid-template-columns:minmax(0,1fr)}#linkBtn .lb{display:none}}
 
 /* リンク */
 .cm-url{color:var(--accent);text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--accent) 45%,transparent);text-underline-offset:2px;word-break:break-all}
 .cm-urlopen{display:inline-grid;place-items:center;width:1.35em;height:1.35em;margin:0 .15em 0 .25em;border-radius:5px;border:1px solid var(--line);background:var(--panel);color:var(--accent);font-size:.8em;line-height:1;text-decoration:none;vertical-align:.1em;cursor:pointer;user-select:none}
 .cm-urlopen:hover{border-color:var(--accent)}
+.cm-urlopen.yt{color:#E32;font-size:.7em}
+.fav.ytfav{background:#E32!important;color:#fff!important;font-size:.62em}
 @media (hover:none){.cm-urlopen{width:1.7em;height:1.7em}}
 #taskBody .tx a{color:var(--accent);word-break:break-all}
 /* ショートカット設定 */
@@ -982,10 +1035,29 @@ body.kb #panes .host .cm-content{padding-top:6px;padding-bottom:30vh}
     <div class="dhead"><h2 id="linkTitle">リンク</h2><button value="close" class="ib" title="閉じる（Esc）" aria-label="閉じる"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
     <div class="tbar">
       <span id="linkSum"></span>
-      <span class="seg" role="group" aria-label="並べ方"><button type="button" id="lv_group" aria-pressed="true">見出し別</button><button type="button" id="lv_site" aria-pressed="false">サイト別</button><button type="button" id="lv_recent" aria-pressed="false">更新順</button></span>
+      <span class="seg" role="group" aria-label="並べ方"><button type="button" id="lv_group" aria-pressed="true">見出し別</button><button type="button" id="lv_site" aria-pressed="false">サイト別</button><button type="button" id="lv_recent" aria-pressed="false">更新順</button><button type="button" id="lv_yt" aria-pressed="false" title="YouTube のリンクをサムネイルで表示">▶ YouTube<span class="ytn" id="lvYtN"></span></button></span>
       <input type="search" id="linkQ" placeholder="リンクを絞り込み" aria-label="リンクを絞り込み" autocomplete="off">
     </div>
     <div id="linkBody"></div>
+  </form>
+</dialog>
+<dialog id="ytDlg" class="wide" aria-labelledby="ytTitle">
+  <form method="dialog">
+    <div class="dhead"><h2 id="ytTitle">YouTube</h2><button value="close" class="ib" title="閉じる（Esc）" aria-label="閉じる"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="ytwrap">
+      <div class="ytmain">
+        <div class="ytbox"><div id="ytPlayer"></div><div id="ytMsg"></div></div>
+        <div class="ytctl">
+          <button type="button" id="ytPrev" title="前へ（Shift＋P）">⏮<span class="lb">前へ</span></button>
+          <button type="button" id="ytNext" title="次へ（Shift＋N）">⏭<span class="lb">次へ</span></button>
+          <button type="button" id="ytAuto" aria-pressed="true" title="終わったら次を再生">🔁<span class="lb">連続再生</span></button>
+          <span id="ytPos"></span><span class="sp"></span>
+          <button type="button" id="ytJump" title="このリンクが書かれたメモの行へ">📝<span class="lb">メモへ</span></button>
+          <a id="ytOpen" href="#" target="_blank" rel="noopener noreferrer" title="YouTube で開く（再生中の位置から）">↗<span class="lb">YouTube</span></a>
+        </div>
+      </div>
+      <ul class="ytq" id="ytQueue" aria-label="再生リスト"></ul>
+    </div>
   </form>
 </dialog>
 <dialog id="taskDlg" class="wide" aria-labelledby="taskTitle">
@@ -1679,10 +1751,33 @@ class LinkWidget extends WidgetType {
     a.className = 'cm-urlopen'; a.href = this.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
     a.textContent = '↗'; a.title = `開く：${this.url}`; a.setAttribute('aria-label', a.title);
     a.addEventListener('mousedown', e => e.preventDefault());
-    a.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); window.open(this.url, '_blank', 'noopener'); });
+    if (ytInfo(this.url)){ a.textContent = '▶'; a.classList.add('yt'); a.title = `アプリ内で再生：${this.url}
+⌘／Ctrl＋クリックで YouTube を開く`; a.setAttribute('aria-label', a.title); }
+    a.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); if (ytInfo(this.url) && !e.metaKey && !e.ctrlKey) playYtUrl(this.url); else window.open(this.url, '_blank', 'noopener'); });
     return a;
   }
   ignoreEvent(){ return true; }
+}
+// YouTube の URL なら { id, list, start } を返す（動画・ショート・ライブ・再生リスト）
+function ytInfo(url){
+  let u; try{ u = new URL(url); }catch{ return null; }
+  const h = u.hostname.replace(/^(www|m|music)\./, ''), seg = u.pathname.split('/').filter(Boolean);
+  let id = '';
+  if (h === 'youtu.be') id = seg[0] || '';
+  else if (h === 'youtube.com' || h === 'youtube-nocookie.com'){
+    if (seg[0] === 'watch') id = u.searchParams.get('v') || '';
+    else if (['shorts', 'live', 'embed', 'v'].includes(seg[0])) id = seg[1] || '';
+    else if (seg[0] !== 'playlist') return null;
+  } else return null;
+  let list = u.searchParams.get('list') || '';
+  if (!/^[\w-]{11}$/.test(id)) id = '';
+  if (!/^[\w-]{12,}$/.test(list)) list = '';
+  if (!id && !list) return null;
+  const t = u.searchParams.get('t') || u.searchParams.get('start') || '';
+  let start = 0;
+  if (/^\d+s?$/.test(t)) start = parseInt(t, 10);
+  else { const m = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/.exec(t); if (m) start = (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0); }
+  return { id, list, start };
 }
 // サイトごとの見やすい名前（ページのタイトルはブラウザから取れないため、URL の形から作る）
 function siteInfo(url){
@@ -1717,12 +1812,13 @@ class LinkCardWidget extends WidgetType {
   toDOM(){
     const s = siteInfo(this.url);
     const a = document.createElement('a'); a.className = 'cm-lcard'; a.href = this.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
-    a.title = `${this.url}\nクリックで開く（行の右端をクリックすると編集）`;
+    a.title = ytInfo(this.url) ? `${this.url}\nクリックでアプリ内で再生（⌘／Ctrl＋クリックで YouTube を開く・行の右端をクリックすると編集）` : `${this.url}\nクリックで開く（行の右端をクリックすると編集）`;
     const fav = document.createElement('span'); fav.className = 'fav ' + siteTone(s.host); fav.textContent = s.mark;
     const t1 = document.createElement('span'); t1.className = 't1'; t1.textContent = this.name || s.name || s.host;
     a.append(fav, t1);
     a.addEventListener('mousedown', e => { if (e.button === 0) e.preventDefault(); });
-    a.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); window.open(this.url, '_blank', 'noopener'); });
+    if (ytInfo(this.url)){ fav.textContent = '▶'; fav.classList.add('ytfav'); }
+    a.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); if (ytInfo(this.url) && !e.metaKey && !e.ctrlKey) playYtUrl(this.url); else window.open(this.url, '_blank', 'noopener'); });
     return a;
   }
   ignoreEvent(){ return true; }
@@ -5821,7 +5917,17 @@ function collectLinks(){
   });
   return out;
 }
-function linkRow(l){
+function linkRow(l, multi, ctx){
+  var yt = ytInfo(l.url);
+  if (yt){
+    var li = document.createElement('li'); li.className = 'lk yt';
+    var a = document.createElement('a'); a.className = 'tx'; a.href = l.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+    a.title = `${l.url}\nクリックでアプリ内で再生（⌘／Ctrl＋クリックで YouTube を開く）`;
+    var t1 = document.createElement('span'); t1.className = 't1'; ytTitleInto(t1, l, yt);
+    a.append(ytThumbEl(yt), t1); li.append(a);
+    a.onclick = function(e){ if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); var q = (ctx || [l]).filter(function(x){ return ytInfo(x.url); }); playYt(q, Math.max(0, q.indexOf(l))); };
+    return li;
+  }
   var li = document.createElement('li'); li.className = 'lk';
   var a = document.createElement('a'); a.className = 'tx'; a.href = l.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.title = l.url;
   var fav = document.createElement('span'); fav.className = 'fav ' + siteTone(l.site.host); fav.textContent = l.site.mark;
@@ -5832,14 +5938,18 @@ function linkRow(l){
 function renderLinks(){
   var all = collectLinks(), q = linkState.q.trim().toLowerCase();
   var list = q ? all.filter(function(l){ return (l.url + ' ' + l.title + ' ' + l.group + ' ' + nameOf(l.memo)).toLowerCase().indexOf(q) >= 0; }) : all;
-  ['group', 'site', 'recent'].forEach(function(k){ document.getElementById('lv_' + k).setAttribute('aria-pressed', linkState.view === k); });
+  ['group', 'site', 'recent', 'yt'].forEach(function(k){ document.getElementById('lv_' + k).setAttribute('aria-pressed', linkState.view === k); });
+  var ytAll = all.filter(function(l){ return ytInfo(l.url); });
+  document.getElementById('lvYtN').textContent = ytAll.length ? String(ytAll.length) : '';
   document.getElementById('linkSum').textContent = q ? `${list.length} / ${all.length} 件` : `${all.length} 件`;
   var multi = new Set(all.map(function(l){ return l.memo.id; })).size > 1;
   var body = document.getElementById('linkBody'); body.textContent = '';
   if (!list.length){ var no = document.createElement('div'); no.className = 'none'; no.textContent = all.length ? '一致するリンクはありません' : 'リンクはまだありません。メモに https://… を書くとここに出ます'; body.append(no); return; }
+  if (linkState.view === 'yt'){ renderYtTiles(body, list.filter(function(l){ return ytInfo(l.url); }), multi); return; }
   if (linkState.view === 'recent'){
     var ul = document.createElement('ul'); ul.className = 'flat';
-    list.slice().sort(function(a, b){ return b.memo.updatedAt - a.memo.updatedAt || b.line - a.line; }).forEach(function(l){ ul.append(linkRow(l, multi)); });
+    var sorted = list.slice().sort(function(a, b){ return b.memo.updatedAt - a.memo.updatedAt || b.line - a.line; });
+    sorted.forEach(function(l){ ul.append(linkRow(l, multi, sorted)); });
     body.append(ul); return;
   }
   var groups = new Map();
@@ -5862,8 +5972,11 @@ function renderLinks(){
     }
     if (linkState.view === 'group'){ var mm = document.createElement('span'); mm.className = 'memo'; mm.textContent = nameOf(g.memo); h3.append(mm); }
     var c = document.createElement('span'); c.className = 'cnt'; c.textContent = g.items.length;
-    ch.append(h3, c); card.append(ch);
-    var ul = document.createElement('ul'); g.items.forEach(function(l){ ul.append(linkRow(l, linkState.view === 'site' || multi)); });
+    ch.append(h3);
+    var gy = g.items.filter(function(l){ return ytInfo(l.url); });
+    if (gy.length >= 2){ var pa = document.createElement('button'); pa.type = 'button'; pa.className = 'ytall'; pa.textContent = '▶ 連続再生'; pa.title = `このまとまりの YouTube ${gy.length} 件を順に再生`; pa.onclick = function(){ playYt(gy, 0); }; ch.append(pa); }
+    ch.append(c); card.append(ch);
+    var ul = document.createElement('ul'); g.items.forEach(function(l){ ul.append(linkRow(l, linkState.view === 'site' || multi, g.items)); });
     card.append(ul); grid.append(card);
   });
   body.append(grid);
@@ -5875,7 +5988,231 @@ function openLinks(){
 }
 document.getElementById('linkBtn').onclick = function(){ openLinks(); };
 document.getElementById('linkQ').oninput = function(e){ linkState.q = e.target.value; renderLinks(); };
-['group', 'site', 'recent'].forEach(function(k){ document.getElementById('lv_' + k).onclick = function(){ linkState.view = k; renderLinks(); }; });
+['group', 'site', 'recent', 'yt'].forEach(function(k){ document.getElementById('lv_' + k).onclick = function(){ linkState.view = k; renderLinks(); }; });
+
+/* ---------- YouTube：サムネイル一覧と、アプリ内のプレイヤー（YouTube IFrame API） ---------- */
+// 動画のタイトルや再生リストの中身は、このタブのメモリにだけ置く（端末やサーバーには保存しない）
+var ytTitles = new Map(), ytTitleReq = new Map(), ytLists = new Map();
+function ytThumbUrl(id){ return 'https://i.ytimg.com/vi/' + id + '/mqdefault.jpg'; }
+function ytThumbEl(yt){
+  var box = document.createElement('span'); box.className = 'ytth';
+  var first = yt.id || ((ytLists.get(yt.list) || [])[0]) || '';
+  if (first){ var img = document.createElement('img'); img.loading = 'lazy'; img.decoding = 'async'; img.alt = ''; img.referrerPolicy = 'no-referrer'; img.src = ytThumbUrl(first); box.append(img); }
+  else { var nt = document.createElement('span'); nt.className = 'nothumb'; nt.textContent = '▶'; box.append(nt); }
+  if (yt.list && !yt.id){
+    var pl = document.createElement('span'); pl.className = 'pl';
+    var n = (ytLists.get(yt.list) || []).length;
+    pl.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h12M4 11h12M4 16h7"/><path d="M16 14.5v6l5-3z" fill="currentColor"/></svg>';
+    pl.append(n ? n + ' 本' : 'リスト'); box.append(pl);
+  }
+  var play = document.createElement('span'); play.className = 'play'; play.append(document.createElement('i')); box.append(play);
+  return box;
+}
+function ytKey(yt){ return yt.id || ('list:' + yt.list); }
+function ytFetchTitle(yt){
+  var k = ytKey(yt);
+  if (ytTitles.has(k)) return Promise.resolve(ytTitles.get(k));
+  if (ytTitleReq.has(k)) return ytTitleReq.get(k);
+  var target = yt.id ? 'https://www.youtube.com/watch?v=' + yt.id : 'https://www.youtube.com/playlist?list=' + yt.list;
+  var p = fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent(target), { credentials:'omit', referrerPolicy:'no-referrer' })
+    .then(function(r){ return r.ok ? r.json() : null; })
+    .then(function(j){ var t = j && j.title ? String(j.title) : ''; if (t) ytTitles.set(k, t); return t; })
+    .catch(function(){ return ''; });
+  ytTitleReq.set(k, p); return p;
+}
+// メモに名前が書いてあればそれを、なければ YouTube のタイトルを取って表示
+function ytTitleInto(el, l, yt){
+  var named = l.title && l.title !== l.site.name && l.title !== l.site.host;
+  var fallback = yt.list && !yt.id ? 'YouTube 再生リスト' : 'YouTube 動画';
+  el.textContent = named ? l.title : (ytTitles.get(ytKey(yt)) || fallback);
+  if (!named && !ytTitles.has(ytKey(yt))) ytFetchTitle(yt).then(function(t){ if (t) el.textContent = t; });
+}
+function renderYtTiles(body, items, multi){
+  var seen = new Set(), list = items.filter(function(l){ var y = ytInfo(l.url), k = y.id + '|' + y.list; if (seen.has(k)) return false; seen.add(k); return true; });
+  if (!list.length){ var no = document.createElement('div'); no.className = 'none'; no.textContent = 'YouTube のリンクはまだありません'; body.append(no); return; }
+  var head = document.createElement('div'); head.className = 'ythead';
+  var all = document.createElement('button'); all.type = 'button'; all.textContent = `▶ すべて再生（${list.length}）`; all.onclick = function(){ playYt(list, 0); };
+  var note = document.createElement('span'); note.className = 'note'; note.textContent = 'サムネイルをクリックするとアプリ内で再生します（⌘／Ctrl＋クリックで YouTube を開く）';
+  head.append(all, note); body.append(head);
+  var grid = document.createElement('div'); grid.className = 'ytgrid';
+  list.forEach(function(l, k){
+    var y = ytInfo(l.url);
+    var a = document.createElement('a'); a.className = 'yttile'; a.href = l.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.title = l.url;
+    var t1 = document.createElement('span'); t1.className = 't1'; ytTitleInto(t1, l, y);
+    var sub = document.createElement('span'); sub.className = 'sub'; sub.textContent = multi ? `${l.group} · ${nameOf(l.memo)}` : l.group;
+    a.append(ytThumbEl(y), t1, sub);
+    a.onclick = function(e){ if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); playYt(list, k); };
+    grid.append(a);
+  });
+  body.append(grid);
+}
+
+var yp = { q:[], i:0, player:null, apiP:null, auto:true, pending:null, pendTimer:0, skipTimer:0 };
+function ytApi(){
+  if (window.YT && window.YT.Player) return Promise.resolve();
+  if (!yp.apiP) yp.apiP = new Promise(function(res, rej){
+    var prev = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = function(){ if (typeof prev === 'function') try{ prev(); }catch(e){} res(); };
+    var s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; s.async = true;
+    s.onerror = function(){ yp.apiP = null; s.remove(); rej(new Error('net')); };
+    document.head.append(s);
+  });
+  return yp.apiP;
+}
+function ytEntry(l){
+  var y = ytInfo(l.url);
+  return { id:y.id, list:y.list, start:y.start, url:l.url, title: l.title && l.title !== (l.site && l.site.name) ? l.title : '', group:l.group || '', memo:l.memo, line:l.line };
+}
+function playYt(links, idx){
+  clearTimeout(yp.skipTimer);
+  yp.q = links.map(ytEntry); yp.i = Math.min(Math.max(0, idx || 0), yp.q.length - 1);
+  // 中身がわかっている再生リストは、最初から 1 本ずつに展開
+  for (var k = yp.q.length - 1; k >= 0; k--){ var e = yp.q[k]; if (e.list && !e.id && ytLists.has(e.list)) ytExpand(k, ytLists.get(e.list), ''); }
+  var d = document.getElementById('ytDlg'); if (!d.open) d.showModal();
+  ytMsg('');
+  renderYtQueue();
+  ytApi().then(function(){ ytEnsurePlayer(function(){ ytPlayAt(yp.i); }); })
+    .catch(function(){ ytMsg('YouTube のプレイヤーを読み込めませんでした。ネットワークの接続を確認してください。', true); });
+}
+// 本文のリンクから：そのメモの YouTube リンクを順番に並べて、押したものから再生
+function playYtUrl(url){
+  var links = collectLinks().filter(function(l){ return ytInfo(l.url); });
+  var cid = curId(), mid = (links.find(function(l){ return l.url === url && l.memo.id === cid; }) || links.find(function(l){ return l.url === url; }) || {}).memo;
+  var q = mid ? links.filter(function(l){ return l.memo === mid; }) : [];
+  if (!q.length){ q = [{ url:url, title:'', group:'', site:siteInfo(url), memo:null, line:-1 }]; }
+  var i = q.findIndex(function(l){ return l.url === url; });
+  playYt(q, i < 0 ? 0 : i);
+}
+function ytEnsurePlayer(then){
+  if (yp.player){ then(); return; }
+  var vars = { playsinline:1, rel:0, modestbranding:1, iv_load_policy:3 };
+  if (/^https?:$/.test(location.protocol)) vars.origin = location.origin;
+  yp.player = new YT.Player('ytPlayer', {
+    host:'https://www.youtube-nocookie.com', width:'100%', height:'100%', playerVars:vars,
+    events:{
+      onReady: function(){ then(); },
+      onStateChange: ytOnState,
+      onError: ytOnError
+    }
+  });
+}
+function ytCur(){ return yp.q[yp.i]; }
+function ytPlayAt(i){
+  if (!yp.player || !yp.q.length) return;
+  clearTimeout(yp.skipTimer); clearTimeout(yp.pendTimer);
+  yp.i = Math.min(Math.max(0, i), yp.q.length - 1);
+  var e = ytCur(); ytMsg('');
+  if (e.list && !e.id){
+    // 再生リスト：まず読み込んで中身（動画 ID の並び）を取り出し、1 本ずつのリストにする
+    yp.pending = e;
+    try{ yp.player.cuePlaylist({ list:e.list, listType:'playlist', index:0 }); }catch(err){ ytMsg('再生リストを読み込めませんでした', true); }
+    ytPollList(0);
+  } else {
+    yp.pending = null;
+    yp.player.loadVideoById({ videoId:e.id, startSeconds:e.start || 0 });
+  }
+  renderYtQueue(); ytUpdateBar();
+}
+function ytPollList(n){
+  clearTimeout(yp.pendTimer);
+  if (!yp.pending) return;
+  var ids = null; try{ ids = yp.player.getPlaylist(); }catch(e){}
+  if (ids && ids.length){ ytGotList(ids); return; }
+  if (n > 40){ yp.pending = null; ytMsg('再生リストの中身を取得できませんでした（非公開か、削除された可能性があります）', true); ytAutoSkip(); return; }
+  yp.pendTimer = setTimeout(function(){ ytPollList(n + 1); }, 150);
+}
+function ytGotList(ids){
+  var e = yp.pending; yp.pending = null; if (!e) return;
+  ytLists.set(e.list, ids.slice());
+  var k = yp.q.indexOf(e); if (k < 0) return;
+  ytExpand(k, ids, e.title);
+  yp.player.loadVideoById({ videoId:yp.q[yp.i].id, startSeconds:0 });
+  renderYtQueue(); ytUpdateBar();
+}
+function ytExpand(k, ids, listTitle){
+  var e = yp.q[k];
+  var items = ids.map(function(id, n){ return { id:id, list:'', start:0, fromList:e.list, listTitle: listTitle || ytTitles.get('list:' + e.list) || '再生リスト', no:n + 1, url:'https://www.youtube.com/watch?v=' + id + '&list=' + e.list, title:'', group:e.group, memo:e.memo, line:e.line }; });
+  yp.q.splice.apply(yp.q, [k, 1].concat(items));
+  if (yp.i > k) yp.i += items.length - 1;
+}
+function ytOnState(ev){
+  if (ev.data === 1){   // 再生中：タイトルをプレイヤーから受け取る
+    try{ var d = yp.player.getVideoData(); var e = ytCur(); if (d && d.title && e && d.video_id === e.id){ ytTitles.set(e.id, d.title); ytUpdateBar(); var li = document.querySelector('#ytQueue li[aria-current="true"] .t1'); if (li && !e.title) li.textContent = d.title; } }catch(err){}
+  }
+  if (ev.data === 5 && yp.pending) ytPollList(0);
+  if (ev.data === 0 && yp.auto && !yp.pending){ if (yp.i < yp.q.length - 1) ytPlayAt(yp.i + 1); }
+}
+function ytOnError(ev){
+  var c = ev && ev.data, e = ytCur();
+  var why = c === 101 || c === 150 || c === 153 ? 'この動画は、YouTube 以外での再生が許可されていません。' : c === 100 ? '動画が見つかりません（削除・非公開の可能性があります）。' : c === 2 ? 'URL の動画 ID が正しくないようです。' : '再生できませんでした（コード ' + c + '）。';
+  yp.pending = null; clearTimeout(yp.pendTimer);
+  ytMsg(why, true, e && e.url);
+  ytAutoSkip();
+}
+function ytAutoSkip(){
+  clearTimeout(yp.skipTimer);
+  if (yp.auto && yp.i < yp.q.length - 1) yp.skipTimer = setTimeout(function(){ if (document.getElementById('ytDlg').open) ytPlayAt(yp.i + 1); }, 3000);
+}
+function ytMsg(text, err, url){
+  var m = document.getElementById('ytMsg'); m.textContent = ''; m.classList.toggle('on', !!text);
+  if (!text) return;
+  var box = document.createElement('div'); box.append(text);
+  if (url){ box.append(document.createElement('br')); var a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = 'YouTube で開く ↗'; box.append(a); }
+  if (yp.auto && yp.i < yp.q.length - 1){ box.append(document.createElement('br')); var s = document.createElement('small'); s.textContent = '3 秒後に次へ進みます'; box.append(s); }
+  m.append(box);
+}
+function ytName(e){ return e.title || ytTitles.get(e.id) || (e.id ? (e.fromList ? e.listTitle + ' #' + e.no : 'YouTube 動画') : (ytTitles.get('list:' + e.list) || 'YouTube 再生リスト')); }
+function renderYtQueue(){
+  var ul = document.getElementById('ytQueue'); ul.textContent = '';
+  yp.q.forEach(function(e, k){
+    var li = document.createElement('li'); li.setAttribute('aria-current', k === yp.i ? 'true' : 'false'); li.tabIndex = 0;
+    var no = document.createElement('span'); no.className = 'no'; no.textContent = k === yp.i ? '▶' : String(k + 1);
+    var tt = document.createElement('span'); tt.className = 'tt';
+    var t1 = document.createElement('span'); t1.className = 't1'; t1.textContent = ytName(e);
+    var sub = document.createElement('span'); sub.className = 'sub'; sub.textContent = e.fromList ? e.listTitle : (e.group || (e.memo ? nameOf(e.memo) : ''));
+    tt.append(t1); if (sub.textContent) tt.append(sub);
+    li.append(no, ytThumbEl(e), tt);
+    li.onclick = function(){ ytPlayAt(k); };
+    li.onkeydown = function(ev){ if (ev.key === 'Enter' || ev.key === ' '){ ev.preventDefault(); ytPlayAt(k); } };
+    if (!e.title && !ytTitles.has(ytKey(e))) ytFetchTitle(e).then(function(t){ if (t) t1.textContent = t; if (k === yp.i) ytUpdateBar(); });
+    ul.append(li);
+  });
+  var cur = ul.children[yp.i]; if (cur) cur.scrollIntoView({ block:'nearest' });
+}
+function ytUpdateBar(){
+  var e = ytCur(); if (!e) return;
+  document.getElementById('ytTitle').textContent = ytName(e);
+  document.getElementById('ytPos').textContent = `${yp.i + 1} / ${yp.q.length}`;
+  document.getElementById('ytPrev').disabled = yp.i <= 0;
+  document.getElementById('ytNext').disabled = yp.i >= yp.q.length - 1;
+  document.getElementById('ytJump').disabled = !e.memo;
+  document.getElementById('ytAuto').setAttribute('aria-pressed', yp.auto);
+}
+document.getElementById('ytPrev').onclick = function(){ if (yp.i > 0) ytPlayAt(yp.i - 1); };
+document.getElementById('ytNext').onclick = function(){ if (yp.i < yp.q.length - 1) ytPlayAt(yp.i + 1); };
+document.getElementById('ytAuto').onclick = function(){ yp.auto = !yp.auto; if (!yp.auto) clearTimeout(yp.skipTimer); ytUpdateBar(); };
+document.getElementById('ytOpen').onclick = function(ev){
+  var e = ytCur(); if (!e){ ev.preventDefault(); return; }
+  var t = 0; try{ t = Math.floor(yp.player.getCurrentTime() || 0); }catch(err){}
+  var u = e.id ? 'https://www.youtube.com/watch?v=' + e.id + (e.fromList ? '&list=' + e.fromList : '') + (t > 3 ? '&t=' + t + 's' : '') : e.url;
+  this.href = u;
+  try{ yp.player.pauseVideo(); }catch(err){}
+};
+document.getElementById('ytJump').onclick = function(){
+  var e = ytCur(); if (!e || !e.memo) return;
+  document.getElementById('ytDlg').close();
+  jumpToTask({ memo:e.memo, line:e.line });
+};
+document.getElementById('ytDlg').addEventListener('close', function(){
+  clearTimeout(yp.skipTimer); clearTimeout(yp.pendTimer); yp.pending = null;
+  try{ yp.player && yp.player.stopVideo(); }catch(e){}
+  if (document.getElementById('linkDlg').open) renderLinks();   // 取れたタイトル・サムネイルを一覧にも反映
+});
+document.getElementById('ytDlg').addEventListener('keydown', function(e){
+  if (e.target.closest && e.target.closest('input,textarea')) return;
+  if (e.shiftKey && (e.key === 'N' || e.key === 'n')){ e.preventDefault(); document.getElementById('ytNext').click(); }
+  else if (e.shiftKey && (e.key === 'P' || e.key === 'p')){ e.preventDefault(); document.getElementById('ytPrev').click(); }
+});
 
 takeJoin();
 // ロック画面を開いたままのタブでリンクを開いたとき（# だけ変わって再読み込みされない）
