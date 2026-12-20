@@ -5786,6 +5786,8 @@ function linkLabel(text, url, prev){
   var md = /\[([^\]\n]+)\]\(\s*$/.exec(text.slice(0, text.indexOf(url)));
   if (md) return md[1].trim();
   var before = text.slice(0, text.indexOf(url)).replace(/^[ \t\u3000]*(- \[[ xX]?\]|[-*+・■□●◆>→⇒※]|\d+[.)])?[ \t\u3000]*/, '').replace(/[ \t\u3000:：→⇒（(「『\[]+$/, '').replace(/==/g, '').trim();
+  before = before.replace(/["'`{}\[\],]/g, '').replace(/[ \t\u3000:：=]+$/, '').trim();   // JSON の "url": " などは url に
+  if (!/[A-Za-z0-9ぁ-んァ-ヶ一-龥]/.test(before)) before = '';
   if (before && before.length <= 40) return before;
   if (!before && prev && prev.length <= 30 && !/https?:\/\//.test(prev) && !/^#|^[-*・■]|^- \[/.test(prev)) return prev.replace(/==/g, '');
   return '';
@@ -5810,8 +5812,9 @@ function collectLinks(){
       }
       if (s){
         var indented = /^[ \t\u3000]/.test(L);
-        if (!indented && !/https?:\/\//.test(s) && s.length <= 20 && !/^[・\-*+■□●◆>|!→⇒※]/.test(s)){ short = s; shortLine = i; }
-        else if (!indented && !/^https?:\/\//.test(s) && !/^- \[/.test(s)) short = null;
+        var hasUrl = /https?:\/\//.test(s);
+        if (!indented && !hasUrl && s.length <= 20 && /[A-Za-z0-9ぁ-んァ-ヶ一-龥]/.test(s) && !/^[・\-*+■□●◆>|!→⇒※"'{}\[\]]/.test(s)){ short = s; shortLine = i; }
+        else if (!indented && !hasUrl && !/^- \[/.test(s)) short = null;   // リンクの行が続く間は同じまとまり
         prev = L;
       }
     }
