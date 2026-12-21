@@ -4,7 +4,7 @@
  * ============================================================ */
 (function(){
 "use strict";
-const APP_VERSION="rev_20261211_za";
+const APP_VERSION="rev_20261221_a";
 const COMMON_BASE="https://ymatsuda-cmyk.github.io/tools/addin/common";
 const {STEPS,SH,str,nowText,dayText}=Store;
 let DOCS=[],OWNERS=[];
@@ -14,7 +14,7 @@ const LS_USER="ag49.user";
 function lsGet(k){try{return localStorage.getItem(k)||"";}catch(e){return "";}}
 function lsSet(k,v){try{localStorage.setItem(k,v);}catch(e){}}
 function fresh(){
-  return {cells:[],view:"progress",cust:"",chips:{},pf:"all",pfng:"all",apick:false,sel:new Set(),acols:new Set(),af:{cust:"",form:"",bug:"",only:"un",text:""},bcols:new Set(),pcols:new Set(),asheet:null,hround:null,hchg:false,hmet:"ng",hstep:"",htab:"round",bsel:new Set(),bug:null,newBug:false,btab:"open",bf:{owner:"",bug:"",cust:"",form:""},toast:"",lastResult:null,
+  return {cells:[],view:"progress",cust:"",chips:{},pf:"all",pfng:"all",apick:false,sel:new Set(),acols:new Set(),af:{cust:"",form:"",bug:"",only:"un",text:""},bcols:new Set(),pcols:new Set(),asheet:null,hround:null,hchg:false,hmet:"ng",hstep:"",htab:"round",bsel:new Set(),bug:null,newBug:false,btab:"open",bf:{owner:"",bug:"",cust:"",form:"",doc:"",reg:"",q:""},bfon:{},bfopen:false,bsum:false,bsumv:"cust",bsumDone:false,bsumOpen:{},toast:"",lastResult:null,
     rounds:[],imps:[],rmeta:[],acc:{},cmp:true,bugs:[],links:[],orphans:[],imp:null,busy:0,err:"",user:lsGet(LS_USER),pick:false,dirtyBugs:new Set(),shown:{},pos:{}};
 }
 
@@ -89,7 +89,7 @@ function readBugs(vals){
   const out=[];
   for(let r=Store.BUG_HEADER_ROWS;r<vals.length;r++){const v=vals[r]||[];const id=nint(v[0]);if(!id)continue;
     const cause=str(v[7]);const st=Store.stepByLabel(cause);
-    out.push({id,title:str(v[1]),status:str(v[2]),owner:str(v[4]),cause:st?st.l:cause,row:r});}
+    out.push({id,title:str(v[1]),status:str(v[2]),owner:str(v[4]),reg:str(v[6]),docId:str(v[8]),desc:str(v[9]),cause:st?st.l:cause,row:r});}
   return out;
 }
 async function load(){
@@ -310,7 +310,7 @@ async function writeCommon(ctx,m,allProg){
   // バグ（起票・状況）
   const bws=wss.getItem(SH.bug),today=dayText();
   S.bugs.forEach(b=>{
-    if(b.isNew){b.row=S.pos.bugNext++;bws.getRangeByIndexes(b.row,0,1,10).values=[[b.id,b.title,b.status,today,b.owner||"",today,S.user,b.cause,b.docId||"",b.desc||""]];b.isNew=false;}
+    if(b.isNew){b.row=S.pos.bugNext++;bws.getRangeByIndexes(b.row,0,1,10).values=[[b.id,b.title,b.status,today,b.owner||"",today,S.user,b.cause,b.docId||"",b.desc||""]];bws.getCell(b.row,14).values=[[b.owner||""]];b.isNew=false;}
     else if(S.dirtyBugs.has(b.id)){bws.getCell(b.row,2).values=[[b.status]];bws.getCell(b.row,3).values=[[today]];}
   });
   S.dirtyBugs.clear();
@@ -344,7 +344,7 @@ function render(){
   const keep=same?[...pane.querySelectorAll(".body,.blist,.sheet>div")].map(el=>el.scrollTop):[];
   render.key=key;
   const err=S.err?`<div class="msg err" role="alert" style="margin:6px 12px">${esc(S.err)} <button class="btn" data-act="errclose" style="height:26px;margin-left:6px">閉じる</button></div>`:"";
-  pane.innerHTML=(S.busy?`<div class="busy" aria-label="保存中"></div>`:"")+h+err+`<nav class="tabbar">${tab("history","履歴")}${tab("progress","進捗")}${tab("assign","割り当て",un)}${tab("bugs","バグ対応",open)}</nav>`+(S.asheet?vAsheet():"")+(S.pick?vPick():"")+(S.sum?vSummary():"")+(S.stepbar?vStepBar():"")+(S.memoEdit!=null?vMemo():"")+(S.confirm?vConfirm():"")+(S.toast?`<div class="toast" role="status" style="display:flex;gap:8px;align-items:center"><span style="flex:1">${esc(S.toast)}</span>${S.toastUndo&&S.undo?`<button data-act="undo" style="background:none;border:1px solid #fff6;color:#fff;border-radius:6px;padding:4px 10px;font:inherit;cursor:pointer">元に戻す</button>`:""}</div>`:"");
+  pane.innerHTML=(S.busy?`<div class="busy" aria-label="保存中"></div>`:"")+h+err+`<nav class="tabbar">${tab("history","履歴")}${tab("progress","進捗")}${tab("assign","割り当て",un)}${tab("bugs","バグ対応",open)}</nav>`+(S.asheet?vAsheet():"")+(S.pick?vPick():"")+(S.sum?vSummary():"")+(S.bsum?vBugSum():"")+(S.stepbar?vStepBar():"")+(S.memoEdit!=null?vMemo():"")+(S.confirm?vConfirm():"")+(S.toast?`<div class="toast" role="status" style="display:flex;gap:8px;align-items:center"><span style="flex:1">${esc(S.toast)}</span>${S.toastUndo&&S.undo?`<button data-act="undo" style="background:none;border:1px solid #fff6;color:#fff;border-radius:6px;padding:4px 10px;font:inherit;cursor:pointer">元に戻す</button>`:""}</div>`:"");
   stickyTops();
   if(same)pane.querySelectorAll(".body,.blist,.sheet>div").forEach((el,i)=>{if(keep[i]!=null)el.scrollTop=keep[i];});
 }
@@ -908,12 +908,36 @@ function bTab(l){const v=val(l.cell),t=S.btab;
   if(t==="fixed")return l.st==="対応済み";
   if(t==="left")return (l.st==="未対応"||l.st==="再発")&&v==="OK";
   return l.st==="完了";}
-function bMatch(l){const b=bugOf(l.bug);return bTab(l)&&(!S.bf.owner||b.owner===S.bf.owner)&&(!S.bf.bug||String(b.id)===S.bf.bug);}
+function bQuery(l){const q=(S.bf.q||"").trim().toLowerCase();if(!q)return true;const c=cellBy(l.cell),d=docOf(c),b=bugOf(l.bug),nm=c.item===null?d.items:[d.items[c.item]];
+  return [d.doc,String(b.id),b.title,b.desc,b.cause].concat(nm).some(x=>String(x||"").toLowerCase().includes(q));}
+function bMatch(l){const b=bugOf(l.bug);return bTab(l)&&(!S.bf.owner||b.owner===S.bf.owner)&&(!S.bf.reg||b.reg===S.bf.reg)&&(!S.bf.bug||String(b.id)===S.bf.bug)&&bQuery(l);}
 function bHitLinks(id){const c=cellBy(id),d=docOf(c);
   if(S.bcols.size&&!S.bcols.has(c.step))return [];
   if(S.bf.cust&&d.cust!==S.bf.cust)return [];
   if(S.bf.form&&d.form!==S.bf.form)return [];
+  if(S.bf.doc&&d.doc!==S.bf.doc)return [];
   return linksOf(id).filter(bMatch);}
+/* バグ対応のサマリ：顧客別・プレフィックス別（バグ名の先頭【】）に、バグ×セルの件数 */
+const bugPre=t=>{const m=/^\s*【([^】]*)】/.exec(t||"");return m?`【${m[1]}】`:"（なし）";};
+function vBugSum(){
+  const v=S.bsumv==="pre"?"pre":"cust",done=S.bsumDone,PAL=["#7F77DD","#1D9E75","#D85A30","#378ADD","#BA7517","#D4537E"],GRY="#B3B3B3";
+  const rows=S.links.filter(l=>(done||l.st!=="完了")&&cellBy(l.cell)).map(l=>({cu:docOf(cellBy(l.cell)).cust,pre:bugPre(bugOf(l.bug).title)}));
+  const pri=v==="cust"?"cu":"pre",sec=v==="cust"?"pre":"cu";
+  const cnt=(a,k)=>{const m=new Map();a.forEach(x=>m.set(x[k],(m.get(x[k])||0)+1));return m;};
+  const rk=n=>{const x=shareOf(n);return x&&x.c.rank||999;};
+  const prim=[...cnt(rows,pri)].sort((a,b)=>v==="cust"?(rk(a[0])-rk(b[0])||String(a[0]).localeCompare(String(b[0]),"ja")):(b[1]-a[1]));
+  const top=[...cnt(rows,sec)].sort((a,b)=>b[1]-a[1]).slice(0,PAL.length).map(x=>x[0]);
+  const nm=(k,x)=>k==="cu"?custLabel(x):esc(x);
+  const bar=m=>{const t=[...m.values()].reduce((a,b)=>a+b,0)||1,segs=top.map((k,i)=>[m.get(k)||0,PAL[i]]);const oth=t-segs.reduce((a,b)=>a+b[0],0);if(oth>0)segs.push([oth,GRY]);
+    return `<div style="display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--line);margin:4px 0">${segs.filter(x=>x[0]).map(x=>`<span style="width:${x[0]/t*100}%;background:${x[1]}"></span>`).join("")}</div>`;};
+  const legend=`<div style="display:flex;flex-wrap:wrap;gap:2px 10px;font-size:11px;color:var(--sub);padding:2px 0 6px">${top.map((k,i)=>`<span><i style="display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:3px;background:${PAL[i]}"></i>${nm(sec,k)}</span>`).join("")}${top.length<new Set(rows.map(x=>x[sec])).size?`<span><i style="display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:3px;background:${GRY}"></i>その他</span>`:""}</div>`;
+  const list=prim.map(([p,n])=>{const sub=rows.filter(x=>x[pri]===p),m=cnt(sub,sec),key=v+"|"+p,open=!!S.bsumOpen[key];
+    const det=open?`<div style="padding:2px 0 0 16px;font-size:12px">${[...m].sort((a,b)=>b[1]-a[1]).map(([k,c])=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:1px 0"><span>${nm(sec,k)}</span><span>${c}件</span></div>`).join("")}</div>`:"";
+    return `<div style="border-top:1px solid var(--line);padding:6px 0"><button data-act="bsumrow" data-k="${esc(key)}" aria-expanded="${open}" style="all:unset;display:flex;gap:6px;align-items:center;width:100%;cursor:pointer;font-size:13px"><span style="color:var(--sub)">${open?"▾":"▸"}</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600">${nm(pri,p)}</span><span style="font-size:12px;color:var(--sub)">${n}件</span></button>${bar(m)}${det}</div>`;}).join("");
+  return `<div class="sheet" data-act="bsumclose"><div data-stop="1"><div style="display:flex;gap:8px;align-items:center"><b style="flex:1">バグのサマリ</b><button class="ib" data-act="bsumclose" aria-label="閉じる">✕</button></div>`+
+   `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><button class="chip" data-act="bsumv" data-k="cust" aria-pressed="${v==="cust"}">顧客別</button><button class="chip" data-act="bsumv" data-k="pre" aria-pressed="${v==="pre"}">プレフィックス別</button><button class="chip" data-act="bsumdone" aria-pressed="${done}" style="margin-left:auto">完了も含める</button></div>`+
+   (rows.length?legend+`<div>${list}</div>`:`<div style="padding:16px;text-align:center;color:var(--sub);font-size:13px">紐づいているバグがありません</div>`)+
+   `<small style="color:var(--sub)">件数＝バグに紐づいたセルの数${done?"":"（完了を除く）"}。バグ名の先頭の【】の文字をプレフィックスとします（無いものは「（なし）」）。</small></div></div>`;}
 /* 履歴：回次ごとの結果 */
 function roundDiff(i){
   const r=S.rounds[i],p=i>0?S.rounds[i-1].v:null;
@@ -1007,18 +1031,21 @@ function vBugs(){
     const recur=L.some(l=>l.st==="再発");
     const lab=(t==="done"||t==="left"?"OK ":"")+L.map(l=>l.bug).join(",");
     const tip=L.map(l=>{const b=bugOf(l.bug);return `バグ${b.id} ${b.title}（${l.st}・${b.owner}）`;}).join("／");
-    const dtip=L.map(l=>{const b=bugOf(l.bug);return [`バグ${b.id} ${b.title}`,`状況\t${l.st}`,`担当者\t${b.owner||"—"}（バグシート）`].concat(histOf(l).map(([w,u,x])=>`${tsShort(w)}\t${u?u+" ":""}${x}`)).join("\n");}).join("\n")+(ACT[t]?`\n押すと${ACT[t].to}`:"");
+    const dtip=L.map(l=>{const b=bugOf(l.bug),n=S.links.filter(x=>x.bug===b.id&&x.st!=="完了").length,one=x=>String(x).replace(/[\t\r\n]+/g," ");return [`バグ${b.id} ${b.title}`,`状況\t${l.st}`,`担当者\t${b.owner||"—"}${b.reg?`（登録：${b.reg}）`:""}`,`発生起因\t${b.cause||"—"}`].concat(b.desc?[`事象内容\t${one(b.desc).slice(0,160)}`]:[],[`対象\t${n}セル`],histOf(l).map(([w,u,x])=>`${tsShort(w)}\t${u?u+" ":""}${x}`)).join("\n");}).join("\n")+(ACT[t]?`\n押すと${ACT[t].to}`:"");
     return `<td><button class="cell ${recur?"c-recur":CLS_T[t]}" data-act="bcell" data-id="${id}" data-tip="${esc(dtip)}" aria-label="${esc(tip+(ACT[t]?`。押すと${ACT[t].to}`:""))}"${t==="done"?" disabled":""}>${lab}</button></td>`;};
   const sb=S.bf.bug?S.bugs.find(b=>String(b.id)===S.bf.bug):null;
+  const FBK=["cust","form","doc","bug","owner","reg"],FBL={cust:"顧客名",form:"様式ID",doc:"帳票ID",bug:"バグID",owner:"担当者",reg:"起票者"};
+  const dsel=DOCS.filter(d=>(!S.bf.cust||d.cust===S.bf.cust)&&(!S.bf.form||d.form===S.bf.form));
+  const fopts=k=>k==="cust"?custOpts(custs).map(x=>[x,custText(x)]):k==="form"?[...new Set(DOCS.filter(d=>!S.bf.cust||d.cust===S.bf.cust).map(d=>d.form))].sort((a,b)=>+a-+b).map(x=>[x,x]):k==="doc"?[...new Set(dsel.map(d=>d.doc))].sort((a,b)=>+a-+b).map(x=>[x,x]):k==="bug"?S.bugs.map(b=>[b.id,b.id+" "+b.title]):k==="owner"?OWNERS.map(o=>[o,o]):[...new Set(S.bugs.map(b=>b.reg).filter(Boolean))].map(o=>[o,o]);
   let h=head("バグ対応","バグ（1事象）ごとに、該当セルを横並びで対応")+`<div class="rtabs" role="tablist">${tb("open","未対応")}${tb("recur","再発")}${tb("fixed","対応済み")}${tb("left","要確認")}${tb("done","完了")}</div><div class="body">`+
-   `<div class="sec" style="gap:6px;background:light-dark(#fff,#151a2b);border-bottom:1px solid var(--line)"><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px">`+
-   `<label style="font-size:11px;color:var(--sub)">顧客名<select data-act="bf" data-k="cust">${opt(custOpts(custs).map(x=>[x,custText(x)]),S.bf.cust)}</select></label>`+
-   `<label style="font-size:11px;color:var(--sub)">様式ID<select data-act="bf" data-k="form">${opt([...new Set(DOCS.filter(d=>!S.bf.cust||d.cust===S.bf.cust).map(d=>d.form))].sort((a,b)=>+a-+b).map(x=>[x,x]),S.bf.form)}</select></label>`+
-   `<label style="font-size:11px;color:var(--sub)">バグID<select data-act="bf" data-k="bug">${opt(S.bugs.map(b=>[b.id,b.id+" "+b.title]),S.bf.bug)}</select></label>`+
-   `<label style="font-size:11px;color:var(--sub)">担当者<select data-act="bf" data-k="owner">${opt(OWNERS.map(o=>[o,o]),S.bf.owner)}</select></label></div>`+
+   `<div class="sec" style="gap:6px;background:light-dark(#fff,#151a2b);border-bottom:1px solid var(--line)">`+
+   `<input type="search" id="bq" data-act="bq" value="${esc(S.bf.q)}" placeholder="検索（帳票ID・バグ・名称・商品名・事象）" aria-label="検索" style="width:100%">`+
+   (FBK.some(k=>S.bfon[k])?`<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px">${FBK.filter(k=>S.bfon[k]).map(k=>`<label style="font-size:11px;color:var(--sub)">${FBL[k]}<select data-act="bf" data-k="${k}">${opt(fopts(k),S.bf[k])}</select></label>`).join("")}</div>`:"")+
+   `<div><button data-act="bfopen" aria-expanded="${S.bfopen}" style="all:unset;cursor:pointer;font-size:11px;color:var(--sub)">${S.bfopen?"▾":"▸"} 絞り込み${FBK.filter(k=>S.bfon[k]).length?`（${FBK.filter(k=>S.bfon[k]).length}）`:""}</button></div>`+
+   (S.bfopen?`<div style="display:flex;flex-wrap:wrap;gap:4px">${FBK.map(k=>`<button class="chip" data-act="bfon" data-k="${k}" aria-pressed="${!!S.bfon[k]}" style="height:24px;padding:0 8px;font-size:11px">${FBL[k]}</button>`).join("")}${FBK.some(k=>S.bfon[k])||S.bf.q?`<button data-act="bfclear" style="all:unset;cursor:pointer;font-size:11px;color:var(--sub);padding:4px">すべて解除</button>`:""}</div>`:"")+
    stepChips(S.bcols)+
    (sb?`<div style="font-size:12px;padding:6px 8px;border-radius:6px;background:var(--panel)"><b>バグ${sb.id} ${esc(sb.title)}</b> ・ ${sb.status} ・ ${esc(sb.owner)} ・ 発生起因 ${esc(sb.cause||"—")}</div>`:"")+
-   `<div style="display:flex;gap:6px;align-items:center"><span style="flex:1;font-size:11px;color:var(--sub)">該当 ${hits.length}セル（バグ×セル ${nLinks}件）</span>${t==="done"?"":`<button class="btn" data-act="bselall"${hits.length?"":" disabled"}>表示中をすべて${ACT[t].to}</button>`}</div></div>`;
+   `<div style="display:flex;gap:6px;align-items:center"><span style="flex:1;font-size:11px;color:var(--sub)">該当 ${hits.length}セル（バグ×セル ${nLinks}件）</span><button class="btn" data-act="bsumopen">サマリ</button>${t==="done"?"":`<button class="btn" data-act="bselall"${hits.length?"":" disabled"}>表示中をすべて${ACT[t].to}</button>`}</div></div>`;
   h+=`${grid({cols,hit:id=>hitSet.has(id),td,cust:S.bf.cust,form:S.bf.form})}<div class="legend"><span style="grid-column:1/-1">セルの数字＝バグID。押すとすぐに「${ACT[t]?ACT[t].to:"—"}」になります（トーストの「元に戻す」で取り消し）。</span></div></div>`;
   return h;
 }
@@ -1073,6 +1100,14 @@ pane.addEventListener("click",e=>{
   if(a==="stepbarclose"){S.stepbar=false;render();return;}
   if(a==="stepsel"){S.pcols.clear();if(t.dataset.k)S.pcols.add(t.dataset.k);S.stepbar=false;render();return;}
   if(a==="convmode"){S.convMode=t.dataset.k;render();return;}
+  if(a==="bsumopen"){S.bsum=true;render();return;}
+  if(a==="bsumclose"){S.bsum=false;render();return;}
+  if(a==="bsumv"){S.bsumv=t.dataset.k;render();return;}
+  if(a==="bsumdone"){S.bsumDone=!S.bsumDone;render();return;}
+  if(a==="bsumrow"){const k=t.dataset.k;S.bsumOpen[k]=!S.bsumOpen[k];render();return;}
+  if(a==="bfopen"){S.bfopen=!S.bfopen;render();return;}
+  if(a==="bfon"){const k=t.dataset.k;S.bfon[k]=!S.bfon[k];if(!S.bfon[k]){S.bf[k]="";if(k==="cust")S.bf.doc=S.bfon.doc?S.bf.doc:"";}S.bsel.clear();render();return;}
+  if(a==="bfclear"){S.bf={owner:"",bug:"",cust:"",form:"",doc:"",reg:"",q:""};S.bfon={};S.bsel.clear();render();return;}
   if(a==="sumopen"){S.sum=true;render();return;}
   if(a==="sumclose"){S.sum=false;render();return;}
   if(a==="topn"){const n=Math.max(1,Math.min(S.cust2.list.length||30,S.cust2.topN+(+t.dataset.k)));if(n===S.cust2.topN)return;S.cust2.topN=n;S.cust2.list.forEach(c=>{c.on=c.rank>0&&c.rank<=n;});render();
@@ -1104,7 +1139,7 @@ pane.addEventListener("click",e=>{
   if(a==="createbug"){if(needUser())return;const ti=document.getElementById("nb-title").value.trim();if(!ti){document.getElementById("nb-title").focus();return;}const desc=(document.getElementById("nb-desc")||{value:""}).value.trim(),own=(document.getElementById("nb-owner")||{value:S.user}).value||S.user||"";
     const ids=S.asheet?S.asheet.ids:[];const st=[...new Set(ids.map(id=>cellBy(id).step))];const id=Math.max(0,...S.bugs.map(b=>b.id))+1,now=nowText();
     const docs=[...new Set(ids.map(x=>docOf(cellBy(x)).doc))];
-    S.bugs.push({id,title:ti,status:"新規",owner:own,desc,cause:st.length===1?stepOf(st[0]).l:"",isNew:true,docId:docs.length===1?docs[0]:""});
+    S.bugs.push({id,title:ti,status:"新規",owner:own,reg:S.user||"",desc,cause:st.length===1?stepOf(st[0]).l:"",isNew:true,docId:docs.length===1?docs[0]:""});
     const edit=S.asheet&&S.asheet.kind==="edit",from=S.efrom;
     if(edit)S.links=S.links.filter(l=>!(ids.includes(l.cell)&&l.bug===from&&l.st!=="完了"));
     ids.forEach(c=>{if(!S.links.some(l=>l.bug===id&&l.cell===c))S.links.push(newLink(id,c,now));});
@@ -1134,9 +1169,10 @@ pane.addEventListener("change",e=>{
   else if(a==="addnew"){if(S.imp){S.imp.addNew=t.checked;render();}}
   else if(a==="impfile"){readImportFile(t.files&&t.files[0]);}
   else if(a==="updfile"){quickUpdate(t.files&&t.files[0]);}
-  else if(a==="bf"){S.bf[t.dataset.k]=t.value;if(t.dataset.k==="cust")S.bf.form="";S.bsel.clear();render();}
+  else if(a==="bf"){S.bf[t.dataset.k]=t.value;if(t.dataset.k==="cust"){S.bf.form="";S.bf.doc="";}if(t.dataset.k==="form")S.bf.doc="";S.bsel.clear();render();}
   else if(a==="af"){S.af[t.dataset.k]=t.value;if(t.dataset.k==="cust")S.af.form="";render();}
 });
+pane.addEventListener("input",e=>{const t=e.target;if(t.dataset.act!=="bq")return;const pos=t.selectionStart;S.bf.q=t.value;S.bsel.clear();render();const el=document.getElementById("bq");if(el){el.focus();try{el.setSelectionRange(pos,pos);}catch(_){}}});
 /* JSONファイルのドラッグ＆ドロップ */
 function readImportFile(f){if(!f)return;const rd=new FileReader();
   rd.onload=()=>{S.imp={name:f.name,text:String(rd.result),p:Store.parseImport(String(rd.result),S.model)};render();};
