@@ -403,6 +403,9 @@ def get_download_url_v4(file_id, account):
                 url = ((_v4_json(r).get("data") or {}).get("url_map") or {}).get(cid)
                 if url:
                     return url
+    # 音声がまだ PLAUD のクラウドに無いのか、形式が変わったのかを見分けるため、種類と状態だけ出す
+    kinds = ", ".join(f"{o.get('object_type')}(状態={o.get('task_status')}, URL={'あり' if o.get('content_url') else 'なし'})" for o in objects)
+    print(f"    ⚠️ [{account['name']}] 音声のURLがありません。PLAUDにあるもの: {kinds or 'なし'}")
     return None
 
 def _get_plaud_files_for_account(account):
@@ -474,7 +477,7 @@ def report_empty_listing(account, data):
     print(f"    ℹ️ [{account['name']}] total={data.get('data_file_total')} "
           f"code={code} msg={msg} keys={list(data)[:6]}")
     if code == -3900 or "auth" in str(msg).lower():
-        print(f"       トークンが無効または期限切れです。PLAUD_TOKEN_n を取り直してください")
+        print(f"       トークンが無効または期限切れです。set_token.py {account['name'][7:]} で取り直してください")
         account["_list_err"] = "トークンが無効か期限切れ（取り直しが必要）"
     elif code == -419 or "expired" in str(msg).lower():
         account["_list_err"] = "ログインの期限切れ（取り直しが必要）"
@@ -482,9 +485,7 @@ def report_empty_listing(account, data):
         if refresh_error:
             # 自動更新も試みたが失敗した具体的な理由（refresh_token側の問題切り分け用）
             print(f"       workspaceTokenの自動更新に失敗しました: {refresh_error}")
-        print(f"       workspaceのログインセッションが期限切れです（PLAUD_WS_ID_n の設定は問題ありません）。"
-              f"web.plaud.ai にそのアカウントで再ログインし、DevToolsのNetworkで file/simple/web の"
-              f"Authorization ヘッダーを控えて PLAUD_TOKEN_n を更新してください")
+        print(f"       ログインの期限切れです。set_token.py {account['name'][7:]} で取り直してください")
     elif not account["workspace"]:
         print(f"       workspaceId 未指定です。web.plaud.ai にそのアカウントでログインし、"
               f"DevToolsのNetworkで file/simple/web の workspaceId を控えて"
@@ -510,13 +511,18 @@ def get_download_url(file_id, account=None):
     for acc in ([account] if account else PLAUD_ACCOUNTS):
         try:
             resp = plaud_get(acc, f"{acc['domain']}/file/temp-url/{file_id}")
-        except requests.RequestException:
+        except requests.RequestException as ex:
+            print(f"    ⚠️ [{acc['name']}] 音声のURL取得で通信エラー: {type(ex).__name__}")
             continue
-        if resp.status_code == 200:
+        if resp.status_code != 200:
+            print(f"    ⚠️ [{acc['name']}] 音声のURL取得失敗: HTTP {resp.status_code}")
+        else:
             data = resp.json()
             url = get_download_url_v4(file_id, acc) if is_v4_migrated(data) else (data.get("temp_url") or data.get("temp_url_opus"))
             if url:
                 return url
+            if not is_v4_migrated(data):
+                print(f"    ⚠️ [{acc['name']}] 音声のURLがありません: status={data.get('status')} msg={data.get('msg')}")
     return None
 
 def download_audio(temp_url, dest_path):
