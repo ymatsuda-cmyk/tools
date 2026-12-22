@@ -50,10 +50,18 @@ PLAUD_TOKEN_2=yyyyy
 
 `_3` `_4` `_5` と最大5アカウントまで。`PLAUD_DOMAIN_n` はリージョンが違う場合のみ指定。
 
-`PLAUD_REFRESH_TOKEN_n` はブラウザの DevTools → Application → Local Storage →
-`pld_xxx:workspaceList` の値に含まれる `refreshToken` をコピーして設定します。
-設定しておくと `PLAUD_TOKEN_n`(workspaceToken)が期限切れになっても自動で再取得し、
-ローテーションされた新しい refresh_token は `.env` に自動で書き戻されます。
+トークンは `set_token.py` で入れます（アカウント2なら最後に `2` を付ける）。
+
+```bash
+python3 set_token.py
+```
+
+先に実行しておき、web.plaud.ai の開発者ツール → ネットワークで `workspaces/list` の行を
+「cURL としてコピー」すると、ワークスペースID・トークン・自動更新用のトークンをまとめて設定します。
+自動更新用のトークンがあれば、以後は実行のたびに更新され `.env` に書き戻されます。
+
+PLAUD 4.0 に移行したアカウント（旧APIが `-1800907 Account migrated to 4.0` を返す）は、
+自動で `/file-app/v4/` に切り替えて取得します。
 ログ上の名前は `account1` `account2` と自動で付きます。
 Notion側の重複判定は `https://web.plaud.ai/file/{id}` で行うため、アカウントが増えても
 二重登録にはなりません。

@@ -334,6 +334,77 @@ def get_plaud_files_for_account(account):
     write_plaud_status(account, ok=not err, err=err, n=len(files) if not err else None)
     return files
 
+# ── PLAUD 4.0（/file-app/v4）────────────────────────────────
+# 4.0 に移行したアカウントでは、旧 /file/... は HTTP 200 で status=-1800907 を返すだけになる。
+# 移行前の録音は of_<旧ID> で返るので、旧IDに戻して Notion の登録済み判定（URLのID）と合わせる。
+# 移行後の録音は f_<ID> のまま使う。非公開APIのため、変わったらここを直す
+V4_MIGRATED = -1800907
+
+def is_v4_migrated(data):
+    return isinstance(data, dict) and data.get("status") == V4_MIGRATED
+
+def v4_to_local_id(file_id):
+    return file_id[3:] if file_id.startswith("of_") else file_id
+
+def local_to_v4_id(file_id):
+    return file_id if file_id.startswith(("f_", "of_")) else f"of_{file_id}"
+
+def _v4_json(resp):
+    try:
+        body = resp.json()
+    except ValueError:
+        body = {}
+    return body if isinstance(body, dict) else {}
+
+def list_files_v4(account):
+    """(録音の一覧, エラー文)。一覧は旧APIと同じ項目名にそろえる。途中で失敗したら、欠けた一覧は返さない"""
+    out, cursor = [], None
+    for _ in range(400):
+        url = f"{account['domain']}/file-app/v4/recordings/all?sort_by=created&sort_order=desc&page_size=50"
+        if cursor:
+            url += f"&cursor={requests.utils.quote(cursor, safe='')}"
+        resp = plaud_get(account, url)
+        body = _v4_json(resp)
+        data = body.get("data") or {}
+        items = data.get("items")
+        if body.get("status") != 0 or not isinstance(items, list):
+            return [], f"HTTP {resp.status_code} status={body.get('status')} msg={body.get('msg')}"
+        for it in items:
+            if not it.get("file_id"):
+                continue
+            fid = v4_to_local_id(it["file_id"])
+            out.append({
+                "id": fid, "filename": it.get("name") or "", "fullname": f"{fid}.ogg",
+                "start_time": it.get("created_at_show_ms") or 0, "duration": it.get("duration_ms") or 0,
+                "_account": account["name"], "_v4": True,
+            })
+        cursor = data.get("next_cursor")
+        if not cursor or not items:
+            break
+    return out, ""
+
+def get_download_url_v4(file_id, account):
+    resp = plaud_get(account, f"{account['domain']}/file-app/v4/files/detail/{local_to_v4_id(file_id)}")
+    body = _v4_json(resp)
+    if body.get("status") != 0:
+        print(f"    ⚠️ [{account['name']}] 録音の詳細を取得できません: status={body.get('status')} msg={body.get('msg')}")
+        return None
+    objects = (body.get("data") or {}).get("objects") or []
+    for kind in ("AUDIO_TRANSCODED", "AUDIO"):
+        for o in objects:
+            if o.get("object_type") != kind:
+                continue
+            if o.get("content_url"):
+                return o["content_url"]
+            cid = o.get("content_id")
+            if cid:
+                r = requests.post(f"{account['domain']}/file-app/v4/files/content/url",
+                                  headers=plaud_headers(account), json={"content_ids": [cid]}, timeout=60)
+                url = ((_v4_json(r).get("data") or {}).get("url_map") or {}).get(cid)
+                if url:
+                    return url
+    return None
+
 def _get_plaud_files_for_account(account):
     if account.get("refresh_token"):
         # workspaceTokenは約10日で失効するため、リクエスト前に必ず更新しておく
@@ -350,6 +421,12 @@ def _get_plaud_files_for_account(account):
             print(f"    ⚠️ [{account['name']}] 一覧取得失敗: {resp.status_code} {resp.text[:200]}")
             account["_list_err"] = "トークンが無効か期限切れ" if _is_auth_error(resp) else f"一覧取得失敗（{resp.status_code}）"
             break
+        if is_v4_migrated(data):
+            files, err = list_files_v4(account)
+            if err:
+                print(f"    ⚠️ [{account['name']}] 一覧取得失敗（PLAUD 4.0）: {err}")
+                account["_list_err"] = f"一覧取得失敗（PLAUD 4.0）: {err}"[:120]
+            return files
         files = data.get("data_file_list", [])
         total = data.get("data_file_total", 0)
         # 200だが0件かつ code=-419(workspaceToken期限切れ)の場合、プロアクティブ更新をすり抜けて
@@ -437,7 +514,7 @@ def get_download_url(file_id, account=None):
             continue
         if resp.status_code == 200:
             data = resp.json()
-            url = data.get("temp_url") or data.get("temp_url_opus")
+            url = get_download_url_v4(file_id, acc) if is_v4_migrated(data) else (data.get("temp_url") or data.get("temp_url_opus"))
             if url:
                 return url
     return None
