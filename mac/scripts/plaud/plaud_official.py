@@ -7,11 +7,14 @@
   python3 plaud_official.py check 1    # 取れるか確かめ、問題なければ取り込みで使うようにする
   python3 plaud_official.py off 1      # 使うのをやめて、元の方法（.env のトークン）に戻す
 
-CLI はログインとトークンの更新だけに使う。一覧は CLI に JSON 出力が無いので、CLI と同じ公式の窓口から直接読む。
+CLI のログインには2つの方式があり、どちらになるかは PLAUD 側で決まる。
+  ・新しい方式（tokens-identity.json）：plaud recordings … --json で読む
+  ・以前の方式（tokens.json）：JSON 出力が無いので、CLI と同じ公式の窓口から直接読む
 CLI は1アカウントしか覚えられないので、アカウントごとに HOME を分ける（~/.plaud_cli/account1 など）。
 """
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -43,20 +46,43 @@ def find_cli():
     return shutil.which("plaud", path=path)
 
 
-def run_cli(name, *args, quiet=False):
+def run_cli(name, *args, quiet=False, capture=False):
+    """終了コードを返す。capture なら実行結果をそのまま返す"""
     cli = find_cli()
     if not cli:
         raise OfficialError("plaud コマンドが見つかりません。npm install -g @plaud-ai/cli を実行してください")
     env = dict(os.environ, HOME=str(home(name)), PLAUD_TELEMETRY_DISABLED="1", PLAUD_NO_UPDATE_NOTIFIER="1")
     # launchd から動かしたときも node が見つかるようにする
     env["PATH"] = os.pathsep.join([str(Path(cli).parent), env.get("PATH", ""), *BIN_DIRS])
+    if capture:
+        return subprocess.run([cli, *args], env=env, timeout=120, capture_output=True, text=True, encoding="utf-8")
     out = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL} if quiet else {}
     return subprocess.run([cli, *args], env=env, timeout=120 if quiet else 400, **out).returncode
 
 
+def identity(name):
+    """新しいログイン方式か"""
+    return (home(name) / ".plaud" / "tokens-identity.json").exists()
+
+
+def cli_json(name, *args):
+    """plaud … --json を実行して、返ってきた JSON を読む"""
+    try:
+        p = run_cli(name, *args, "--json", capture=True)
+    except subprocess.TimeoutExpired:
+        raise OfficialError("時間切れです")
+    if p.returncode != 0:
+        lines = [x.strip() for x in (p.stderr or p.stdout or "").splitlines() if x.strip()]
+        raise OfficialError(re.sub(r"\x1b\[[0-9;]*m", "", " ".join(lines))[:300] or f"終了コード {p.returncode}")
+    try:
+        return json.loads(p.stdout[p.stdout.index("{"):])
+    except ValueError:
+        raise OfficialError("CLI の応答を読み取れません")
+
+
 def load_tokens(name):
     try:
-        return json.loads((home(name) / ".plaud" / "tokens.json").read_text())
+        return json.loads((home(name) / ".plaud" / ("tokens-identity.json" if identity(name) else "tokens.json")).read_text())
     except (OSError, ValueError):
         return {}
 
@@ -102,8 +128,55 @@ def to_ms(value):
     return int((d if d.tzinfo else d.replace(tzinfo=timezone.utc)).timestamp() * 1000)
 
 
+def local_id(file_id):
+    return file_id[3:] if file_id.startswith("of_") else file_id
+
+
+def list_files_identity(name):
+    out, cursor = [], None
+    for _ in range(1000):
+        body = cli_json(name, "recordings", "list", "--limit", "100", *(["--cursor", cursor] if cursor else []))
+        rows = body.get("recordings")
+        if not isinstance(rows, list):
+            raise OfficialError(f"一覧の形式が想定と違います（項目: {', '.join(list(body)[:8])}）")
+        for f in rows:
+            if not f.get("file_id"):
+                continue
+            fid = local_id(f["file_id"])
+            out.append({
+                "id": fid, "filename": f.get("name") or "", "fullname": f"{fid}.ogg",
+                "start_time": to_ms(f.get("start_at_ms") or f.get("created_at_ms")), "duration": f.get("duration_ms") or 0,
+                "_account": name,
+            })
+        nxt = body.get("next_cursor") or (body.get("next") or {}).get("cursor")
+        if not nxt or not rows or nxt == cursor:
+            return out
+        cursor = nxt
+    return out
+
+
+def audio_url_identity(name, file_id):
+    err = None
+    for fid in ([file_id] if file_id.startswith("f_") else [f"of_{file_id}", file_id]):
+        try:
+            body = cli_json(name, "recordings", "get", fid, "--download-links")
+        except OfficialError as ex:
+            err = ex
+            continue
+        contents = [c for c in body.get("contents") or [] if isinstance(c, dict)]
+        audio = [c for c in contents if "AUDIO" in str(c.get("content_type")).upper()]
+        for c in sorted(audio, key=lambda c: "TRANSCODED" not in str(c.get("content_type")).upper()):
+            if c.get("download_url"):
+                return c["download_url"]
+        kinds = ", ".join(f"{c.get('content_type')}={c.get('download_unavailable_reason') or c.get('download_available')}" for c in contents)
+        raise OfficialError(f"音声のリンクがありません（{kinds or '中身なし'}）")
+    raise err
+
+
 def list_files(name):
     """録音の一覧（旧APIと同じ項目名）。途中で失敗したら OfficialError"""
+    if identity(name):
+        return list_files_identity(name)
     out, seen = [], set()
     for page in range(1, 1001):
         body = api(name, "/files/", {"page": page, "page_size": 100})
@@ -113,7 +186,7 @@ def list_files(name):
         fresh = [f for f in rows if f.get("id") and f["id"] not in seen]
         for f in fresh:
             seen.add(f["id"])
-            fid = f["id"][3:] if f["id"].startswith("of_") else f["id"]
+            fid = local_id(f["id"])
             out.append({
                 "id": fid, "filename": f.get("name") or "", "fullname": f"{fid}.ogg",
                 "start_time": to_ms(f.get("start_at") or f.get("created_at")), "duration": f.get("duration") or 0,
@@ -125,6 +198,8 @@ def list_files(name):
 
 
 def audio_url(name, file_id):
+    if identity(name):
+        return audio_url_identity(name, file_id)
     ids = [file_id] if file_id.startswith("f_") else [file_id, f"of_{file_id}"]
     err = None
     for fid in ids:
@@ -159,7 +234,11 @@ def check(name):
         raise OfficialError(f"未登録が多すぎます（IDの例: {files[0]['id'][:6]}…、{len(files[0]['id'])}文字）。二重登録を避けるため、切り替えません")
 
     for f in files[:5]:
-        url = audio_url(name, f["id"])
+        try:
+            url = audio_url(name, f["id"])
+        except OfficialError as ex:
+            print(f"    {f['filename']}: {ex}")
+            continue
         if not url:
             print(f"    音声のURLなし: {f['filename']}")
             continue
