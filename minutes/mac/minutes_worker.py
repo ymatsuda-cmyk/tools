@@ -9,6 +9,7 @@
    ・Claude.ai が書き込んだ要約（状態＝要約済み）を回収し、暗号化して GitHub に保存 → 要約済み（ok）
    ・回収した、またはアプリで要約済みになったページは Notion から消す（ゴミ箱へ）
 3. worker.json に確認時刻を書く（アプリの変換管理に「最終確認 ○分前」と出る）
+   PLAUD 取り込み（plaud_transcribe_notion.py）が書く plaud_status.json があれば、トークンの期限・状態も載せる
 
 Mac は管理者の鍵を keys.json に持つので、すべての議事録を開ける。
 """
@@ -31,6 +32,17 @@ MODEL = ENV.get("WHISPER_MODEL", "mlx-community/whisper-large-v3-turbo")
 DRIVE_DIR = pathlib.Path(ENV.get("DRIVE_DIR", "")).expanduser()
 WAIT_SYNC_SEC = 3 * 3600  # Drive の同期をこれだけ待っても音声が来なければ失敗にする
 STATE = HOME / "worker_state.json"
+PLAUD_STATUS = pathlib.Path(ENV.get("PLAUD_STATUS_FILE") or HOME / "plaud_status.json").expanduser()
+
+
+def plaud_status():
+    """PLAUD トークンの期限・状態（トークンそのものは含まない）。無ければ None"""
+    try:
+        st = json.loads(PLAUD_STATUS.read_text())
+    except (OSError, ValueError):
+        return None
+    keep = ("name", "ok", "err", "at", "exp", "rexp", "auto", "n", "okAt")
+    return {"at": st.get("at"), "accounts": [{k: a.get(k) for k in keep} for a in st.get("accounts", [])]}
 
 
 class Worker:
@@ -87,15 +99,20 @@ class Worker:
             except ValueError:
                 st = {}
         now = int(time.time() * 1000)
+        plaud = plaud_status()
+        plaud_key = [(a.get("name"), a.get("ok"), a.get("err"), a.get("exp"), a.get("rexp")) for a in (plaud or {}).get("accounts", [])]
         # 毎回コミットすると履歴が増えるので、状態が変わったときと 15 分ごとだけ書く
-        if not force and st.get("busy") == busy and st.get("notion") == self.notion and now - st.get("at", 0) < 15 * 60 * 1000:
+        if (not force and st.get("busy") == busy and st.get("notion") == self.notion and st.get("plaud") == json.loads(json.dumps(plaud_key))
+                and now - st.get("at", 0) < 15 * 60 * 1000):
             return
         body = {"at": now, "every": EVERY, "busy": busy, "asr": MODEL.split("/")[-1]}
         if self.notion is not None:
             body["notion"] = self.notion   # {ok, err, ids: 作業DBに要約待ちで置いてある議事録ID}
+        if plaud:
+            body["plaud"] = plaud   # {at, accounts: [{name, ok, err, exp, rexp, auto, n, okAt}]}
         try:
             self.gh.write("worker.json", json.dumps(body), "worker")
-            STATE.write_text(json.dumps({"at": now, "busy": busy, "notion": self.notion}))
+            STATE.write_text(json.dumps({"at": now, "busy": busy, "notion": self.notion, "plaud": plaud_key}))
         except Exception as ex:  # noqa: BLE001  確認時刻が書けなくても本処理は続ける
             log(f"worker.json を書けませんでした: {ex}")
 

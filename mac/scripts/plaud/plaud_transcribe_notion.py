@@ -258,6 +258,12 @@ def refresh_workspace_token(account):
     # refresh_tokenの実際の有効期間は非公開APIで未文書化のため、観測のため毎回出力する
     expires_in = data.get("expires_in")
     refresh_expires_in = data.get("refresh_expires_in")
+    now_ms = int(time.time() * 1000)
+    try:
+        account["_exp"] = now_ms + int(expires_in) * 1000 if expires_in is not None else jwt_exp_ms(account["token"])
+        account["_rexp"] = now_ms + int(refresh_expires_in) * 1000 if refresh_expires_in is not None else jwt_exp_ms(data.get("refresh_token") or refresh_token)
+    except (TypeError, ValueError):
+        pass
     if expires_in is not None or refresh_expires_in is not None:
         print(f"    ℹ️ [{account['name']}] token有効期限: expires_in={expires_in}s "
               f"refresh_expires_in={refresh_expires_in}s")
@@ -270,7 +276,65 @@ def refresh_workspace_token(account):
         update_env_var(f"PLAUD_REFRESH_TOKEN{account['env_suffix']}", new_refresh)
     return True
 
+# ── トークンの有効期限を MinutesStock に知らせる ───────────────────
+# ~/.minutes2/plaud_status.json に書く。minutes_worker.py が worker.json に載せ、アプリの「変換管理」に出る。
+# トークンそのものは書かない（期限・状態だけ）
+PLAUD_STATUS_FILE = Path(os.path.expanduser(os.environ.get("PLAUD_STATUS_FILE") or
+                         str(Path(os.environ.get("MINUTES2_HOME") or Path.home() / ".minutes2") / "plaud_status.json")))
+
+def jwt_exp_ms(token):
+    """JWT の exp（ミリ秒）。JWT でなければ None"""
+    import base64
+    t = (token or "").strip()
+    if t.lower().startswith("bearer "):
+        t = t[7:].strip()
+    parts = t.split(".")
+    if len(parts) != 3:
+        return None
+    try:
+        pad = "=" * (-len(parts[1]) % 4)
+        exp = json.loads(base64.urlsafe_b64decode(parts[1] + pad)).get("exp")
+        return int(exp) * 1000 if exp else None
+    except Exception:
+        return None
+
+def write_plaud_status(account, ok, err="", n=None):
+    """アカウントごとの状態を書く。書けなくても本処理は続ける"""
+    try:
+        now = int(time.time() * 1000)
+        st = {}
+        if PLAUD_STATUS_FILE.exists():
+            try:
+                st = json.loads(PLAUD_STATUS_FILE.read_text())
+            except ValueError:
+                st = {}
+        accs = {a.get("name"): a for a in st.get("accounts", [])}
+        prev = accs.get(account["name"], {})
+        exp = account.get("_exp") or jwt_exp_ms(account.get("token")) or None
+        rexp = account.get("_rexp") or jwt_exp_ms(account.get("refresh_token")) or None
+        accs[account["name"]] = {
+            "name": account["name"], "ok": bool(ok), "err": err, "at": now,
+            "exp": exp, "rexp": rexp, "auto": bool(account.get("refresh_token")),
+            "n": n if n is not None else prev.get("n"),
+            "okAt": now if ok else prev.get("okAt"),
+        }
+        live = {a["name"] for a in PLAUD_ACCOUNTS}
+        st = {"at": now, "accounts": [accs[k] for k in sorted(accs) if k in live]}
+        PLAUD_STATUS_FILE.parent.mkdir(parents=True, exist_ok=True)
+        tmp = PLAUD_STATUS_FILE.with_suffix(".tmp")
+        tmp.write_text(json.dumps(st, ensure_ascii=False))
+        tmp.replace(PLAUD_STATUS_FILE)
+    except Exception as ex:  # noqa: BLE001
+        print(f"    ⚠️ PLAUDの状態ファイルを書けませんでした: {ex}")
+
 def get_plaud_files_for_account(account):
+    account.pop("_list_err", None)
+    files = _get_plaud_files_for_account(account)
+    err = account.get("_list_err") or ""
+    write_plaud_status(account, ok=not err, err=err, n=len(files) if not err else None)
+    return files
+
+def _get_plaud_files_for_account(account):
     if account.get("refresh_token"):
         # workspaceTokenは約10日で失効するため、リクエスト前に必ず更新しておく
         if not refresh_workspace_token(account):
@@ -284,6 +348,7 @@ def get_plaud_files_for_account(account):
         resp, data = _fetch_file_page(account, url)
         if data is None:
             print(f"    ⚠️ [{account['name']}] 一覧取得失敗: {resp.status_code} {resp.text[:200]}")
+            account["_list_err"] = "トークンが無効か期限切れ" if _is_auth_error(resp) else f"一覧取得失敗（{resp.status_code}）"
             break
         files = data.get("data_file_list", [])
         total = data.get("data_file_total", 0)
@@ -333,7 +398,9 @@ def report_empty_listing(account, data):
           f"code={code} msg={msg} keys={list(data)[:6]}")
     if code == -3900 or "auth" in str(msg).lower():
         print(f"       トークンが無効または期限切れです。PLAUD_TOKEN_n を取り直してください")
+        account["_list_err"] = "トークンが無効か期限切れ（取り直しが必要）"
     elif code == -419 or "expired" in str(msg).lower():
+        account["_list_err"] = "ログインの期限切れ（取り直しが必要）"
         refresh_error = account.get("_refresh_error")
         if refresh_error:
             # 自動更新も試みたが失敗した具体的な理由（refresh_token側の問題切り分け用）

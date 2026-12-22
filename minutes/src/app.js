@@ -1576,6 +1576,27 @@ function notionLine() {
   return `<div class="muted sm">Notion の作業DB：要約待ち ${(ns.ids || []).length} 件を書き出し済み</div>`
 }
 
+/** PLAUD のトークンの期限・状態（Mac の PLAUD 取り込みが書き、minutes_worker が worker.json に載せる） */
+function plaudLines() {
+  const p = S.worker?.plaud
+  if (!p?.accounts?.length) return ''
+  const day = 86400000
+  const when = (ms) => { const d = new Date(ms); return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}` }
+  const left = (ms) => { const x = ms - Date.now(); return x <= 0 ? '期限切れ' : x < day ? `あと${Math.max(1, Math.round(x / 3600000))}時間` : `あと${Math.floor(x / day)}日` }
+  return p.accounts.map((a) => {
+    const name = `PLAUD ${esc(a.name || '')}`
+    const checked = a.at ? ` ・ 確認 ${ago(a.at)}` : ''
+    if (!a.ok) return `<div class="sm bad-t">${name}：${esc(a.err || '取得できませんでした')}${a.okAt ? `（最後に取れたのは ${ago(a.okAt)}）` : ''}${checked}</div>`
+    // 自動更新ありなら、効くのは refresh_token の期限。無ければ workspaceToken の期限
+    const lim = a.auto ? (a.rexp || null) : (a.exp || null)
+    const soon = lim && lim - Date.now() < 3 * day
+    const what = a.auto
+      ? `自動更新あり${a.rexp ? `（更新用の期限 ${when(a.rexp)}・${left(a.rexp)}）` : ''}`
+      : (a.exp ? `期限 ${when(a.exp)}（${left(a.exp)}）・自動更新なし` : '期限 不明・自動更新なし')
+    return `<div class="sm ${soon ? 'bad-t' : 'muted'}">${name}：${what}${soon ? ' ・ 取り直しが必要です' : ''}${checked}</div>`
+  }).join('')
+}
+
 function convertHTML() {
   const vis = S.items
   const c = (k) => vis.filter((x) => x.st === k).length
@@ -1589,7 +1610,7 @@ function convertHTML() {
   const swAll = vis.filter((x) => x.st === 'sw' && !x.locked)
   return `<div class="page conv">
     <div class="cv-top">
-      <div class="panel wk"><span class="dot ${w.ok ? 'ok' : 'bad'}"></span><div class="grow"><div class="strong">${esc(w.t)}</div><div class="muted sm">${w.s}</div>${notionLine()}</div></div>
+      <div class="panel wk"><span class="dot ${w.ok ? 'ok' : 'bad'}"></span><div class="grow"><div class="strong">${esc(w.t)}</div><div class="muted sm">${w.s}</div>${notionLine()}${plaudLines()}</div></div>
       <div class="panel"><div class="grow"><div class="strong">要約AI</div><div class="muted sm">URL で指定した AI（この端末の設定）</div></div>
         <label for="aiSel" class="sr">要約AI</label>
         <select id="aiSel">${models.length ? models.map((m) => `<option value="${esc(m.connectionId)}|${esc(m.model)}" ${m.active ? 'selected' : ''}>${esc(m.connectionLabel)}：${esc(m.model)}</option>`).join('') : '<option>未設定</option>'}</select>
