@@ -310,10 +310,10 @@ def write_plaud_status(account, ok, err="", n=None):
         accs = {a.get("name"): a for a in st.get("accounts", [])}
         prev = accs.get(account["name"], {})
         exp = account.get("_exp") or jwt_exp_ms(account.get("token")) or None
-        rexp = account.get("_rexp") or jwt_exp_ms(account.get("refresh_token")) or None
+        rexp = account.get("_rexp") or (None if account.get("_cli") else jwt_exp_ms(account.get("refresh_token"))) or None
         accs[account["name"]] = {
             "name": account["name"], "ok": bool(ok), "err": err, "at": now,
-            "exp": exp, "rexp": rexp, "auto": bool(account.get("refresh_token")),
+            "exp": exp, "rexp": rexp, "auto": bool(account.get("_cli") or account.get("refresh_token")),
             "n": n if n is not None else prev.get("n"),
             "okAt": now if ok else prev.get("okAt"),
         }
@@ -407,7 +407,26 @@ def get_download_url_v4(file_id, account):
     print(f"    ⚠️ [{account['name']}] 音声のURLがありません。PLAUDにあるもの: {kinds or 'なし'}")
     return None
 
+def _official():
+    """公式 CLI のログインを使う部品（plaud_official.py）。無ければ None"""
+    try:
+        import plaud_official
+        return plaud_official
+    except ImportError:
+        return None
+
 def _get_plaud_files_for_account(account):
+    off = _official()
+    account["_cli"] = False
+    if off and off.enabled(account["name"]):
+        try:
+            files = off.list_files(account["name"])
+            account["_cli"] = True
+            account["_rexp"] = jwt_exp_ms(off.load_tokens(account["name"]).get("refresh_token"))
+            print(f"    ℹ️ [{account['name']}] 公式 CLI のログインで取得しました")
+            return files
+        except Exception as ex:  # noqa: BLE001  公式の窓口が使えないときは、元の方法を試す
+            print(f"    ⚠️ [{account['name']}] 公式 CLI で取得できません: {ex}。元の方法を試します")
     if account.get("refresh_token"):
         # workspaceTokenは約24時間で切れる。更新のたびにrefresh_tokenも替わるので、
         # 残りが少ないとき（または期限が読めないとき）だけ更新する
@@ -511,7 +530,16 @@ def get_plaud_files(accounts=None):
 
 def get_download_url(file_id, account=None):
     """account 未指定時は全アカウントを順に試す（再文字起こし用）。"""
+    off = _official()
     for acc in ([account] if account else PLAUD_ACCOUNTS):
+        if off and off.enabled(acc["name"]):
+            try:
+                url = off.audio_url(acc["name"], file_id)
+                if url:
+                    return url
+                print(f"    ⚠️ [{acc['name']}] 公式 CLI では音声のURLがまだありません")
+            except Exception as ex:  # noqa: BLE001
+                print(f"    ⚠️ [{acc['name']}] 公式 CLI で音声のURLを取れません: {ex}")
         try:
             resp = plaud_get(acc, f"{acc['domain']}/file/temp-url/{file_id}")
         except requests.RequestException as ex:

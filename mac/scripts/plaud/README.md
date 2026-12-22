@@ -62,6 +62,16 @@ python3 set_token.py
 トークンはブラウザのログインと結び付いているため、プライベートウインドウでログインしてコピーし、
 ログアウトせずにウインドウを閉じてください。
 
+ブラウザのログインに左右されない方法として、公式の Plaud CLI のログインも使えます（Node.js 20 以上）。
+
+```bash
+npm install -g @plaud-ai/cli
+python3 plaud_official.py login 1   # ブラウザでログイン
+python3 plaud_official.py check 1   # 確かめて、問題なければ切り替える（off 1 で元に戻す）
+```
+
+切り替えたあとも、公式の窓口で取れないときは `.env` のトークンで試します。
+
 PLAUD 4.0 に移行したアカウント（旧APIが `-1800907 Account migrated to 4.0` を返す）は、
 自動で `/file-app/v4/` に切り替えて取得します。
 ログ上の名前は `account1` `account2` と自動で付きます。
