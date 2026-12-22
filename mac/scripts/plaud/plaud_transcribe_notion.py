@@ -239,20 +239,19 @@ def refresh_workspace_token(account):
     headers = {"Authorization": f"{bearer_prefix} {refresh_token}".strip()}
     try:
         resp = requests.post(url, json={}, headers=headers, timeout=30)
-    except requests.RequestException:
-        return False
-    if resp.status_code != 200:
+    except requests.RequestException as ex:
+        account["_refresh_error"] = f"通信エラー: {type(ex).__name__}"
         return False
     try:
         body = resp.json()
     except ValueError:
-        return False
-    if body.get("status") != 0:
-        return False
+        body = {}
     data = body.get("data") or {}
     new_token = data.get("workspace_token") or data.get("access_token")
-    if not new_token:
+    if resp.status_code != 200 or body.get("status") != 0 or not new_token:
+        account["_refresh_error"] = f"HTTP {resp.status_code} status={body.get('status')} msg={body.get('msg')}"
         return False
+    account.pop("_refresh_error", None)
     account["token"] = new_token if new_token.lower().startswith("bearer ") else f"Bearer {new_token}"
     account["_bearer_toggled"] = True  # 形式は判明済みなのでplaud_get側の自動反転は不要
     # refresh_tokenの実際の有効期間は非公開APIで未文書化のため、観測のため毎回出力する
@@ -410,9 +409,13 @@ def get_download_url_v4(file_id, account):
 
 def _get_plaud_files_for_account(account):
     if account.get("refresh_token"):
-        # workspaceTokenは約10日で失効するため、リクエスト前に必ず更新しておく
-        if not refresh_workspace_token(account):
-            print(f"    ⚠️ [{account['name']}] workspaceTokenの自動更新に失敗しました（refresh_tokenが失効している可能性）")
+        # workspaceTokenは約24時間で切れる。更新のたびにrefresh_tokenも替わるので、
+        # 残りが少ないとき（または期限が読めないとき）だけ更新する
+        exp = jwt_exp_ms(account["token"])
+        if exp and exp - time.time() * 1000 > 3 * 3600 * 1000:
+            print(f"    ℹ️ [{account['name']}] トークンは有効です（あと約{int((exp / 1000 - time.time()) // 3600)}時間）")
+        elif not refresh_workspace_token(account):
+            print(f"    ⚠️ [{account['name']}] 自動更新に失敗しました: {account.get('_refresh_error') or '設定不足'}")
     all_files = []
     page = 1
     while True:

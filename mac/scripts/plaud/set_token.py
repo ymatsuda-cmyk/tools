@@ -8,6 +8,8 @@
 ・ユーザーのトークン（team-app/workspaces/list などに付く）なら、ワークスペースのトークンと
   自動更新用のトークンに引き換えて保存する。以後は自動で更新される
 ・ワークスペースのトークン（wid を含む。1日ほどで切れる）なら、それだけを保存する
+トークンはブラウザのログインと結び付いているので、プライベートウインドウでログインしてコピーし、
+ログアウトせずに閉じるのがよい。
 録音の一覧が取れたときだけ保存する。トークンの値は画面に出さない。
 """
 import base64
@@ -138,7 +140,9 @@ def main():
         P.update_env_var(f"PLAUD_REFRESH_TOKEN{sfx}", refresh)
         print(f"アカウント{n} の設定を更新しました")
         if refresh:
-            print("自動更新: あり")
+            end = claims(refresh).get("exp")
+            print("自動更新: あり" + (f"（{time.strftime('%m/%d', time.localtime(int(end)))} まで）" if end else ""))
+            print("※ コピー元のブラウザでは PLAUD からログアウトせず、ウインドウを閉じてください（ログアウトすると使えなくなることがあります）")
         else:
             exp = claims(wt).get("exp")
             when = time.strftime("%m/%d %H:%M", time.localtime(int(exp))) if exp else "不明"
