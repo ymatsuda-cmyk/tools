@@ -41,7 +41,7 @@ def plaud_status():
         st = json.loads(PLAUD_STATUS.read_text())
     except (OSError, ValueError):
         return None
-    keep = ("name", "ok", "err", "at", "exp", "rexp", "auto", "n", "okAt")
+    keep = ("name", "ok", "err", "at", "exp", "rexp", "auto", "n", "okAt", "cliErr")
     return {"at": st.get("at"), "accounts": [{k: a.get(k) for k in keep} for a in st.get("accounts", [])]}
 
 
@@ -100,7 +100,7 @@ class Worker:
                 st = {}
         now = int(time.time() * 1000)
         plaud = plaud_status()
-        plaud_key = [(a.get("name"), a.get("ok"), a.get("err"), a.get("exp"), a.get("rexp")) for a in (plaud or {}).get("accounts", [])]
+        plaud_key = [(a.get("name"), a.get("ok"), a.get("err"), a.get("exp"), a.get("rexp"), a.get("cliErr")) for a in (plaud or {}).get("accounts", [])]
         # 毎回コミットすると履歴が増えるので、状態が変わったときと 15 分ごとだけ書く
         if (not force and st.get("busy") == busy and st.get("notion") == self.notion and st.get("plaud") == json.loads(json.dumps(plaud_key))
                 and now - st.get("at", 0) < 15 * 60 * 1000):

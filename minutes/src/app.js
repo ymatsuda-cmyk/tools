@@ -1555,7 +1555,9 @@ function plaudLines() {
   return p.accounts.map((a) => {
     const name = `PLAUD ${esc(a.name || '')}`
     const checked = a.at ? ` ・ 確認 ${ago(a.at)}` : ''
-    if (!a.ok) return `<div class="sm bad-t">${name}：${esc(a.err || '取得できませんでした')}${a.okAt ? `（最後に取れたのは ${ago(a.okAt)}）` : ''}${checked}</div>`
+    if (!a.ok) return `<div class="sm bad-t">${name}：${esc(a.cliErr || a.err || '取得できませんでした')}${a.okAt ? `（最後に取れたのは ${ago(a.okAt)}）` : ''}${checked}</div>`
+    // 予備のトークンで取れていても、公式 CLI が使えないことは知らせる（予備が切れると止まるため）
+    if (a.cliErr) return `<div class="sm bad-t">${name}：${esc(a.cliErr)}（今は予備のトークンで取得しています）${checked}</div>`
     // 自動更新ありなら、効くのは refresh_token の期限。無ければ workspaceToken の期限
     const lim = a.auto ? (a.rexp || null) : (a.exp || null)
     const soon = lim && lim - Date.now() < 3 * day

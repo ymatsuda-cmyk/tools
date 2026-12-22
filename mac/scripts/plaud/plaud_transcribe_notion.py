@@ -316,6 +316,7 @@ def write_plaud_status(account, ok, err="", n=None):
             "exp": exp, "rexp": rexp, "auto": bool(account.get("_cli") or account.get("refresh_token")),
             "n": n if n is not None else prev.get("n"),
             "okAt": now if ok else prev.get("okAt"),
+            "cliErr": account.get("_cli_err") or "",
         }
         live = {a["name"] for a in PLAUD_ACCOUNTS}
         st = {"at": now, "accounts": [accs[k] for k in sorted(accs) if k in live]}
@@ -407,6 +408,25 @@ def get_download_url_v4(file_id, account):
     print(f"    ⚠️ [{account['name']}] 音声のURLがありません。PLAUDにあるもの: {kinds or 'なし'}")
     return None
 
+def cli_error_text(name, err):
+    """公式 CLI の失敗を、次に何をすればよいか分かる文にする"""
+    if re.search(r"AUTH_FAILED|AUTH_REQUIRED|reconnect plaud|not authenticated|invalid or expired|plaud login|ログインしていません|HTTP 401", err, re.I):
+        return f"公式 CLI のログインが切れています。plaud_official.py login {name[7:]} を実行してください"
+    return f"公式 CLI で取得できません: {err}"[:200]
+
+def print_plaud_check():
+    """実行の最後に、PLAUD のログインの状態をまとめて出す（cron のログで気付けるように）"""
+    rows = [(a["name"], a.get("_cli_err") or a.get("_list_err") or "", a) for a in PLAUD_ACCOUNTS if "_cli" in a]
+    if not rows:
+        return
+    print("\n[PLAUD ログインの確認]")
+    for name, err, a in rows:
+        if err:
+            rest = "（今回は予備のトークンで取得できました）" if a.get("_cli_err") and not a.get("_list_err") else ""
+            print(f"    ❌ [{name}] {err}{rest}")
+        else:
+            print(f"    ✅ [{name}] {'公式 CLI のログインは有効です' if a.get('_cli') else '.env のトークンで取得しました'}")
+
 def _official():
     """公式 CLI のログインを使う部品（plaud_official.py）。無ければ None"""
     try:
@@ -418,6 +438,7 @@ def _official():
 def _get_plaud_files_for_account(account):
     off = _official()
     account["_cli"] = False
+    account["_cli_err"] = ""
     if off and off.enabled(account["name"]):
         try:
             files = off.list_files(account["name"])
@@ -427,6 +448,7 @@ def _get_plaud_files_for_account(account):
             return files
         except Exception as ex:  # noqa: BLE001  公式の窓口が使えないときは、元の方法を試す
             print(f"    ⚠️ [{account['name']}] 公式 CLI で取得できません: {ex}。元の方法を試します")
+            account["_cli_err"] = cli_error_text(account["name"], str(ex))
     if account.get("refresh_token"):
         # workspaceTokenは約24時間で切れる。更新のたびにrefresh_tokenも替わるので、
         # 残りが少ないとき（または期限が読めないとき）だけ更新する
@@ -499,7 +521,8 @@ def report_empty_listing(account, data):
     print(f"    ℹ️ [{account['name']}] total={data.get('data_file_total')} "
           f"code={code} msg={msg} keys={list(data)[:6]}")
     if code == -3900 or "auth" in str(msg).lower():
-        print(f"       トークンが無効または期限切れです。set_token.py {account['name'][7:]} で取り直してください")
+        print("       予備のトークンも使えません" if account.get("_cli_err") else
+              f"       トークンが無効または期限切れです。set_token.py {account['name'][7:]} で取り直してください")
         account["_list_err"] = "トークンが無効か期限切れ（取り直しが必要）"
     elif code == -419 or "expired" in str(msg).lower():
         account["_list_err"] = "ログインの期限切れ（取り直しが必要）"
@@ -507,7 +530,8 @@ def report_empty_listing(account, data):
         if refresh_error:
             # 自動更新も試みたが失敗した具体的な理由（refresh_token側の問題切り分け用）
             print(f"       workspaceTokenの自動更新に失敗しました: {refresh_error}")
-        print(f"       ログインの期限切れです。set_token.py {account['name'][7:]} で取り直してください")
+        print("       予備のトークンも期限切れです" if account.get("_cli_err") else
+              f"       ログインの期限切れです。set_token.py {account['name'][7:]} で取り直してください")
     elif not account["workspace"]:
         print(f"       workspaceId 未指定です。web.plaud.ai にそのアカウントでログインし、"
               f"DevToolsのNetworkで file/simple/web の workspaceId を控えて"
@@ -1076,6 +1100,7 @@ def main():
     try:
         _run()
     finally:
+        print_plaud_check()
         LOCK_FILE.unlink(missing_ok=True)
 
 if __name__ == "__main__":
