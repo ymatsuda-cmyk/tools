@@ -52,7 +52,7 @@ const S = {
   code: null, role: null, admin: false, gid: null, adminGid: null, roles: {}, privs: {}, gh: null, R: null,
   session: null, exp: 0, uid: null, pdek: null, pub: {}, raw: [], items: [], byId: new Map(), worker: null, sig: '', syncedAt: 0, syncErr: '',
   tab: 'list', view: ls.get('m2.view', 'timeline'), month: monthKey(new Date()), filter: 'all', favOnly: false, scope: 'all', tagF: '', tagOpen: null, q: '', sel: null, dtab: 'sum',
-  cfilter: 'all', checked: new Set(), busy: {}, chat: {}, trq: '', seek: null, cnote: '',
+  cfilter: 'all', stOpen: null, checked: new Set(), busy: {}, chat: {}, trq: '', seek: null, cnote: '',
   range: ls.get('m2.range', '3m'), tfilter: 'open', towner: '', nfilter: 0, nq: '', logOpen: null, mkMemo: null,
   edit: null, jump: null, wq: {}, sec: 'summary', secJump: null, spyLock: 0,
   files: {}, fav: new Set(ls.get('m2.fav', [])), seen: ls.get('m2.seen', {}), timer: 0, prefsReady: false, todoOpen: ls.get('m2.todoOpen', {}), noteOpen: ls.get('m2.noteOpen', {}), inl: null, ghosts: [],
@@ -1523,56 +1523,63 @@ function notesPageHTML() {
 }
 
 /* ---------- 変換管理 ---------- */
-function workerLine() {
+/** 変換管理の上に出す状態。一目で分かるよう「名前＋短い言葉」だけにして、詳しくは押したときに出す
+    { k, name, lv: 'ok' | 'warn' | 'bad', st: 短い言葉, d: 詳しい説明, cmd: コピーできるコマンド } */
+function statusItems() {
+  const out = []
   const w = S.worker
-  if (!w?.at) return { ok: false, t: 'Mac から、まだ確認の記録が届いていません。', s: 'Mac で minutes_worker を設定してください。' }
-  const every = (w.every || WORKER_EVERY_SEC) * 1000
-  const busy = w.busy ? S.byId.get(w.busy) : null
-  // 文字起こし中は、長い録音だと確認が遅れる（古いワーカーは、終わるまで書かない）。3時間までは「応答なし」にしない
-  const late = Date.now() - w.at > (w.busy ? 3 * 3600 * 1000 : every * 4)
-  const slow = !!w.busy && Date.now() - w.at > every * 4
-  return {
-    ok: !late,
-    t: late ? 'Mac から応答がありません' : (busy ? `Mac が文字起こし中：${busy.title}${slow ? '（長い録音は、時間がかかります）' : ''}` : 'Mac mini 監視中'),
-    s: `最終確認 ${ago(w.at)}（${Math.round(every / 60000)}分おき）${w.asr ? ' ・ ' + esc(w.asr) : ''}`,
+  if (!w?.at) out.push({ k: 'mac', name: 'Mac', lv: 'bad', st: '未設定', d: '確認の記録がまだ届いていません。Mac で minutes_worker を設定してください。' })
+  else {
+    const every = (w.every || WORKER_EVERY_SEC) * 1000
+    const busy = w.busy ? S.byId.get(w.busy) : null
+    // 文字起こし中は、長い録音だと確認が遅れる（古いワーカーは、終わるまで書かない）。3時間までは「応答なし」にしない
+    const late = Date.now() - w.at > (w.busy ? 3 * 3600 * 1000 : every * 4)
+    out.push({
+      k: 'mac', name: 'Mac', lv: late ? 'bad' : 'ok', st: late ? '応答なし' : w.busy ? '文字起こし中' : '正常',
+      d: `${busy && !late ? `「${busy.title}」を文字起こし中 ・ ` : ''}最終確認 ${ago(w.at)}${w.asr ? ' ・ ' + w.asr : ''}`,
+    })
   }
-}
-
-function notionLine() {
   const ns = notionState()
-  if (!ns) return ''
-  if (!ns.ok) return `<div class="sm bad-t">Notion の作業DB：書き出せていません（${esc(ns.err)}）</div>`
-  return `<div class="muted sm">Notion の作業DB：要約待ち ${(ns.ids || []).length} 件を書き出し済み</div>`
+  if (ns) out.push(ns.ok
+    ? { k: 'notion', name: 'Notion', lv: 'ok', st: '正常', d: `要約待ち ${(ns.ids || []).length} 件を書き出し済み` }
+    : { k: 'notion', name: 'Notion', lv: 'bad', st: '書き出し失敗', d: ns.err || '作業DBに書き出せていません' })
+  const day = 86400000
+  ;(w?.plaud?.accounts || []).forEach((a) => {
+    const no = String(a.name || '').replace(/^account/, '')
+    const x = { k: 'plaud' + no, name: 'PLAUD ' + no, lv: 'ok', st: '正常', d: `最終取得 ${a.okAt ? ago(a.okAt) : '—'}${a.n != null ? ` ・ 録音 ${a.n} 件` : ''}` }
+    const lim = a.auto ? a.rexp : a.exp
+    const err = a.cliErr || (a.ok ? '' : a.err || '取得できませんでした')
+    if (err) {
+      const login = /ログイン|トークン|期限/.test(err)
+      x.lv = a.ok ? 'warn' : 'bad'
+      x.st = login ? '要ログイン' : '取得失敗'
+      x.d = `${login ? 'Mac のターミナルで実行し、ブラウザで許可してください。' : err}${a.ok ? '（今は予備で取得できています）' : a.okAt ? `（最後の取得 ${ago(a.okAt)}）` : ''}`
+      if (login) x.cmd = `python3 ~/scripts/plaud/plaud_official.py login ${no}`
+    } else if (a.at && Date.now() - a.at > 2 * day) {   // 取り込みは1日1回
+      x.lv = 'warn'; x.st = '取り込み停止'; x.d = `最後の取り込みは ${ago(a.at)}です。Mac の cron を確かめてください。`
+    } else if (lim && lim - Date.now() < 3 * day) {
+      const h = Math.max(0, lim - Date.now())
+      x.lv = 'warn'; x.st = h < day ? '今日まで' : `あと${Math.floor(h / day)}日`
+      x.d = 'ログインの期限が近づいています。Mac のターミナルで実行してください。'
+      x.cmd = `python3 ~/scripts/plaud/plaud_official.py login ${no}`
+    }
+    out.push(x)
+  })
+  return out
 }
 
-/** PLAUD のトークンの期限・状態（Mac の PLAUD 取り込みが書き、minutes_worker が worker.json に載せる） */
-function plaudLines() {
-  const p = S.worker?.plaud
-  if (!p?.accounts?.length) return ''
-  const day = 86400000
-  const when = (ms) => { const d = new Date(ms); return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}` }
-  const left = (ms) => { const x = ms - Date.now(); return x <= 0 ? '期限切れ' : x < day ? `あと${Math.max(1, Math.round(x / 3600000))}時間` : `あと${Math.floor(x / day)}日` }
-  return p.accounts.map((a) => {
-    const name = `PLAUD ${esc(a.name || '')}`
-    const checked = a.at ? ` ・ 確認 ${ago(a.at)}` : ''
-    if (!a.ok) return `<div class="sm bad-t">${name}：${esc(a.cliErr || a.err || '取得できませんでした')}${a.okAt ? `（最後に取れたのは ${ago(a.okAt)}）` : ''}${checked}</div>`
-    // 予備のトークンで取れていても、公式 CLI が使えないことは知らせる（予備が切れると止まるため）
-    if (a.cliErr) return `<div class="sm bad-t">${name}：${esc(a.cliErr)}（今は予備のトークンで取得しています）${checked}</div>`
-    // 自動更新ありなら、効くのは refresh_token の期限。無ければ workspaceToken の期限
-    const lim = a.auto ? (a.rexp || null) : (a.exp || null)
-    const soon = lim && lim - Date.now() < 3 * day
-    const what = a.auto
-      ? `自動更新あり${a.rexp ? `（更新用の期限 ${when(a.rexp)}・${left(a.rexp)}）` : ''}`
-      : (a.exp ? `期限 ${when(a.exp)}（${left(a.exp)}）・自動更新なし` : '期限 不明・自動更新なし')
-    return `<div class="sm ${soon ? 'bad-t' : 'muted'}">${name}：${what}${soon ? ' ・ 取り直しが必要です' : ''}${checked}</div>`
-  }).join('')
+function statusHTML() {
+  const items = statusItems()
+  const open = items.find((x) => x.k === S.stOpen)
+  const word = { ok: '', warn: '注意：', bad: '要対応：' }
+  return `<div class="panel stp"><div class="stchips">${items.map((x) => `<button class="stchip ${x.lv}" data-act="st-open" data-v="${x.k}" aria-expanded="${x === open}"><span class="sti" aria-hidden="true">${x.lv === 'ok' ? '✓' : '!'}</span><span class="stn">${esc(x.name)}</span><span class="sts"><span class="sr">${word[x.lv]}</span>${esc(x.st)}</span></button>`).join('')}</div>
+    ${open ? `<div class="stdet"><p>${esc(open.d)}</p>${open.cmd ? `<div class="stcmd"><code>${esc(open.cmd)}</code><button class="btn sm" data-act="st-copy" data-v="${esc(open.cmd)}">コピー</button></div>` : ''}</div>` : ''}</div>`
 }
 
 function convertHTML() {
   const vis = S.items
   const c = (k) => vis.filter((x) => x.st === k).length
   const steps = [['tw', '文字起こし待ち', 'Mac の次の確認で始まります'], ['tr', '文字起こし中', ''], ['sw', '要約待ち', 'AI を選んで要約'], ['ok', '要約済み', ''], ['err', '失敗', '再実行できます']]
-  const w = workerLine()
   const settings = loadSettings()
   const models = allModels(settings)
   let rows = vis.filter((x) => S.cfilter === 'all' ? x.st !== 'ok' || Date.now() - (x.upd || 0) < 7 * 86400000 : x.st === S.cfilter)
@@ -1581,7 +1588,7 @@ function convertHTML() {
   const swAll = vis.filter((x) => x.st === 'sw' && !x.locked)
   return `<div class="page conv">
     <div class="cv-top">
-      <div class="panel wk"><span class="dot ${w.ok ? 'ok' : 'bad'}"></span><div class="grow"><div class="strong">${esc(w.t)}</div><div class="muted sm">${w.s}</div>${notionLine()}${plaudLines()}</div></div>
+      ${statusHTML()}
       <div class="panel"><div class="grow"><div class="strong">要約AI</div><div class="muted sm">URL で指定した AI（この端末の設定）</div></div>
         <label for="aiSel" class="sr">要約AI</label>
         <select id="aiSel">${models.length ? models.map((m) => `<option value="${esc(m.connectionId)}|${esc(m.model)}" ${m.active ? 'selected' : ''}>${esc(m.connectionLabel)}：${esc(m.model)}</option>`).join('') : '<option>未設定</option>'}</select>
@@ -2849,6 +2856,8 @@ const ACT = {
   delete: (a) => del(a.dataset.id),
   retry: (a) => retry(a.dataset.id),
   cfilter: (a) => { S.cfilter = a.dataset.v; renderMain() },
+  'st-open': (a) => { S.stOpen = S.stOpen === a.dataset.v ? null : a.dataset.v; renderMain(); $(`[data-act="st-open"][data-v="${a.dataset.v}"]`)?.focus() },
+  'st-copy': async (a) => { try { await navigator.clipboard.writeText(a.dataset.v); toast('コピーしました。') } catch { toast('コピーできませんでした。', true) } },
   'check-sw': () => { S.items.filter((x) => x.st === 'sw' && !x.locked).forEach((x) => S.checked.add(x.id)); renderMain() },
   'sum-selected': sumSelected,
   kind: (a) => {

@@ -588,6 +588,20 @@ html{touch-action:manipulation}
 .mmdetail .mmd-empty{margin:4px 0}
 .mmbar [aria-pressed="true"]{background:var(--foil-soft);border-color:var(--foil);color:var(--foil-text)}
 
+/* ---------- 変換管理の状態表示 ---------- */
+.cv-top{align-items:flex-start}
+.panel.stp{flex:2 1 320px;min-width:0;max-width:100%;flex-direction:column;align-items:stretch;justify-content:center;gap:10px}
+.stchips{display:flex;flex-wrap:wrap;gap:8px}
+.stchip{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:6px 12px 6px 8px;border:1px solid var(--line);border-radius:10px;background:none;color:var(--ink);font:inherit;font-size:14px;cursor:pointer;white-space:nowrap}
+.stchip .sti{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;font-size:12px;font-weight:700;color:var(--sheet);background:var(--ok);flex:none}
+.stchip .stn{font-weight:700}
+.stchip .sts{color:var(--muted);font-size:13px}
+.stchip.warn{border-color:var(--foil);background:var(--foil-soft)} .stchip.warn .sti{background:var(--foil-text)} .stchip.warn .sts{color:var(--foil-text);font-weight:700}
+.stchip.bad{border-color:var(--danger);background:color-mix(in srgb,var(--danger) 10%,transparent)} .stchip.bad .sti{background:var(--danger)} .stchip.bad .sts{color:var(--danger);font-weight:700}
+.stchip[aria-expanded="true"]{outline:2px solid var(--ink);outline-offset:1px}
+.stdet{min-width:0;font-size:13px;border-top:1px solid var(--line2);padding-top:10px} .stdet p{margin:0}
+.stcmd{display:flex;align-items:center;gap:8px;margin-top:8px} .stcmd code{flex:1;min-width:0;overflow-x:auto;white-space:nowrap;padding:7px 10px;border-radius:8px;background:var(--gray-soft);font-size:12px}
+
 /* ---------- 出力（PDF は印刷、Word は docx.js） ---------- */
 .pdfparts,.outfmt{border:0;margin:10px 0;padding:0;display:flex;flex-wrap:wrap;gap:6px 16px}
 .pdfparts legend,.outfmt legend{width:100%;padding:0;margin-bottom:4px}
