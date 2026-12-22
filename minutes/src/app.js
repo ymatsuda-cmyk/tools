@@ -7,6 +7,7 @@ import { autoSaved, autoLoad, autoForget } from './autoopen.js'   // 以前の�
 import { vaultExists, vaultOpened, vaultData, vaultPass, vaultCreate, vaultOpen, vaultUpdate, vaultRepass, vaultLock, vaultWipe, failsLeft, MAX_FAIL, MIN_PASS } from './vault.js'
 import { fmtT, parseT, normalizeSummary, segmentsFromText, summarizeWithAI, transcriptText, SUMMARY_PROMPT, extractJson } from './summary.js'
 import { parseSummaryText, summaryTypeLabel } from './summary-text.js'
+import { buildDocx } from './docx.js'
 import { loadSettings, saveSettings as saveSettingsLocal, newConnection, activeConnection, activeModelName, allModels, connectionOf, useSettingsStore, readSharedSettings } from './llm-settings.js'
 import { streamChat } from './llm-client.js'
 import { groupMarks, marksOf, validFor, renderMarked, applyRange, recolor, reconcile, summaryTexts, trTexts, withTimes, locCompare, locLabel, locTab, kindOf, SUMMARY_KINDS } from './marks.js'
@@ -1099,7 +1100,7 @@ function detailHTML(it) {
     hasT ? `<button class="btn sm" data-act="summarize" data-id="${it.id}" ${S.busy[it.id] ? 'disabled' : ''}>${it.st === 'ok' ? '再要約' : '要約する'}</button>` : '',
     hasT ? `<button class="btn sm" data-act="claude" data-id="${it.id}">Claude.ai で${it.st === 'ok' ? '再要約' : '要約'}</button>` : '',
     hasT && canEditBody(it) ? `<button class="btn sm" data-act="sum-text" data-id="${it.id}" title="ほかで作った要約テキストを貼り付けて、要約だけを入れ替えます">要約テキストで${it.st === 'ok' ? '入れ替え' : '登録'}</button>` : '',
-    it.st === 'ok' ? `<button class="btn sm" data-act="dl-md" data-id="${it.id}" title="議事の内容をMarkdownファイルでダウンロードします">⬇ 出力</button>` : '',
+    hasT ? `<button class="btn sm" data-act="export" data-id="${it.id}" title="PDF・Word・Markdown に出力します">⬇ 出力</button>` : '',
     S.admin ? `<button class="btn sm" data-act="groups" data-id="${it.id}">閲覧グループ</button>` : '',
     canDel ? `<button class="btn sm danger" data-act="delete" data-id="${it.id}">削除</button>` : '',
   ].join('')
@@ -1176,38 +1177,6 @@ function bodyAll(it) {
     ${memo}
     <p class="foot">要約：${esc(s.model || '—')}${s.edited ? ' ・ 手直し済み' : ''} ・ 時刻を押すと、その発言を文字起こしで表示します</p>
   </div>`
-}
-
-/** 議事の内容を Markdown 文字列にする（サマリ・論点別・決定事項・ToDo・メモ） */
-function minutesMarkdown(it, s, n) {
-  const L = []
-  const tt = (t) => (t ? ` (${t})` : '')
-  L.push(`# ${it.title}`, '', `- 日時：${toDate(it.date).getFullYear()}/${md(it.date)} ${hm(it.date)}`, `- 長さ：${fmtDur(it.dur)}`, '')
-  L.push('## サマリ', '', s.summary || s.cardSummary || '（なし）', '')
-  L.push('## 論点別', '')
-  if (s.agenda.length) {
-    s.agenda.forEach((a) => {
-      L.push(`### ${a.topic}${tt(a.t)}`, '')
-      a.points.forEach((p) => L.push(`- ${p.text}${tt(p.t)}`))
-      if (a.points.length) L.push('')
-      if (a.outcome) L.push(`**結論：** ${a.outcome}`, '')
-    })
-  } else L.push('論点はありません。', '')
-  if (s.topics.length) L.push('### 未解決の論点', '', ...s.topics.map((t) => `- ${t}`), '')
-  L.push('## 決定事項', '')
-  L.push(...(s.decisions.length ? s.decisions.map((d) => `- ${d.text}${tt(d.t)}`) : ['決定事項はありません。']), '')
-  L.push('## ToDo', '')
-  const todos = s.todos || []
-  if (todos.length) {
-    todos.forEach((t, i) => {
-      const meta = [t.owner && `担当：${t.owner}`, t.due && `期限：${t.due}`].filter(Boolean).join(' / ')
-      L.push(`- [${doneOf(n, todoKey(t, i)) ? 'x' : ' '}] ${t.text}${meta ? `（${meta}）` : ''}`)
-      logsOf(n, todoKey(t, i)).forEach((g) => L.push(`  - ${fmtLog(g.d)} ${g.x}`))
-    })
-  } else L.push('ToDo はありません。')
-  L.push('')
-  if (n?.memo) L.push('## メモ', '', n.memo, '')
-  return L.join('\n')
 }
 
 function memoSection(it, n) {
@@ -1792,6 +1761,198 @@ async function saveSumText(id) {
     m.textContent = e.message
     go.disabled = false
   }
+}
+
+/* ---------- 出力：選んだ項目を PDF（ブラウザの印刷画面）・Word（.docx）・Markdown にする ---------- */
+const OUT_PARTS = [['summary', 'サマリ', true], ['agenda', '論点別', true], ['decisions', '決定事項', true], ['todo', 'ToDo', true], ['memo', 'メモ', true], ['tr', '文字起こし', false]]
+const OUT_HINT = {
+  pdf: '次に開く印刷画面で、送り先に「PDF に保存」を選んでください（iPhone・iPad は、共有から「ファイルに保存」）。',
+  docx: 'Word のファイル（.docx）を保存します。Word・Pages・Google ドキュメントで開けます。',
+  md: 'Markdown のファイル（.md）を保存します。Notion やテキストエディタに貼り付けるときに向いています。',
+}
+
+function openExport(id) {
+  const it = S.byId.get(id)
+  if (!it || it.locked) return
+  const saved = ls.get('m2.pdfParts', null)
+  const on = (k, def) => (Array.isArray(saved) ? saved.includes(k) : def)
+  const saved0 = ls.get('m2.outFmt', 'pdf')
+  const fmt = OUT_HINT[saved0] ? saved0 : 'pdf'
+  modal('出力', `
+    <p class="muted sm">「${esc(it.title)}」の、選んだ項目をファイルにします。</p>
+    <fieldset class="outfmt"><legend class="strong sm">形式</legend>
+      <label class="chk"><input type="radio" name="outFmt" value="pdf" ${fmt === 'pdf' ? 'checked' : ''}> PDF</label>
+      <label class="chk"><input type="radio" name="outFmt" value="docx" ${fmt === 'docx' ? 'checked' : ''}> Word（.docx）</label>
+      <label class="chk"><input type="radio" name="outFmt" value="md" ${fmt === 'md' ? 'checked' : ''}> Markdown（.md）</label>
+    </fieldset>
+    <p class="muted sm" id="outHint"></p>
+    <fieldset class="pdfparts"><legend class="strong sm">入れる項目</legend>
+      ${OUT_PARTS.map(([k, l, d]) => `<label class="chk"><input type="checkbox" name="outPart" value="${k}" ${on(k, d) ? 'checked' : ''}> ${l}</label>`).join('')}
+    </fieldset>
+    <div class="dlg-foot"><span class="grow"></span><button class="btn" data-act="close">キャンセル</button><button class="btn main" data-act="export-go" data-id="${id}" id="outGo">出力する</button></div>
+    <p class="msg" id="outMsg" role="alert"></p>`)
+  const hint = () => {
+    $('#outHint').textContent = OUT_HINT[$('input[name="outFmt"]:checked')?.value] || ''
+  }
+  $$('input[name="outFmt"]').forEach((x) => x.addEventListener('change', hint))
+  hint()
+}
+
+async function runExport(id) {
+  const it = S.byId.get(id)
+  const parts = $$('input[name="outPart"]:checked').map((x) => x.value)
+  const fmt = $('input[name="outFmt"]:checked')?.value || 'pdf'
+  const msg = $('#outMsg')
+  if (!parts.length) { msg.textContent = '入れる項目を1つ以上選んでください。'; return }
+  ls.set('m2.pdfParts', parts)
+  ls.set('m2.outFmt', fmt)
+  $('#outGo').disabled = true
+  msg.textContent = '読み込んでいます…'
+  try {
+    const [s, n, t] = await Promise.all([file(it, 's'), file(it, 'n'), parts.includes('tr') ? file(it, 't') : null])
+    const blocks = exportBlocks(it, s, n, t, new Set(parts))
+    const name = `${String(it.date || '').slice(0, 10).replace(/-/g, '')}_${it.title}`.replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 80)
+    if (fmt === 'docx') {
+      const bytes = buildDocx(blocks, it.title)
+      closeModal()
+      await saveBlob(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }), name + '.docx')
+    } else if (fmt === 'md') {
+      const text = blocksMarkdown(blocks)
+      closeModal()
+      await saveBlob(new Blob([text], { type: 'text/markdown;charset=utf-8' }), name + '.md')
+    } else {
+      closeModal()
+      printHTML(blocksHTML(blocks), name)
+    }
+  } catch (e) {
+    if (!$('#outMsg')) { toast(e.message, true); return }
+    msg.textContent = e.message
+    $('#outGo').disabled = false
+  }
+}
+
+/** ファイルを保存する。指で操作する端末で共有が使えれば共有シート（「ファイルに保存」）、それ以外はダウンロード */
+async function saveBlob(blob, name) {
+  const f = new File([blob], name, { type: blob.type })
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [f] })) {
+    try { await navigator.share({ files: [f], title: name }); return } catch (e) { if (e?.name === 'AbortError') return }
+  }
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url; a.download = name
+  document.body.appendChild(a); a.click(); a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 30000)
+  toast(`${name} を保存しました。`)
+}
+
+/** 出力の中身（PDF・Word・Markdown で共通） */
+function exportBlocks(it, s, n, t, want) {
+  const B = []
+  const none = (x) => B.push({ k: 'p', cls: 'muted', text: x })
+  const d = String(it.date || '')
+  B.push({ k: 'title', text: it.title })
+  B.push({ k: 'meta', date: `${d.slice(0, 10).replace(/-/g, '/')}${hm(d) ? ' ' + hm(d) : ''}`, dur: fmtDur(it.dur), text: `${d.slice(0, 10)}${hm(d) ? ' ' + hm(d) : ''} ・ ${fmtDur(it.dur)}${it.tags?.length ? ' ・ ' + it.tags.join('・') : ''}${s?.model ? ' ・ 要約：' + s.model : ''}` })
+  if (s) {
+    if (want.has('summary')) { B.push({ k: 'h2', text: 'サマリ' }); B.push({ k: 'p', text: s.summary || s.cardSummary || '' }) }
+    if (want.has('agenda')) {
+      B.push({ k: 'h2', text: '論点別' })
+      if (!s.agenda.length) none('論点はありません。')
+      s.agenda.forEach((a) => {
+        B.push({ k: 'h3', text: a.topic, t: a.t })
+        if (a.points.length) B.push({ k: 'ul', items: a.points.map((p) => ({ text: p.text, t: p.t })) })
+        if (a.outcome) B.push({ k: 'p', cls: 'out', text: a.outcome })
+      })
+      if (s.topics.length) { B.push({ k: 'h3', text: '未解決の論点' }); B.push({ k: 'ul', items: s.topics.map((x) => ({ text: x })) }) }
+    }
+    if (want.has('decisions')) {
+      B.push({ k: 'h2', text: '決定事項' })
+      if (s.decisions.length) B.push({ k: 'ul', items: s.decisions.map((p) => ({ text: p.text, t: p.t })) }); else none('決定事項はありません。')
+    }
+    if (want.has('todo')) {
+      B.push({ k: 'h2', text: 'ToDo' })
+      const todos = s.todos || []
+      if (todos.length) {
+        B.push({ k: 'todo', rows: todos.map((x, i) => {
+          const key = todoKey(x, i)
+          return { done: doneOf(n, key), text: x.text, owner: x.owner || '', due: x.due || '', logs: logsOf(n, key).map((l) => `${fmtLog(l.d)} ${l.x}`) }
+        }) })
+      } else none('ToDo はありません。')
+    }
+  } else if (['summary', 'agenda', 'decisions', 'todo'].some((k) => want.has(k))) {
+    B.push({ k: 'h2', text: '要約' }); none('まだ要約されていません。')
+  }
+  if (want.has('memo') && n?.memo?.trim()) { B.push({ k: 'h2', text: 'メモ' }); B.push({ k: 'p', cls: 'pre', text: n.memo }) }
+  if (want.has('tr')) {
+    B.push({ k: 'h2', text: '文字起こし' })
+    if (t?.segments?.length) B.push({ k: 'tr', items: t.segments.map((x) => ({ t: x.t != null ? fmtT(x.t) : '', text: x.s })) }); else none('文字起こしがありません。')
+  }
+  B.push({ k: 'foot', text: `MinutesStock ・ ${nowLocal().replace('T', ' ')} 出力` })
+  return B
+}
+
+/** ブロックを Markdown にする */
+function blocksMarkdown(blocks) {
+  const tt = (t) => (t ? ` (${t})` : '')
+  return blocks.map((b) => {
+    switch (b.k) {
+      case 'title': return `# ${b.text}`
+      case 'meta': return `- 日時：${b.date}\n- 長さ：${b.dur}`
+      case 'h2': return `## ${b.text}`
+      case 'h3': return `### ${b.text}${tt(b.t)}`
+      case 'p': return b.cls === 'out' ? `**結論：** ${b.text}` : b.text
+      case 'ul': return b.items.map((x) => `- ${x.text}${tt(x.t)}`).join('\n')
+      case 'todo': return b.rows.map((r) => {
+        const meta = [r.owner && `担当：${r.owner}`, r.due && `期限：${r.due}`].filter(Boolean).join(' / ')
+        return [`- [${r.done ? 'x' : ' '}] ${r.text}${meta ? `（${meta}）` : ''}`, ...r.logs.map((l) => `  - ${l}`)].join('\n')
+      }).join('\n')
+      case 'tr': return b.items.map((x) => `${x.t ? `[${x.t}] ` : ''}${x.text}`).join('\n\n')
+      default: return ''
+    }
+  }).filter(Boolean).join('\n\n') + '\n'
+}
+
+/** ブロックを印刷用の HTML にする */
+function blocksHTML(blocks) {
+  const tm = (x) => (x ? ` <span class="pt">[${esc(x)}]</span>` : '')
+  return blocks.map((b) => {
+    switch (b.k) {
+      case 'title': return `<h1>${esc(b.text)}</h1>`
+      case 'meta': return `<p class="pmeta">${esc(b.text)}</p>`
+      case 'h2': return `<h2>${esc(b.text)}</h2>`
+      case 'h3': return `<h3>${esc(b.text)}${tm(b.t)}</h3>`
+      case 'p': return b.cls === 'out' ? `<p class="pout"><b>結論</b> ${esc(b.text)}</p>` : `<p class="${b.cls === 'muted' ? 'pm' : b.cls === 'pre' ? 'pre' : ''}">${esc(b.text)}</p>`
+      case 'ul': return `<ul>${b.items.map((x) => `<li>${esc(x.text)}${tm(x.t)}</li>`).join('')}</ul>`
+      case 'todo': return `<table class="ptodo"><thead><tr><th>済</th><th>内容</th><th>担当</th><th>期限</th></tr></thead><tbody>${b.rows.map((r) => `<tr><td class="pc">${r.done ? '✓' : '□'}</td><td>${esc(r.text)}${r.logs.length ? `<div class="plog">${r.logs.map(esc).join('<br>')}</div>` : ''}</td><td>${esc(r.owner)}</td><td>${esc(r.due)}</td></tr>`).join('')}</tbody></table>`
+      case 'tr': return `<div class="ptr">${b.items.map((x) => `<p>${x.t ? `<span class="pt">[${esc(x.t)}]</span> ` : ''}${esc(x.text)}</p>`).join('')}</div>`
+      case 'foot': return `<footer class="pf">${esc(b.text)}</footer>`
+      default: return ''
+    }
+  }).join('\n')
+}
+
+/** 印刷用の領域に入れて印刷画面を開く。ファイル名の候補になるよう、その間だけ題名を変える */
+const PRINT = { name: '', title0: '', timer: 0 }
+function printHTML(html, name) {
+  let area = $('#printArea')
+  if (!area) { area = document.createElement('div'); area.id = 'printArea'; document.body.appendChild(area) }
+  area.innerHTML = html
+  // 続けて出力したときも、元の題名に戻せるようにする
+  const title0 = PRINT.name && document.title === PRINT.name ? PRINT.title0 : document.title
+  PRINT.name = name; PRINT.title0 = title0
+  document.title = name
+  document.body.classList.add('printing')
+  clearTimeout(PRINT.timer)
+  // iPhone・iPad では、印刷画面が開いている間に afterprint が来ることがあるので、少し待ってから片付ける
+  const done = () => {
+    window.removeEventListener('afterprint', done)
+    PRINT.timer = setTimeout(() => {
+      document.body.classList.remove('printing')
+      if (document.title === name) document.title = title0
+      area.innerHTML = ''
+    }, 30000)
+  }
+  window.addEventListener('afterprint', done)
+  setTimeout(() => window.print(), 50)   // 描き終わってから開く
 }
 
 async function runSummary(id) {
@@ -2667,19 +2828,8 @@ const ACT = {
     S.dtab = 'tr'
     paintDetail()
   },
-  'dl-md': async (a) => {
-    const it = S.byId.get(a.dataset.id)
-    const s = cached(it, 's'), n = cached(it, 'n')
-    if (!s) { toast('要約がまだ読み込まれていません。', true); return }
-    const text = minutesMarkdown(it, s, n)
-    const name = `${String(it.date || '').slice(0, 10).replace(/-/g, '')}_${it.title}`.replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 80) + '.md'
-    const url = URL.createObjectURL(new Blob([text], { type: 'text/markdown;charset=utf-8' }))
-    const l = document.createElement('a')
-    l.href = url; l.download = name
-    document.body.appendChild(l); l.click(); l.remove()
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
-    toast('Markdown をダウンロードしました。')
-  },
+  export: (a) => openExport(a.dataset.id),
+  'export-go': (a) => runExport(a.dataset.id),
   'copy-tr': async (a) => {
     const t = cached(S.byId.get(a.dataset.id), 't')
     try { await navigator.clipboard.writeText(transcriptText(t?.segments)); toast('文字起こしをコピーしました。') } catch { toast('コピーできませんでした。', true) }

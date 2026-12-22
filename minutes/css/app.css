@@ -587,3 +587,37 @@ html{touch-action:manipulation}
 .mmdetail .mmd-b{font-family:var(--body);color:var(--ink);line-height:1.8;white-space:pre-wrap}
 .mmdetail .mmd-empty{margin:4px 0}
 .mmbar [aria-pressed="true"]{background:var(--foil-soft);border-color:var(--foil);color:var(--foil-text)}
+
+/* ---------- 出力（PDF は印刷、Word は docx.js） ---------- */
+.pdfparts,.outfmt{border:0;margin:10px 0;padding:0;display:flex;flex-wrap:wrap;gap:6px 16px}
+.pdfparts legend,.outfmt legend{width:100%;padding:0;margin-bottom:4px}
+.pdfparts .chk,.outfmt .chk{display:inline-flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap}
+.dlg .outfmt .chk input[type="radio"]{width:18px;height:18px;min-width:0;flex:none;margin:0;padding:0}
+#printArea{display:none}
+@media print{
+  @page{size:A4;margin:16mm 14mm}
+  body.printing > *:not(#printArea){display:none !important}
+  body.printing{background:#fff !important;color:#000 !important;overflow:visible !important;height:auto !important}
+  body.printing #printArea{display:block;font-family:"BIZ UDPGothic",sans-serif;font-size:10.5pt;line-height:1.65;color:#000}
+  #printArea h1{font-size:16pt;margin:0 0 4px}
+  #printArea .pmeta{color:#444;font-size:9pt;margin:0 0 12px;padding-bottom:8px;border-bottom:1.5px solid #26335a}
+  #printArea h2{font-size:12.5pt;color:#26335a;margin:16px 0 6px;padding-left:8px;border-left:4px solid #26335a;break-after:avoid}
+  #printArea h3{font-size:11pt;margin:10px 0 4px;break-after:avoid}
+  #printArea ul{margin:2px 0 6px;padding-left:1.3em}
+  #printArea li{margin:2px 0}
+  #printArea p{margin:4px 0}
+  #printArea .ptopic{break-inside:avoid-page;margin-bottom:6px}
+  #printArea .pout{background:#f2f4f9;padding:4px 8px;border-radius:4px}
+  #printArea .pt{color:#666;font-size:8.5pt}
+  #printArea .pm{color:#666}
+  #printArea .pre{white-space:pre-wrap}
+  #printArea table.ptodo{width:100%;border-collapse:collapse;font-size:9.5pt}
+  #printArea .ptodo th,#printArea .ptodo td{border:1px solid #bbb;padding:3px 6px;vertical-align:top;text-align:left}
+  #printArea .ptodo th{background:#eef1f7}
+  #printArea .ptodo tr{break-inside:avoid}
+  #printArea .ptodo .pc{text-align:center;width:2em}
+  #printArea .plog{color:#555;font-size:8.5pt;margin-top:2px}
+  #printArea .ptr p{margin:1px 0;font-size:9.5pt}
+  #printArea .pf{margin-top:18px;color:#888;font-size:8pt;text-align:right}
+}
+
