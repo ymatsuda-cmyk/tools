@@ -462,6 +462,24 @@ a:hover .ytth .play,.yttile:hover .ytth .play{opacity:1}
 #taskBody .add{margin-top:4px;padding:6px 8px;font-size:14px;background:var(--panel)}
 #taskBody .none{color:var(--muted);font-size:13px;padding:24px;text-align:center}
 #taskBody .flat{max-width:720px}
+/* 編集・並べ替え */
+#taskBody .grip{flex:none;width:16px;align-self:stretch;display:grid;place-items:center;color:var(--muted);opacity:.35;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;font-size:13px;letter-spacing:-2px;margin-left:-4px}
+#taskBody li.tk:hover .grip,#taskBody .ch:hover .grip{opacity:.9}
+#taskBody .ch .grip{align-self:center;height:22px;margin-left:-2px}
+#taskBody .ed{flex:none;border:0;background:none;padding:0 4px;margin:0;color:var(--muted);font-size:14px;line-height:1.45;cursor:pointer;opacity:0;border-radius:4px}
+#taskBody li.tk:hover .ed,#taskBody .ed:focus-visible{opacity:.9}
+#taskBody .ed:hover{color:var(--accent)}
+@media (hover:none){#taskBody .ed{opacity:.55}#taskBody .grip{opacity:.6;width:22px}}
+#taskBody li.tk .edit{flex:1;min-width:0;padding:3px 6px;font-size:14px;line-height:1.45}
+#taskBody li.tk.dragging,#taskBody .card.dragging{opacity:.35}
+#taskBody li.tk.drop-before{box-shadow:inset 0 2px 0 var(--accent)}
+#taskBody li.tk.drop-after{box-shadow:inset 0 -2px 0 var(--accent)}
+#taskBody .card.drop-into{outline:2px dashed var(--accent);outline-offset:-2px}
+#taskBody .card.drop-before{box-shadow:-4px 0 0 -1px var(--accent)}
+#taskBody .card.drop-after{box-shadow:4px 0 0 -1px var(--accent)}
+@media (max-width:720px){#taskBody .card.drop-before{box-shadow:0 -4px 0 -1px var(--accent)}#taskBody .card.drop-after{box-shadow:0 4px 0 -1px var(--accent)}}
+.tdrag-ghost{position:fixed;z-index:9999;pointer-events:none;max-width:280px;padding:6px 10px;border-radius:8px;background:var(--paper);color:var(--ink);border:1px solid var(--accent);box-shadow:0 6px 20px rgba(0,0,0,.25);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transform:translate(12px,-50%)}
+body.tdragging,body.tdragging *{cursor:grabbing!important;user-select:none!important;-webkit-user-select:none!important}
 #taskBody h4{margin:14px 0 4px;font-size:13px;color:var(--muted)}
 #taskBody h4:first-child{margin-top:0}
 @media (max-width:720px){#taskDlg.wide{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border-radius:0;padding:12px}#taskDlg form{max-height:calc(100dvh - 24px);height:100%}#taskBody .grid{grid-template-columns:1fr}#taskBtn .lb{display:none}}
@@ -5775,8 +5793,182 @@ function taskRow(t, showFrom){
   if (t.due && !t.done){ var d = document.createElement('span'); d.className = 'due ' + t.due.cls; d.textContent = t.due.cls === 'over' ? `${t.due.label} 期限切れ` : t.due.cls === 'today' ? '今日まで' : t.due.label; tx.append(d); }
   if (t.notes.length){ var nt = document.createElement('span'); nt.className = 'nt'; linkInto(nt, t.notes.join('\n')); tx.append(nt); }
   tx.onclick = function(){ jumpToTask(t); };
-  li.append(cb, tx);
+  var ed = document.createElement('button'); ed.type = 'button'; ed.className = 'ed'; ed.textContent = '✎'; ed.title = 'タスク名を編集'; ed.setAttribute('aria-label', 'タスク名を編集：' + t.text);
+  ed.onclick = function(e){ e.stopPropagation(); editTaskInline(li, t); };
+  if (taskState.view === 'group'){
+    var gp = document.createElement('span'); gp.className = 'grip'; gp.textContent = '⋮⋮'; gp.title = 'ドラッグで並べ替え・ほかのグループへ移動';
+    gp.addEventListener('pointerdown', function(e){ startTaskDrag(e, 'task', t, li); });
+    li.append(gp);
+  }
+  li.append(cb, tx, ed);
+  li._task = t;
   return li;
+}
+// タスク名をその場で編集（Enter で保存、Esc で取り消し）
+function editTaskInline(li, t){
+  var cur = t.memo.body.split('\n')[t.line], m = cur != null && taskLineRe().exec(cur);
+  if (!m || m[3].trim() !== t.text){ renderTasks(); return; }
+  var tx = li.querySelector('.tx'), ed = li.querySelector('.ed');
+  var inp = document.createElement('input'); inp.type = 'text'; inp.className = 'edit'; inp.value = t.text; inp.setAttribute('aria-label', 'タスク名'); inp.setAttribute('enterkeyhint', 'done');
+  tx.replaceWith(inp); if (ed) ed.style.visibility = 'hidden';
+  inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length);
+  var finished = false;
+  function finish(save){
+    if (finished) return; finished = true;
+    var v = inp.value.trim();
+    if (save && v && v !== t.text){
+      var now = t.memo.body.split('\n')[t.line], mm = now != null && taskLineRe().exec(now);
+      if (mm && mm[3].trim() === t.text){
+        var head = /^[ \t]*- \[[ xX]?\]/.exec(now)[0];
+        editMemoLines(t.memo, t.line, t.line, [head + ' ' + v]);
+      }
+    }
+    renderTasks();
+  }
+  inp.onkeydown = function(e){
+    if (e.isComposing) return;
+    if (e.key === 'Enter'){ e.preventDefault(); finish(true); }
+    else if (e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); taskEscGuard = Date.now(); finish(false); }
+  };
+  inp.onblur = function(){ finish(true); };
+}
+var taskEscGuard = 0;
+document.getElementById('taskDlg').addEventListener('cancel', function(e){ if (Date.now() - taskEscGuard < 300) e.preventDefault(); });
+
+/* ---------- タスク・グループのドラッグ移動（マウスでも指でも動くよう Pointer Events で実装） ---------- */
+// メモの start 行から del 行を消して ins の行を入れる（開いているエディタがあればそこに反映して、元に戻すも効くようにする）
+function spliceMemo(m, start, del, ins){
+  var p = panes.find(function(q){ return q.view && q.active === m.id; });
+  if (p){
+    var doc = p.view.state.doc, from, to, text;
+    if (del > 0){
+      from = doc.line(start + 1).from; to = doc.line(start + del).to;
+      if (ins.length) text = ins.join('\n');
+      else { text = ''; if (to < doc.length) to += 1; else if (from > 0) from -= 1; }
+    } else if (start < doc.lines){ from = to = doc.line(start + 1).from; text = ins.join('\n') + '\n'; }
+    else { from = to = doc.length; text = '\n' + ins.join('\n'); }
+    p.view.dispatch({ changes:{ from:from, to:to, insert:text } });
+    return;
+  }
+  var lines = m.body.split('\n');
+  lines.splice.apply(lines, [start, del].concat(ins));
+  m.body = lines.join('\n'); m.updatedAt = Date.now(); dirtyIds.add(m.id);
+  for (var i = 0; i < panes.length; i++) panes[i].states.delete(m.id);
+  renderList(); renderTabs(); schedule();
+}
+// 補足（インデントされた続きの行）の終わり
+function blockEnd(lines, i){
+  var re = taskLineRe();
+  while (i + 1 < lines.length && /^[ \t\u3000]+\S/.test(lines[i + 1]) && !re.test(lines[i + 1])) i++;
+  return i;
+}
+// 同じメモの中で [s, e] の行を at 行の前へ動かす
+function moveLinesWithin(m, s, e, at, fix){
+  var lines = m.body.split('\n');
+  if (at >= s && at <= e + 1){ if (!fix) return false; }
+  var blk = lines.slice(s, e + 1); if (fix) blk = fix(blk);
+  var rest = lines.slice(0, s).concat(lines.slice(e + 1));
+  var pos = at > e ? at - blk.length : at;
+  var next = rest.slice(0, pos).concat(blk, rest.slice(pos));
+  var lo = Math.min(s, at), hi = Math.max(e, at - 1);
+  spliceMemo(m, lo, hi - lo + 1, next.slice(lo, hi + 1));
+  return true;
+}
+function moveTask(t, dst){   // dst: { group, before:task|null, after:task|null }
+  var src = t.memo, lines = src.body.split('\n');
+  var now = lines[t.line], mm = now != null && taskLineRe().exec(now);
+  if (!mm || mm[3].trim() !== t.text) return;
+  var s = t.line, e = blockEnd(lines, s);
+  var g = dst.group, ref = dst.before || dst.after || g.tasks[g.tasks.length - 1];
+  var dm = g.memo, dl = dm.body.split('\n');
+  var at = dst.before ? dst.before.line : blockEnd(dl, ref.line) + 1;
+  var indent = (dst.before || dst.after || ref).indent;
+  var fix = function(blk){ blk = blk.slice(); blk[0] = blk[0].replace(/^[ \t]*/, indent); return blk; };
+  if (dm === src){ moveLinesWithin(src, s, e, at, indent !== t.indent ? fix : null); return; }
+  var blk = fix(lines.slice(s, e + 1));
+  spliceMemo(dm, at, 0, blk);
+  spliceMemo(src, s, e - s + 1, []);
+}
+function groupRange(g){
+  var lines = g.memo.body.split('\n');
+  var e = blockEnd(lines, g.lastLine);
+  while (e + 1 < lines.length && !lines[e + 1].trim()) e++;   // 後ろの空行もいっしょに
+  return { s:g.line, e:e, lines:lines };
+}
+function moveGroup(g, target, after){
+  if (g.line < 0 || g === target) return;
+  var r = groupRange(g), t = groupRange(target);
+  var at = after ? t.e + 1 : (target.line < 0 ? target.tasks[0].line : target.line);
+  var pad = function(blk){ blk = blk.slice(); if (blk[blk.length - 1].trim()) blk.push(''); return blk; };
+  if (g.memo === target.memo){ moveLinesWithin(g.memo, r.s, r.e, at, pad); return; }
+  var blk = pad(r.lines.slice(r.s, r.e + 1));
+  var tl = t.lines;
+  if (after && at >= tl.length && tl.length && tl[tl.length - 1].trim()) blk.unshift('');
+  spliceMemo(target.memo, at, 0, blk);
+  spliceMemo(g.memo, r.s, r.e - r.s + 1, []);
+}
+var tdrag = null;
+function startTaskDrag(e, kind, item, el){
+  if (e.button > 0) return;
+  e.preventDefault(); e.stopPropagation();
+  var label = kind === 'task' ? item.text : item.title;
+  tdrag = { kind:kind, item:item, el:el, x0:e.clientX, y0:e.clientY, on:false, label:label, target:null, pid:e.pointerId };
+  document.addEventListener('pointermove', taskDragMove, { passive:false });
+  document.addEventListener('pointerup', taskDragEnd);
+  document.addEventListener('pointercancel', taskDragCancel);
+}
+function clearDropMarks(){ document.querySelectorAll('#taskBody .drop-before,#taskBody .drop-after,#taskBody .drop-into').forEach(function(x){ x.classList.remove('drop-before', 'drop-after', 'drop-into'); }); }
+function taskDragMove(e){
+  if (!tdrag || e.pointerId !== tdrag.pid) return;
+  e.preventDefault();
+  if (!tdrag.on){
+    if (Math.hypot(e.clientX - tdrag.x0, e.clientY - tdrag.y0) < 5) return;
+    tdrag.on = true; tdrag.el.classList.add('dragging'); document.body.classList.add('tdragging');
+    var gh = document.createElement('div'); gh.className = 'tdrag-ghost'; gh.textContent = (tdrag.kind === 'group' ? '▤ ' : '') + tdrag.label; document.body.append(gh); tdrag.ghost = gh;
+  }
+  tdrag.ghost.style.left = e.clientX + 'px'; tdrag.ghost.style.top = e.clientY + 'px';
+  // 端に寄せたら自動スクロール
+  var body = document.getElementById('taskBody'), br = body.getBoundingClientRect();
+  clearInterval(tdrag.scr); tdrag.scr = 0;
+  var dy = e.clientY < br.top + 40 ? -12 : e.clientY > br.bottom - 40 ? 12 : 0;
+  if (dy){ tdrag.scr = setInterval(function(){ body.scrollTop += dy; }, 16); }
+  clearDropMarks(); tdrag.target = null;
+  var hit = document.elementFromPoint(e.clientX, e.clientY); if (!hit) return;
+  var card = hit.closest('#taskBody .card'); if (!card || !card._group) return;
+  if (tdrag.kind === 'task'){
+    var li = hit.closest('li.tk');
+    if (li && li._task && li._task !== tdrag.item && card.contains(li)){
+      var r = li.getBoundingClientRect(), after = e.clientY > r.top + r.height / 2;
+      li.classList.add(after ? 'drop-after' : 'drop-before');
+      tdrag.target = { group:card._group, before: after ? null : li._task, after: after ? li._task : null };
+    } else if (!li){
+      card.classList.add('drop-into'); tdrag.target = { group:card._group, before:null, after:null };
+    }
+  } else {
+    if (card._group === tdrag.item) return;
+    var rc = card.getBoundingClientRect(), one = getComputedStyle(card.parentNode).gridTemplateColumns.split(' ').length === 1;
+    var aft = one ? e.clientY > rc.top + rc.height / 2 : e.clientX > rc.left + rc.width / 2;
+    card.classList.add(aft ? 'drop-after' : 'drop-before');
+    tdrag.target = { group:card._group, after:aft };
+  }
+}
+function taskDragStop(){
+  document.removeEventListener('pointermove', taskDragMove);
+  document.removeEventListener('pointerup', taskDragEnd);
+  document.removeEventListener('pointercancel', taskDragCancel);
+  if (!tdrag) return null;
+  clearInterval(tdrag.scr); clearDropMarks();
+  if (tdrag.ghost) tdrag.ghost.remove();
+  tdrag.el.classList.remove('dragging'); document.body.classList.remove('tdragging');
+  var d = tdrag; tdrag = null; return d;
+}
+function taskDragCancel(){ taskDragStop(); }
+function taskDragEnd(e){
+  if (tdrag && e.pointerId !== tdrag.pid) return;
+  var d = taskDragStop(); if (!d || !d.on || !d.target) return;
+  if (d.kind === 'task') moveTask(d.item, d.target);
+  else moveGroup(d.item, d.target.group, d.target.after);
+  renderTasks();
 }
 function bar(pct){ var b = document.createElement('div'); b.className = 'tbarline'; var i = document.createElement('i'); i.style.width = pct + '%'; b.append(i); return b; }
 function renderTasks(){
@@ -5834,6 +6026,12 @@ function renderTasks(){
     var h3 = document.createElement('h3'); h3.textContent = g.title; h3.title = g.title;
     if (taskState.memo === '*'){ var mm = document.createElement('span'); mm.className = 'memo'; mm.textContent = nameOf(g.memo); h3.append(mm); }
     var cnt = document.createElement('span'); cnt.className = 'cnt'; cnt.textContent = `${gd.length}/${g.tasks.length}`;
+    card._group = g;
+    if (g.line >= 0){
+      var gg = document.createElement('span'); gg.className = 'grip'; gg.textContent = '⋮⋮'; gg.title = 'ドラッグでグループを並べ替え';
+      gg.addEventListener('pointerdown', function(e){ startTaskDrag(e, 'group', g, card); });
+      ch.append(gg);
+    }
     ch.append(h3, cnt); card.append(ch, bar(Math.round(gd.length / g.tasks.length * 100)));
     var ul = document.createElement('ul');
     go.forEach(function(t){ ul.append(taskRow(t, false)); });
