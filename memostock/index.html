@@ -6193,14 +6193,35 @@ var RT_ST = ['未着手', '試した', '効いた', '定着'];
 var RT_CW = 200, RT_GAP = 44, RT_PAD = 14, RT_HEAD = 40, RT_FW = RT_PAD * 2 + RT_CW * 2 + RT_GAP;
 
 // メモの中の振り返りの範囲（＜…＞ の最初の行から、次の見出しの手前まで）
+// フェーズになる行：＜…＞ の行と、中に ①… の課題がある見出し（#### 商談 など）
+function rtHeadPhase(lines, i){
+  var h = /^(#{1,6})\s+(.+)$/.exec(lines[i]); if (!h) return 0;
+  for (var k = i + 1; k < lines.length; k++){
+    if (rtHeadRe.test(lines[k]) || rtPhaseRe.test(lines[k])) break;
+    if (rtIssueRe.test(lines[k])) return h[1].length;
+  }
+  return 0;
+}
 function rtSections(body){
-  var lines = body.split('\n'), out = [], head = '';
+  var lines = body.split('\n'), out = [], heads = [];
   for (var i = 0; i < lines.length; i++){
-    var h = rtHeadRe.exec(lines[i]); if (h){ head = h[1].trim(); continue; }
-    if (!rtPhaseRe.test(lines[i])) continue;
-    var j = i + 1; while (j < lines.length && !rtHeadRe.test(lines[j])) j++;
-    var end = j - 1; while (end > i && !lines[end].trim()) end--;
-    out.push({ name: head || '振り返り', start:i, end:end });
+    var hl = rtHeadPhase(lines, i), h = /^(#{1,6})\s+(.+)$/.exec(lines[i]);
+    if (!hl && !rtPhaseRe.test(lines[i])){ if (h){ var lv = h[1].length; heads = heads.filter(function(x){ return x.lv < lv; }); heads.push({ lv:lv, t:h[2].trim() }); } continue; }
+    // ここから振り返り。最初のフェーズより浅い見出し、フェーズでない同じ深さ以上の見出しで終わる
+    var first = hl || 7, plv = first, phases = [i], j = i + 1, last = i;
+    for (; j < lines.length; j++){
+      var hj = rtHeadPhase(lines, j), mj = /^(#{1,6})\s+/.exec(lines[j]);
+      if (hj){ if (plv < 7 && hj < plv) break; if (plv === 7) plv = hj; phases.push(j); last = j; continue; }
+      if (rtPhaseRe.test(lines[j])){ phases.push(j); last = j; continue; }
+      if (mj){
+        var nx = ''; for (var q = j + 1; q < lines.length; q++) if (lines[q].trim()){ nx = lines[q]; break; }
+        var listTitle = rtItemRe.test(nx) && (plv === 7 || mj[1].length > plv);
+        if (!listTitle && (plv === 7 || mj[1].length <= plv)) break;
+      }
+      if (lines[j].trim()) last = j;
+    }
+    var name = heads.filter(function(x){ return x.lv < first; }).map(function(x){ return x.t; }).pop() || '振り返り';
+    out.push({ name:name, start:i, end:last, phaseLines:phases });
     i = j - 1;
   }
   return out;
@@ -6211,7 +6232,12 @@ function rtParse(lines, sec){
   for (var i = sec.start; i <= sec.end; i++){
     var L = lines[i]; if (!L.trim()) continue;
     var m;
-    if ((m = rtPhaseRe.exec(L))){ ph = { title:m[2].trim(), br:m[1], line:i, issues:[], lists:[] }; phases.push(ph); iss = null; list = null; continue; }
+    if (sec.phaseLines.indexOf(i) >= 0){
+      var hm = /^(#{1,6}\s+)(.+)$/.exec(L);
+      ph = hm ? { title:hm[2].trim(), hd:hm[1], line:i, issues:[], lists:[] } : (m = rtPhaseRe.exec(L), { title:m[2].trim(), br:m[1], line:i, issues:[], lists:[] });
+      phases.push(ph); iss = null; list = null; continue;
+    }
+    if (/^#{1,6}\s+/.test(L)) L = L.replace(/^#{1,6}\s+/, '');   // フェーズの中の小見出しは、リストの名前などとして扱う
     if (!ph) continue;
     if ((m = rtIssueRe.exec(L))){ iss = { title:m[2].trim(), line:i, facts:[], factEnd:i, act:null, actLine:-1, actEnd:-1, end:i, ind:'' }; ph.issues.push(iss); list = null; continue; }
     if ((m = rtActRe.exec(L)) && iss && !list){
@@ -6241,7 +6267,7 @@ function rtStore(){
 function rtSaveSoon(){ if (settings) saveSettingsSoon(); }
 function updateRetroBtn(){
   var b = document.getElementById('retroBtn'); if (!b) return;
-  var m = find(curId()), n = m && /[＜<]/.test(m.body) ? rtSections(m.body).length : 0;
+  var m = find(curId()), n = m && /[＜<①-⑳]/.test(m.body) ? rtSections(m.body).length : 0;
   b.hidden = !n;
 }
 function openRetro(){
@@ -6494,7 +6520,7 @@ function rtCommit(it, mode, idx, v){
   if (mode === 'frame'){
     if (!one || one === ph.title){ rtRender(); return; }
     rtMoveKey('P|' + ph.title, 'P|' + one); rtRenameKeys('I|' + ph.title + '|', 'I|' + one + '|'); rtRenameKeys('L|' + ph.title + '|', 'L|' + one + '|');
-    rtEdit(function(part){ var br = ph.br === '<' ? ['<', '>'] : ['＜', '＞']; part[ph.line - s0] = br[0] + one + br[1]; });
+    rtEdit(function(part){ if (ph.hd){ part[ph.line - s0] = ph.hd + one; return; } var br = ph.br === '<' ? ['<', '>'] : ['＜', '＞']; part[ph.line - s0] = br[0] + one + br[1]; });
   } else if (mode === 'issue'){
     var iss = it.iss, rows = v.split('\n').map(function(x){ return x.trim(); }).filter(Boolean);
     var k = ph.issues.indexOf(iss), num = RT_NUM[k] || '・';
@@ -6530,7 +6556,7 @@ function rtCommit(it, mode, idx, v){
     if (!one){ rtRender(); return; }
     rtMoveKey('L|' + ph.title + '|' + it.list.title, 'L|' + ph.title + '|' + one);
     rtRenameKeys('C|' + it.list.title + '|', 'C|' + one + '|');
-    rtEdit(function(part){ part[it.list.line - s0] = /^[ \t\u3000]*/.exec(rt.lines[it.list.line])[0] + one; });
+    rtEdit(function(part){ part[it.list.line - s0] = /^[ \t\u3000]*(#{1,6}\s+)?/.exec(rt.lines[it.list.line])[0] + one; });
   }
   rtSaveSoon();
   rtRender();
