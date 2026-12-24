@@ -394,6 +394,8 @@ main{display:flex;flex-direction:column;min-height:0;background:var(--panel)}
 @media (hover:none){.rt-rs{opacity:.5;width:22px;height:22px}}
 .rt-it.dragging{box-shadow:0 8px 24px rgba(0,0,0,.2);opacity:.92;cursor:grabbing}
 .rt-it.editing{z-index:5;cursor:default}
+.rt-it.editing:not(.rt-frame):not(.rt-list)>:not(.rt-edit):not(.rt-rs){display:none}
+.rt-it.editing{box-shadow:0 8px 28px rgba(0,0,0,.22)}
 .rt-edit{margin-top:6px;display:grid;gap:4px;cursor:default}
 .rt-fh .rt-edit{flex-basis:100%;margin:0 0 6px;font-weight:normal;font-size:13px}
 .rt-frame:has(.rt-edit){z-index:4}
