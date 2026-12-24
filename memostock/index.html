@@ -318,6 +318,42 @@ main{display:flex;flex-direction:column;min-height:0;background:var(--panel)}
 .fav.tone0{background:#E8E6FB;color:#3C3489}.fav.tone1{background:#E1F5EE;color:#085041}.fav.tone2{background:#FBEBDD;color:#7A3B10}.fav.tone3{background:#FBEAF0;color:#72243E}.fav.tone4{background:#E4E7EA;color:#333}
 @media (prefers-color-scheme:dark){.fav.tone0{background:#3C3489;color:#E8E6FB}.fav.tone1{background:#085041;color:#E1F5EE}.fav.tone2{background:#7A3B10;color:#FBEBDD}.fav.tone3{background:#72243E;color:#FBEAF0}.fav.tone4{background:#444;color:#eee}}
 /* リンク一覧 */
+#inkListBtn{display:inline-flex;align-items:center;gap:5px;padding:5px 10px}
+#inkListBtn svg{width:17px;height:17px}
+#inkListBtn .n{font-size:12px;font-variant-numeric:tabular-nums;color:var(--accent);font-weight:600}
+#inkListBtn .n:empty{display:none}
+#inkListDlg form{grid-template-rows:auto auto minmax(0,1fr)}
+#inkListDlg .tbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#inkListDlg .tbar input{flex:1 1 180px;width:auto;padding:6px 10px}
+#inkListDlg #inkSum{font-size:13px;color:var(--muted)}
+#inkListDlg .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+#inkListDlg .seg button{border:0;border-radius:0;padding:6px 12px;background:var(--panel);color:var(--muted)}
+#inkListDlg .seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+#inkBody{overflow:auto;min-height:0;padding:2px}
+#inkBody .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:12px;align-items:start}
+#inkBody .card{border:1px solid var(--line);border-radius:10px;background:var(--paper);padding:10px;min-width:0}
+#inkBody .ch{display:flex;align-items:baseline;gap:8px;margin-bottom:4px}
+#inkBody .ch h3{margin:0;font-size:15px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;border-radius:4px}
+#inkBody .ch h3:hover{color:var(--accent);text-decoration:underline}
+#inkBody .ch .memo{font-size:11px;color:var(--muted);font-weight:normal;margin-left:6px}
+#inkBody .ch .cnt{font-size:12px;color:var(--muted)}
+#inkBody ul{list-style:none;margin:0;padding:0}
+#inkBody ul.flat{max-width:760px}
+#inkBody li.ik{display:flex;align-items:center;gap:10px;padding:6px 4px;border-radius:8px;min-width:0}
+#inkBody li.ik + li.ik{border-top:1px solid var(--line)}
+#inkBody li.ik:hover{background:var(--panel)}
+#inkBody .ith{flex:none;width:112px;aspect-ratio:16/10;border:1px solid var(--line);border-radius:6px;background:#fff;overflow:hidden;cursor:pointer;display:grid;place-items:center;padding:0}
+#inkBody .ith:hover{border-color:var(--accent)}
+#inkBody .ith img{width:100%;height:100%;object-fit:contain;display:block}
+#inkBody .ith .ld{font-size:11px;color:#888}
+#inkBody .ith .ib-host{width:100%;height:100%;pointer-events:none}
+#inkBody .itx{flex:1;min-width:0;display:grid;gap:2px;cursor:pointer}
+#inkBody .itx .t1{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#inkBody .itx:hover .t1{color:var(--accent);text-decoration:underline}
+#inkBody .itx .sub{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#inkBody .igo{flex:none;padding:4px 8px;font-size:12px}
+#inkBody .none{color:var(--muted);font-size:13px;padding:24px;text-align:center}
+@media (max-width:720px){#inkListDlg.wide{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border-radius:0;padding:12px}#inkListDlg form{max-height:calc(100dvh - 24px);height:100%}#inkBody .grid{grid-template-columns:minmax(0,1fr)}#inkListBtn .lb{display:none}#inkBody .ith{width:96px}}
 #linkBtn{display:inline-flex;align-items:center;gap:5px;padding:5px 10px}
 #linkBtn svg{width:17px;height:17px}
 #linkBtn .n{font-size:12px;font-variant-numeric:tabular-nums;color:var(--accent);font-weight:600}
@@ -889,6 +925,7 @@ body.kb #panes .host .cm-content{padding-top:6px;padding-bottom:30vh}
     <span class="brand">MemoStock</span>
     <button type="button" id="status" aria-live="polite" aria-haspopup="dialog" aria-expanded="false" title="同期の状態（クリックで詳細）"></button>
     <button id="linkBtn" title="リンクを一覧（メモの URL を集めて表示）" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><span class="lb">リンク</span><span class="n" id="linkCnt"></span></button>
+    <button id="inkListBtn" title="キャンバスを一覧（メモの手書きボードを集めて表示）" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 15c1.5-3 3-4.5 4-3.5s-1 3 .5 3.5 2.5-3 5-4.5"/></svg><span class="lb">キャンバス</span><span class="n" id="inkCnt"></span></button>
     <button id="taskBtn" title="タスクを一覧（メモの - [ ] を集めて表示）" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4" width="6" height="6" rx="1.5"/><path d="m4.8 16.2 1.6 1.6 2.8-3"/><path d="M13 7h7.5M13 16.5h7.5"/></svg><span class="lb">タスク</span><span class="n" id="taskCnt"></span></button>
     <button id="newBtn" class="primary">新規メモ</button>
     <button id="syncBtn" title="今すぐ同期（⌘S / Ctrl+S）">同期</button>
@@ -1076,6 +1113,17 @@ body.kb #panes .host .cm-content{padding-top:6px;padding-bottom:30vh}
       </div>
       <ul class="ytq" id="ytQueue" aria-label="再生リスト"></ul>
     </div>
+  </form>
+</dialog>
+<dialog id="inkListDlg" class="wide" aria-labelledby="inkListTitle">
+  <form method="dialog">
+    <div class="dhead"><h2 id="inkListTitle">キャンバス</h2><button value="close" class="ib" title="閉じる（Esc）" aria-label="閉じる"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="tbar">
+      <span id="inkSum"></span>
+      <span class="seg" role="group" aria-label="並べ方"><button type="button" id="iv_group" aria-pressed="true">見出し別</button><button type="button" id="iv_recent" aria-pressed="false">更新順</button></span>
+      <input type="search" id="inkQ" placeholder="キャンバスを絞り込み" aria-label="キャンバスを絞り込み" autocomplete="off">
+    </div>
+    <div id="inkBody"></div>
   </form>
 </dialog>
 <dialog id="taskDlg" class="wide" aria-labelledby="taskTitle">
@@ -4131,7 +4179,7 @@ $('#favFilter').onclick = () => { favOnly = !favOnly; renderList(); };
 
 function renderList(){
   if (renamingId && document.activeElement?.classList.contains('rename')) return;  // 名前の入力中は描き直さない
-  updateTaskBtn(); updateLinkBtn(); updateKeyTitles();
+  updateTaskBtn(); updateLinkBtn(); updateInkListBtn(); updateKeyTitles();
   renderTagCloud(); renderFilters(); renderFolders();
   const q = parseQuery($('#q').value);
   const key = JSON.stringify(q.words);
@@ -5757,7 +5805,7 @@ function addTask(g, text){
   if (inp) inp.focus();
 }
 function jumpToTask(t){
-  document.getElementById('taskDlg').close(); document.getElementById('linkDlg').close();
+  document.getElementById('taskDlg').close(); document.getElementById('linkDlg').close(); document.getElementById('inkListDlg').close();
   openMemo(t.memo.id);
   var v = curView(); if (!v) return;
   var n = Math.min(t.line + 1, v.state.doc.lines), ln = v.state.doc.line(n);
@@ -6067,6 +6115,147 @@ document.getElementById('tvGroup').onclick = function(){ taskState.view = 'group
 document.getElementById('tvDue').onclick = function(){ taskState.view = 'due'; renderTasks(); };
 document.getElementById('tfOpen').onclick = function(){ taskState.all = false; renderTasks(); };
 document.getElementById('tfAll').onclick = function(){ taskState.all = true; renderTasks(); };
+
+/* ---------- キャンバス一覧：全メモの手書きボードを集めて、見出し別・更新順にサムネイルで表示 ---------- */
+var inkState = { view:'group', q:'' };
+var inkThumbs = new Map();   // 値 → サムネイルの URL（このタブのメモリだけ）
+function countInks(body){ if (!body || body.indexOf('```inkboard') < 0) return 0; var n = 0, re = /^[ \t]*```inkboard\b/gm; while (re.exec(body)) n++; return n; }
+function updateInkListBtn(){
+  var el = document.getElementById('inkCnt'); if (!el) return;
+  var n = 0; for (var i = 0; i < memos.length; i++) n += countInks(memos[i].body);
+  el.textContent = n ? String(n) : '';
+  document.getElementById('inkListBtn').title = n ? `キャンバス ${n} 件（メモの手書きボードを集めて表示）` : 'キャンバスを一覧（メモの手書きボードを集めて表示）';
+}
+function collectInks(){
+  var out = [];
+  memos.forEach(function(m){
+    if (m.body.indexOf('```inkboard') < 0) return;
+    var lines = m.body.split('\n'), title = '（見出しなし）', titleLine = -1, k = 0;
+    for (var i = 0; i < lines.length; i++){
+      var L = lines[i], h = /^#{1,6}\s+(.+)$/.exec(L);
+      if (h){ title = h[1].trim(); titleLine = i; continue; }
+      if (!ibFenceRe.test(L)) continue;
+      var j = i + 1; while (j < lines.length && !fenceEndRe.test(lines[j])) j++;
+      if (j >= lines.length) break;
+      var name = '';
+      for (var b = i - 1; b >= 0 && b >= i - 3; b--){ var t = lines[b]; if (t.trim()){ if (!/^#{1,6}\s/.test(t)) name = nameAbove(t); break; } }
+      var ink = parseInk(lines.slice(i, j + 1).join('\n'));
+      out.push({ memo:m, k:k++, from:i, to:j, group:title, groupLine:titleLine, name:name, value:ink.value, ink:ink });
+      i = j;
+    }
+  });
+  out.forEach(function(x){ x.title = x.name || (x.group !== '（見出しなし）' ? x.group : '手書きボード'); });
+  return out;
+}
+function inkInfo(lib, value){
+  try{
+    var d = lib.parseBoard(value), p = [];
+    p.push(d.mode === 'infinite' ? '無限キャンバス' : `${d.paper} ${d.orient === 'landscape' ? '横' : '縦'}`);
+    var sh = (d.objs || []).filter(function(o){ return o.k !== 'l' && o.t !== 'image'; }).length, im = (d.objs || []).filter(function(o){ return o.t === 'image'; }).length;
+    if (d.strokes.length) p.push(`線 ${d.strokes.length}`);
+    if (sh) p.push(`図形 ${sh}`);
+    if (im) p.push(`画像 ${im}`);
+    if (!d.strokes.length && !(d.objs || []).length) p.push('白紙');
+    return p.join(' · ');
+  }catch(e){ return ''; }
+}
+function inkThumbInto(box, value){
+  if (inkThumbs.has(value)){ var im0 = document.createElement('img'); im0.alt = ''; im0.src = inkThumbs.get(value); box.append(im0); return; }
+  var ld = document.createElement('span'); ld.className = 'ld'; ld.textContent = '読み込み中…'; box.append(ld);
+  loadInkboardLib().then(function(lib){
+    if (lib.exportImage){
+      var a = lib.previewArea(value), scale = Math.min(3, Math.max(0.2, 260 / Math.max(1, a.w)));
+      return lib.exportImage(value, { scale:scale }).then(function(blob){
+        var url = URL.createObjectURL(blob); inkThumbs.set(value, url);
+        var im = document.createElement('img'); im.alt = ''; im.src = url; box.textContent = ''; box.append(im);
+      });
+    }
+    var c = document.createElement('div'); box.textContent = ''; box.append(c);
+    lib.renderBoard(c, value, { clickToOpen:false });
+  }).catch(function(){ ld.textContent = '表示できません'; });
+}
+function inkRow(x, showFrom){
+  var li = document.createElement('li'); li.className = 'ik';
+  var th = document.createElement('button'); th.type = 'button'; th.className = 'ith'; th.title = 'クリックで全画面で開く（書いた内容はメモに保存）'; th.setAttribute('aria-label', `${x.title} を全画面で開く`);
+  inkThumbInto(th, x.value);
+  th.onclick = function(){ openInkFromList(x); };
+  var tx = document.createElement('div'); tx.className = 'itx'; tx.title = 'クリックで全画面で開く';
+  var t1 = document.createElement('span'); t1.className = 't1'; t1.textContent = x.title;
+  var sub = document.createElement('span'); sub.className = 'sub';
+  var from = showFrom ? (inkState.view === 'recent' ? `${nameOf(x.memo)} › ${x.group}` : '') : '';
+  sub.textContent = from;
+  loadInkboardLib().then(function(lib){ var inf = inkInfo(lib, x.value); sub.textContent = [from, inf].filter(Boolean).join(' · '); }).catch(function(){});
+  tx.append(t1, sub); tx.onclick = function(){ openInkFromList(x); };
+  var go = document.createElement('button'); go.type = 'button'; go.className = 'igo'; go.textContent = 'メモへ'; go.title = `${nameOf(x.memo)} のこのボードへ移動`;
+  go.onclick = function(){ document.getElementById('inkListDlg').close(); jumpToTask({ memo:x.memo, line:x.from }); };
+  li.append(th, tx, go);
+  return li;
+}
+// 一覧から全画面で開く。変更は、メモの同じボード（k 番目）に書き戻す
+function openInkFromList(x){
+  loadInkboardLib().then(function(lib){
+    var last = x.value;
+    function save(v){
+      var cur = collectInks().filter(function(y){ return y.memo === x.memo; })[x.k];
+      if (!cur || cur.value !== last){ setStatus('メモのほうでボードが変わったため、保存できませんでした。開き直してください', 'err'); return; }
+      var t = cur.ink, resize = inkAreaKey(lib, t.value) !== inkAreaKey(lib, v);
+      t.value = v; if (resize) inkFitHeight(lib, t);
+      spliceMemo(x.memo, cur.from, cur.to - cur.from + 1, serializeInk(t).split('\n'));
+      last = v;
+    }
+    var dlg = document.getElementById('inkListDlg'), back = dlg.open;
+    if (back) dlg.close();   // 一覧のダイアログが上にあると全画面の編集画面が隠れるので、いったん閉じる
+    return lib.openBoard(x.value, {
+      title: x.title,
+      prefs: function(){ return settings && settings.inkPrefs; },
+      onPrefsChange: function(p){ if (settings){ settings.inkPrefs = p; saveSettingsSoon(); } },
+      onChange: save
+    }).then(function(v){ if (v != null && v !== last) save(v); if (back){ renderInks(); if (!dlg.open) dlg.showModal(); } });
+  }).catch(function(err){ alert(`手書きボードを読み込めませんでした（${err.message || err}）。ネットワーク接続を確認してください。`); });
+}
+function renderInks(){
+  var all = collectInks(), q = inkState.q.trim().toLowerCase();
+  var list = q ? all.filter(function(x){ return (x.title + ' ' + x.group + ' ' + nameOf(x.memo)).toLowerCase().indexOf(q) >= 0; }) : all;
+  ['group', 'recent'].forEach(function(k){ document.getElementById('iv_' + k).setAttribute('aria-pressed', inkState.view === k); });
+  document.getElementById('inkSum').textContent = q ? `${list.length} / ${all.length} 件` : `${all.length} 件`;
+  var multi = new Set(all.map(function(x){ return x.memo.id; })).size > 1;
+  var body = document.getElementById('inkBody'), keep = body.scrollTop; body.textContent = '';
+  if (!list.length){ var no = document.createElement('div'); no.className = 'none'; no.textContent = all.length ? '一致するキャンバスはありません' : 'キャンバスはまだありません。メモのツールバーの手書きボタンから追加できます'; body.append(no); return; }
+  if (inkState.view === 'recent'){
+    var ul = document.createElement('ul'); ul.className = 'flat';
+    list.slice().sort(function(a, b){ return b.memo.updatedAt - a.memo.updatedAt || b.from - a.from; }).forEach(function(x){ ul.append(inkRow(x, true)); });
+    body.append(ul); body.scrollTop = keep; return;
+  }
+  var groups = new Map();
+  list.forEach(function(x){
+    var key = x.memo.id + '\u0000' + x.group;
+    if (!groups.has(key)) groups.set(key, { title:x.group, memo:x.memo, line: x.groupLine >= 0 ? x.groupLine : x.from, items:[] });
+    groups.get(key).items.push(x);
+  });
+  var grid = document.createElement('div'); grid.className = 'grid';
+  groups.forEach(function(g){
+    var card = document.createElement('section'); card.className = 'card';
+    var ch = document.createElement('div'); ch.className = 'ch';
+    var h3 = document.createElement('h3'); h3.textContent = g.title; h3.tabIndex = 0; h3.setAttribute('role', 'button'); h3.title = `${nameOf(g.memo)} の「${g.title}」へ移動`;
+    h3.onclick = function(){ document.getElementById('inkListDlg').close(); jumpToTask({ memo:g.memo, line:g.line }); };
+    h3.onkeydown = function(e){ if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); h3.onclick(); } };
+    var mm = document.createElement('span'); mm.className = 'memo'; mm.textContent = nameOf(g.memo); h3.append(mm);
+    var c = document.createElement('span'); c.className = 'cnt'; c.textContent = g.items.length;
+    ch.append(h3, c); card.append(ch);
+    var ul = document.createElement('ul'); g.items.forEach(function(x){ ul.append(inkRow(x, false)); });
+    card.append(ul); grid.append(card);
+  });
+  body.append(grid); body.scrollTop = keep;
+}
+function openInks(){
+  inkState.q = ''; document.getElementById('inkQ').value = '';
+  renderInks();
+  var d = document.getElementById('inkListDlg'); if (!d.open) d.showModal();
+}
+document.getElementById('inkListBtn').onclick = function(){ openInks(); };
+document.getElementById('inkQ').oninput = function(e){ inkState.q = e.target.value; renderInks(); };
+['group', 'recent'].forEach(function(k){ document.getElementById('iv_' + k).onclick = function(){ inkState.view = k; renderInks(); }; });
+document.getElementById('inkListDlg').addEventListener('close', function(){ if (inkThumbs.size > 60){ inkThumbs.forEach(function(u){ URL.revokeObjectURL(u); }); inkThumbs.clear(); } });
 
 /* ---------- リンク一覧：全メモの URL を集めて、見出し別・サイト別・更新順に表示 ---------- */
 var linkState = { view:'group', q:'' };
