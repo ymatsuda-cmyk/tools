@@ -354,6 +354,54 @@ main{display:flex;flex-direction:column;min-height:0;background:var(--panel)}
 #inkBody .igo{flex:none;padding:4px 8px;font-size:12px}
 #inkBody .none{color:var(--muted);font-size:13px;padding:24px;text-align:center}
 @media (max-width:720px){#inkListDlg.wide{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border-radius:0;padding:12px}#inkListDlg form{max-height:calc(100dvh - 24px);height:100%}#inkBody .grid{grid-template-columns:minmax(0,1fr)}#inkListBtn .lb{display:none}#inkBody .ith{width:96px}}
+#retroBtn{display:inline-flex;align-items:center;gap:5px;padding:5px 10px}
+#retroBtn svg{width:17px;height:17px}
+#retroBtn[hidden]{display:none}
+#retroDlg{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;padding:0;border:0;border-radius:0}
+#retroDlg form{display:grid;grid-template-rows:auto minmax(0,1fr);height:100%;max-height:100%;gap:0}
+#retroDlg .rt-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:8px 12px calc(8px);padding-top:calc(8px + env(safe-area-inset-top,0px));border-bottom:1px solid var(--line);background:var(--panel)}
+#retroDlg .rt-bar h2{margin:0;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:40vw}
+#retroDlg .rt-bar button{padding:4px 10px;font-size:13px}
+#retroDlg #rtSum{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;flex:1;min-width:120px}
+#rtBoard{position:relative;overflow:hidden;touch-action:none;cursor:grab;background-color:var(--paper);background-image:radial-gradient(color-mix(in srgb,var(--muted) 35%,transparent) 1px,transparent 1.2px);background-size:24px 24px;user-select:none;-webkit-user-select:none}
+#rtWorld{position:absolute;left:0;top:0;transform-origin:0 0}
+#rtLines{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;pointer-events:none;z-index:2}
+#rtLines path{fill:none;stroke:#1D9E75;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.rt-it{position:absolute;box-sizing:border-box;touch-action:none}
+.rt-frame{z-index:0;border:1.5px dashed color-mix(in srgb,var(--muted) 55%,transparent);border-radius:14px;background:color-mix(in srgb,var(--panel) 55%,transparent)}
+.rt-fh{display:flex;align-items:center;gap:6px;height:36px;padding:0 6px 0 12px;font-weight:700;font-size:15px;cursor:grab;flex-wrap:wrap}
+.rt-ft{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rt-add,.rt-add2{padding:2px 8px;font-size:12px;font-weight:normal;border-radius:999px;color:var(--accent);background:var(--panel)}
+.rt-add2{margin-top:6px}
+.rt-issue,.rt-action,.rt-list{z-index:3;border-radius:10px;padding:8px 12px 10px;font-size:13px;line-height:1.5;overflow-wrap:anywhere;cursor:grab;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.rt-issue{background:var(--panel);border:1.5px solid #D9825F}
+.rt-issue .rt-k{font-size:11px;color:#C4623A;font-weight:600}
+.rt-issue .rt-t{font-weight:600}
+.rt-issue .rt-s{margin-top:4px;font-size:12px;color:var(--muted);white-space:pre-wrap}
+.rt-action{background:color-mix(in srgb,#1D9E75 11%,var(--panel));border:1.5px solid #1D9E75}
+.rt-action.empty{background:var(--panel);border-style:dashed;color:var(--muted);cursor:pointer}
+.rt-st{display:inline-block;margin-top:6px;padding:1px 9px;font-size:11.5px;border-radius:999px;border:1px solid #1D9E75;background:var(--panel);color:#0F6E56;cursor:pointer}
+.rt-st[data-s="1"]{background:#FAEEDA;border-color:#BA7517;color:#854F0B}
+.rt-st[data-s="2"]{background:#1D9E75;border-color:#1D9E75;color:#fff}
+.rt-st[data-s="3"]{background:#085041;border-color:#085041;color:#fff}
+.rt-list{background:var(--panel);border:1px solid var(--line)}
+.rt-lt{font-weight:600;margin-bottom:4px}
+.rt-li{display:flex;gap:6px;align-items:flex-start;padding:2px 0}
+.rt-li input{margin-top:3px;flex:none;width:auto;height:auto}
+.rt-li span{flex:1;min-width:0}
+.rt-rs{position:absolute;right:0;bottom:0;width:16px;height:16px;cursor:ew-resize;opacity:0;border-radius:0 0 10px 0;background:linear-gradient(135deg,transparent 55%,var(--muted) 55%,var(--muted) 62%,transparent 62%,transparent 72%,var(--muted) 72%,var(--muted) 79%,transparent 79%)}
+.rt-it:hover>.rt-rs{opacity:.7}
+@media (hover:none){.rt-rs{opacity:.5;width:22px;height:22px}}
+.rt-it.dragging{box-shadow:0 8px 24px rgba(0,0,0,.2);opacity:.92;cursor:grabbing}
+.rt-it.editing{z-index:5;cursor:default}
+.rt-edit{margin-top:6px;display:grid;gap:4px;cursor:default}
+.rt-fh .rt-edit{flex-basis:100%;margin:0 0 6px;font-weight:normal;font-size:13px}
+.rt-frame:has(.rt-edit){z-index:4}
+.rt-edit textarea{width:100%;box-sizing:border-box;font:inherit;font-size:13px;line-height:1.5;padding:6px 8px;resize:vertical;min-height:2.6em}
+.rt-hint{font-size:11px;color:var(--muted)}
+.rt-eb{display:flex;gap:6px}
+.rt-eb button{padding:3px 10px;font-size:12px}
+@media (max-width:720px){#retroBtn .lb{display:none}#retroDlg .rt-bar h2{max-width:60vw}#retroDlg .rt-bar .lb2{display:none}}
 #linkBtn{display:inline-flex;align-items:center;gap:5px;padding:5px 10px}
 #linkBtn svg{width:17px;height:17px}
 #linkBtn .n{font-size:12px;font-variant-numeric:tabular-nums;color:var(--accent);font-weight:600}
@@ -926,6 +974,7 @@ body.kb #panes .host .cm-content{padding-top:6px;padding-bottom:30vh}
     <button type="button" id="status" aria-live="polite" aria-haspopup="dialog" aria-expanded="false" title="同期の状態（クリックで詳細）"></button>
     <button id="linkBtn" title="リンクを一覧（メモの URL を集めて表示）" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><span class="lb">リンク</span><span class="n" id="linkCnt"></span></button>
     <button id="inkListBtn" title="キャンバスを一覧（メモの手書きボードを集めて表示）" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 15c1.5-3 3-4.5 4-3.5s-1 3 .5 3.5 2.5-3 5-4.5"/></svg><span class="lb">キャンバス</span><span class="n" id="inkCnt"></span></button>
+    <button id="retroBtn" hidden title="このメモの振り返り（＜フェーズ＞・①課題・→対策）をボードで見る" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="7" height="6" rx="1.5"/><rect x="14" y="4" width="7" height="6" rx="1.5"/><rect x="3" y="14" width="7" height="6" rx="1.5"/><path d="M10 7h4M6.5 10v4"/></svg><span class="lb">振り返り</span></button>
     <button id="taskBtn" title="タスクを一覧（メモの - [ ] を集めて表示）" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4" width="6" height="6" rx="1.5"/><path d="m4.8 16.2 1.6 1.6 2.8-3"/><path d="M13 7h7.5M13 16.5h7.5"/></svg><span class="lb">タスク</span><span class="n" id="taskCnt"></span></button>
     <button id="newBtn" class="primary">新規メモ</button>
     <button id="syncBtn" title="今すぐ同期（⌘S / Ctrl+S）">同期</button>
@@ -1124,6 +1173,21 @@ body.kb #panes .host .cm-content{padding-top:6px;padding-bottom:30vh}
       <input type="search" id="inkQ" placeholder="キャンバスを絞り込み" aria-label="キャンバスを絞り込み" autocomplete="off">
     </div>
     <div id="inkBody"></div>
+  </form>
+</dialog>
+<dialog id="retroDlg" aria-labelledby="rtTitle">
+  <form method="dialog">
+    <div class="rt-bar">
+      <h2 id="rtTitle">振り返り</h2>
+      <span id="rtSum" aria-live="polite"></span>
+      <button type="button" id="rtFit" title="全体が入るように表示">全体</button>
+      <button type="button" id="rtZout" aria-label="縮小" title="縮小（⌘＋ホイール・ピンチでも）">－</button>
+      <button type="button" id="rtZin" aria-label="拡大" title="拡大">＋</button>
+      <button type="button" id="rtTidy" title="カードの位置と幅を自動で並べ直す">整列</button>
+      <button type="button" id="rtMemo" title="メモの振り返りの場所へ">メモへ</button>
+      <button value="close" class="ib" title="閉じる（Esc）" aria-label="閉じる"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div id="rtBoard" aria-label="振り返りボード。カードはドラッグで移動、ダブルクリック（ダブルタップ）で編集"><div id="rtWorld"><svg id="rtLines" aria-hidden="true"></svg></div></div>
   </form>
 </dialog>
 <dialog id="taskDlg" class="wide" aria-labelledby="taskTitle">
@@ -4179,7 +4243,7 @@ $('#favFilter').onclick = () => { favOnly = !favOnly; renderList(); };
 
 function renderList(){
   if (renamingId && document.activeElement?.classList.contains('rename')) return;  // 名前の入力中は描き直さない
-  updateTaskBtn(); updateLinkBtn(); updateInkListBtn(); updateKeyTitles();
+  updateTaskBtn(); updateLinkBtn(); updateInkListBtn(); updateRetroBtn(); updateKeyTitles();
   renderTagCloud(); renderFilters(); renderFolders();
   const q = parseQuery($('#q').value);
   const key = JSON.stringify(q.words);
@@ -5805,7 +5869,7 @@ function addTask(g, text){
   if (inp) inp.focus();
 }
 function jumpToTask(t){
-  document.getElementById('taskDlg').close(); document.getElementById('linkDlg').close(); document.getElementById('inkListDlg').close();
+  document.getElementById('taskDlg').close(); document.getElementById('linkDlg').close(); document.getElementById('inkListDlg').close(); document.getElementById('retroDlg').close();
   openMemo(t.memo.id);
   var v = curView(); if (!v) return;
   var n = Math.min(t.line + 1, v.state.doc.lines), ln = v.state.doc.line(n);
@@ -6115,6 +6179,462 @@ document.getElementById('tvGroup').onclick = function(){ taskState.view = 'group
 document.getElementById('tvDue').onclick = function(){ taskState.view = 'due'; renderTasks(); };
 document.getElementById('tfOpen').onclick = function(){ taskState.all = false; renderTasks(); };
 document.getElementById('tfAll').onclick = function(){ taskState.all = true; renderTasks(); };
+
+/* ---------- 振り返りボード：＜フェーズ＞・①課題・事実・→対策・「・」リスト の書き方を、動かせるボードで見る ---------- */
+var rtPhaseRe = /^[ \t\u3000]*([＜<])([^＜<＞>]+)[＞>][ \t\u3000]*$/;
+var rtIssueRe = /^[ \t\u3000]*([①-⑳])[ \t\u3000]*(.*)$/;
+var rtActRe = /^([ \t\u3000]*(?:→|⇒|->)[ \t\u3000]*)(.*)$/;
+var rtItemRe = /^([ \t\u3000]*[・･][ \t\u3000]*)(.*)$/;
+var rtHeadRe = /^#{1,6}\s+(.+)$/;
+var RT_NUM = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳';
+var RT_ST = ['未着手', '試した', '効いた', '定着'];
+var RT_CW = 200, RT_GAP = 44, RT_PAD = 14, RT_HEAD = 40, RT_FW = RT_PAD * 2 + RT_CW * 2 + RT_GAP;
+
+// メモの中の振り返りの範囲（＜…＞ の最初の行から、次の見出しの手前まで）
+function rtSections(body){
+  var lines = body.split('\n'), out = [], head = '';
+  for (var i = 0; i < lines.length; i++){
+    var h = rtHeadRe.exec(lines[i]); if (h){ head = h[1].trim(); continue; }
+    if (!rtPhaseRe.test(lines[i])) continue;
+    var j = i + 1; while (j < lines.length && !rtHeadRe.test(lines[j])) j++;
+    var end = j - 1; while (end > i && !lines[end].trim()) end--;
+    out.push({ name: head || '振り返り', start:i, end:end });
+    i = j - 1;
+  }
+  return out;
+}
+function rtParse(lines, sec){
+  var phases = [], ph = null, iss = null, list = null;
+  function nextText(i){ for (var k = i + 1; k <= sec.end; k++) if (lines[k].trim()) return lines[k]; return ''; }
+  for (var i = sec.start; i <= sec.end; i++){
+    var L = lines[i]; if (!L.trim()) continue;
+    var m;
+    if ((m = rtPhaseRe.exec(L))){ ph = { title:m[2].trim(), br:m[1], line:i, issues:[], lists:[] }; phases.push(ph); iss = null; list = null; continue; }
+    if (!ph) continue;
+    if ((m = rtIssueRe.exec(L))){ iss = { title:m[2].trim(), line:i, facts:[], factEnd:i, act:null, actLine:-1, actEnd:-1, end:i, ind:'' }; ph.issues.push(iss); list = null; continue; }
+    if ((m = rtActRe.exec(L)) && iss && !list){
+      if (iss.actLine < 0){ iss.act = m[2].trim(); iss.actPre = m[1]; iss.actLine = iss.actEnd = iss.end = i; }
+      else { iss.act += ' ' + m[2].trim(); iss.actEnd = iss.end = i; }
+      continue;
+    }
+    if ((m = rtItemRe.exec(L))){
+      if (!list){ list = { title:'リスト', line:-1, items:[], end:i }; ph.lists.push(list); }
+      list.items.push({ text:m[2].trim(), pre:m[1], line:i }); list.end = i; continue;
+    }
+    if (rtItemRe.test(nextText(i)) && !/^[ \t\u3000]/.test(L)){ list = { title:L.trim(), line:i, items:[], end:i }; ph.lists.push(list); iss = null; continue; }
+    if (iss && !list){
+      if (iss.actLine < 0){ if (!iss.facts.length) iss.ind = /^[ \t\u3000]*/.exec(L)[0]; iss.facts.push(L.trim()); iss.factEnd = iss.end = i; }
+      else if (/^[ \t\u3000]/.test(L)){ iss.act += ' ' + L.trim(); iss.actEnd = iss.end = i; }
+    }
+  }
+  return phases;
+}
+var rt = null;   // { memo, sec, phases, items[], st, ... }
+function rtStore(){
+  if (!rt) return { pos:{}, st:{}, ck:{} };
+  var key = rt.memo.id + '|' + rt.sec.name;
+  var all = (settings && (settings.retro = settings.retro || {})) || (rtStore.mem = rtStore.mem || {});
+  return all[key] = all[key] || { pos:{}, st:{}, ck:{} };
+}
+function rtSaveSoon(){ if (settings) saveSettingsSoon(); }
+function updateRetroBtn(){
+  var b = document.getElementById('retroBtn'); if (!b) return;
+  var m = find(curId()), n = m && /[＜<]/.test(m.body) ? rtSections(m.body).length : 0;
+  b.hidden = !n;
+}
+function openRetro(){
+  var m = find(curId()); if (!m) return;
+  var secs = rtSections(m.body); if (!secs.length) return;
+  var sec = secs[0], v = curView();
+  if (v && secs.length > 1){ var ln = v.state.doc.lineAt(v.state.selection.main.head).number - 1; sec = secs.find(function(s){ return ln >= s.start && ln <= s.end; }) || secs.filter(function(s){ return s.start <= ln; }).pop() || secs[0]; }
+  rt = { memo:m, secName:sec.name, cam:null };
+  document.getElementById('retroDlg').showModal();
+  rtRender(true);
+}
+function rtReload(){
+  var secs = rtSections(rt.memo.body);
+  var sec = secs.find(function(s){ return s.name === rt.secName; }) || secs[0];
+  if (!sec) return false;
+  rt.sec = sec; rt.secName = sec.name;
+  rt.lines = rt.memo.body.split('\n');
+  rt.phases = rtParse(rt.lines, sec);
+  return true;
+}
+// 本文を書き換える：f(lines) で振り返りの範囲の行を直し、まとめて 1 回で書き戻す
+function rtEdit(f){
+  if (!rtReload()) return;
+  var lines = rt.lines.slice(), s = rt.sec.start, e = rt.sec.end;
+  var part = lines.slice(s, e + 1), before = part.length;
+  f(part, s);
+  spliceMemo(rt.memo, s, before, part);
+}
+function rtMoveKey(o, n){
+  if (o === n) return;
+  var st = rtStore();
+  ['pos', 'st', 'ck'].forEach(function(k){ if (o in st[k]){ st[k][n] = st[k][o]; delete st[k][o]; } });
+}
+function rtRenameKeys(oldP, newP){
+  if (oldP === newP) return;
+  var st = rtStore();
+  ['pos', 'st', 'ck'].forEach(function(k){
+    Object.keys(st[k]).forEach(function(key){ if (key.indexOf(oldP) === 0){ st[k][newP + key.slice(oldP.length)] = st[k][key]; delete st[k][key]; } });
+  });
+}
+
+function rtEl(tag, cls, text){ var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function rtRender(first){
+  if (!rtReload()){ document.getElementById('retroDlg').close(); return; }
+  var store = rtStore(), world = document.getElementById('rtWorld');
+  document.getElementById('rtTitle').textContent = rt.secName;
+  world.querySelectorAll('.rt-it').forEach(function(x){ x.remove(); });
+  rt.items = [];
+  var needLayout = false;
+  rt.phases.forEach(function(ph, pi){
+    var pk = 'P|' + ph.title;
+    var fr = rtItem({ kind:'frame', key:pk, ph:ph, w:RT_FW });
+    var hd = rtEl('div', 'rt-fh'); var ht = rtEl('span', 'rt-ft', ph.title); ht.dataset.edit = '1';
+    var add = rtEl('button', 'rt-add', '＋ 課題'); add.type = 'button'; add.title = 'このフェーズに課題を追加';
+    add.onclick = function(){ rtAddIssue(ph); };
+    hd.append(ht, add); fr.el.append(hd);
+    fr.children = [];
+    ph.issues.forEach(function(iss, k){
+      var ik = 'I|' + ph.title + '|' + iss.title;
+      var ic = rtItem({ kind:'issue', key:ik, ph:ph, iss:iss, frame:fr });
+      ic.el.append(rtEl('div', 'rt-k', '課題 ' + RT_NUM[k]), rtEl('div', 'rt-t', iss.title || '（無題）'));
+      if (iss.facts.length) ic.el.append(rtEl('div', 'rt-s', iss.facts.join('\n')));
+      fr.children.push(ic);
+      var ac = rtItem({ kind:'action', key:ik + '>', ph:ph, iss:iss, frame:fr, from:ic });
+      if (iss.actLine >= 0){
+        ac.el.append(rtEl('div', 'rt-t', iss.act));
+        var n = store.st[ac.key] || 0, chip = rtEl('button', 'rt-st', RT_ST[n]); chip.type = 'button'; chip.dataset.s = n; chip.title = '押して状態を切り替え';
+        ac.el.append(chip);
+      } else { ac.el.classList.add('empty'); ac.el.append(rtEl('div', 'rt-t', '＋ 対策を書く')); }
+      fr.children.push(ac);
+    });
+    ph.lists.forEach(function(list){
+      var lk = 'L|' + ph.title + '|' + list.title;
+      var lc = rtItem({ kind:'list', key:lk, ph:ph, list:list, frame:fr, w:RT_CW * 2 + RT_GAP });
+      var lt = rtEl('div', 'rt-lt', list.title); if (list.line >= 0) lt.dataset.edit = 'title';
+      lc.el.append(lt);
+      list.items.forEach(function(it, k){
+        var row = rtEl('label', 'rt-li'); var cb = document.createElement('input'); cb.type = 'checkbox';
+        var ck = 'C|' + list.title + '|' + it.text; cb.checked = !!store.ck[ck];
+        cb.onchange = function(){ if (cb.checked) store.ck[ck] = 1; else delete store.ck[ck]; rtSaveSoon(); rtSummary(); };
+        var tx = rtEl('span', '', it.text); tx.dataset.edit = 'item'; tx.dataset.k = k;
+        row.append(cb, tx); lc.el.append(row);
+      });
+      var ad = rtEl('button', 'rt-add2', '＋ 項目'); ad.type = 'button'; ad.onclick = function(){ rtAddItem(ph, list); };
+      lc.el.append(ad);
+      fr.children.push(lc);
+    });
+    rt.items.push(fr);
+  });
+  // 位置：保存してあればそれ、なければ自動で並べる
+  rt.items.forEach(function(it){
+    if (it.kind === 'frame') return;
+    var p = store.pos[it.key];
+    if (p){ it.x = p.x; it.y = p.y; if (p.w) it.w = p.w; } else needLayout = true;
+    rtPlace(it);
+  });
+  rt.items.filter(function(f){ return f.kind === 'frame'; }).forEach(function(f){ var p = store.pos[f.key]; if (p){ f.x = p.x; f.y = p.y; } else if (!f.children.length) needLayout = true; });
+  if (needLayout) rtAutoLayout(!!first && !Object.keys(store.pos).length);
+  rtResolve();
+  rtFrames(); rtLines(); rtSummary();
+  if (first){ if (store.cam) { rt.cam = Object.assign({}, store.cam); rtCam(); } else rtFit(true); }
+  if (rt.pendingEdit){ var pe = rt.items.find(function(x){ return x.key === rt.pendingEdit; }); rt.pendingEdit = null; if (pe) rtStartEdit(pe, pe.el.querySelector('[data-edit]') || null); }
+}
+function rtItem(o){
+  var el = rtEl('div', 'rt-it rt-' + o.kind); el._it = o; o.el = el;
+  o.x = o.x || 0; o.y = o.y || 0; o.w = o.w || RT_CW;
+  if (o.kind !== 'frame'){ var h = rtEl('span', 'rt-rs'); h.title = 'ドラッグで幅を変える'; el.append(h); el.dataset.edit = '1'; }
+  document.getElementById('rtWorld').append(el);
+  if (o.kind !== 'frame') rt.items.push(o);
+  return o;
+}
+function rtPlace(it){ it.el.style.left = it.x + 'px'; it.el.style.top = it.y + 'px'; it.el.style.width = it.w + 'px'; }
+function rtH(it){ return it.el.offsetHeight; }
+// 自動の並べ方：フェーズの枠を、画面の幅に合わせて段組みに並べる
+function rtAutoLayout(all){
+  var store = rtStore(), bw = document.getElementById('rtBoard').clientWidth || 1000;
+  var cols = Math.max(1, Math.min(4, Math.floor((bw - 20) / (RT_FW + 28)))), colY = [];
+  for (var c = 0; c < cols; c++) colY.push(20);
+  rt.items.filter(function(f){ return f.kind === 'frame'; }).forEach(function(f){
+    var keep = !all && f.children.length && f.children.every(function(ch){ return store.pos[ch.key]; });
+    if (keep) return;
+    var ci = colY.indexOf(Math.min.apply(null, colY)), fx = 20 + ci * (RT_FW + 28), fy = colY[ci];
+    if (!all && store.pos[f.key]){ fx = store.pos[f.key].x; fy = store.pos[f.key].y; }
+    f.x = fx; f.y = fy;
+    var y = fy + RT_HEAD;
+    f.children.forEach(function(ch){
+      if (!all && store.pos[ch.key]) return;
+      if (ch.kind === 'issue'){ ch.x = fx + RT_PAD; ch.y = y; ch.w = RT_CW; }
+      else if (ch.kind === 'action'){ ch.x = fx + RT_PAD + RT_CW + RT_GAP; ch.y = ch.from.y; ch.w = RT_CW; rtPlace(ch); y = Math.max(ch.from.y + rtH(ch.from), ch.y + rtH(ch)) + 14; return; }
+      else { ch.x = fx + RT_PAD; ch.y = y; ch.w = RT_CW * 2 + RT_GAP; rtPlace(ch); y += rtH(ch) + 14; return; }
+      rtPlace(ch);
+    });
+    colY[ci] = Math.max(y, fy + RT_HEAD + 40) + 28;
+    store.pos[f.key] = { x:f.x, y:f.y };
+    f.children.forEach(function(ch){ store.pos[ch.key] = { x:ch.x, y:ch.y, w:ch.w }; });
+  });
+  rtSaveSoon();
+}
+// はみ出し・重なりの調整：文字が増えて高くなったカードの下にあるものを押し下げ、枠どうしの重なりもずらす
+function rtResolve(){
+  var store = rtStore(), M = 12;
+  function ov(a, b){ return a.x < b.x + b.w && b.x < a.x + a.w; }
+  rt.items.filter(function(f){ return f.kind === 'frame'; }).forEach(function(f){
+    var cs = f.children.slice().sort(function(a, b){ return a.y - b.y; });
+    for (var i = 0; i < cs.length; i++) for (var j = 0; j < i; j++){
+      var p = cs[j], c = cs[i];
+      if (ov(p, c) && c.y >= p.y && c.y < p.y + rtH(p) + M){ c.y = p.y + rtH(p) + M; rtPlace(c); }
+    }
+  });
+  rtFrames();
+  var fs = rt.items.filter(function(f){ return f.kind === 'frame'; }).sort(function(a, b){ return a.y - b.y; });
+  for (var i = 0; i < fs.length; i++) for (var j = 0; j < i; j++){
+    var a = fs[j], b = fs[i];
+    if (ov(a, b) && b.y >= a.y && b.y < a.y + a.h + 20){
+      var dy = a.y + a.h + 20 - b.y; b.y += dy; b.children.forEach(function(ch){ ch.y += dy; rtPlace(ch); }); rtFrames();
+    }
+  }
+  rt.items.forEach(function(it){ store.pos[it.key] = it.kind === 'frame' ? { x:it.x, y:it.y } : { x:it.x, y:it.y, w:it.w }; });
+}
+// 枠の大きさは中のカードに合わせる（はみ出さない）
+function rtFrames(){
+  rt.items.filter(function(f){ return f.kind === 'frame'; }).forEach(function(f){
+    if (f.children.length){
+      var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      f.children.forEach(function(c){ x0 = Math.min(x0, c.x); y0 = Math.min(y0, c.y); x1 = Math.max(x1, c.x + c.w); y1 = Math.max(y1, c.y + rtH(c)); });
+      f.x = x0 - RT_PAD; f.y = y0 - RT_HEAD; f.w = Math.max(220, x1 - x0 + RT_PAD * 2); f.h = y1 - f.y + RT_PAD;
+    } else { f.w = RT_FW; f.h = RT_HEAD + 46; }
+    f.el.style.left = f.x + 'px'; f.el.style.top = f.y + 'px'; f.el.style.width = f.w + 'px'; f.el.style.height = f.h + 'px';
+  });
+}
+function rtLines(){
+  var s = '';
+  rt.items.forEach(function(o){
+    if (o.kind !== 'action' || !o.from || o.el.classList.contains('empty')) return;
+    var a = o.from, ah = rtH(a), bh = rtH(o);
+    var ltr = o.x >= a.x + a.w / 2, ax = ltr ? a.x + a.w : a.x, ay = a.y + Math.min(ah / 2, 40), bx = ltr ? o.x : o.x + o.w, by = o.y + Math.min(bh / 2, 40);
+    if (Math.abs(o.x - a.x) < a.w / 2){ ax = a.x + a.w / 2; ay = a.y + ah; bx = o.x + o.w / 2; by = o.y; ltr = null; }
+    var d = ltr == null ? `M${ax} ${ay} C${ax} ${(ay + by) / 2} ${bx} ${(ay + by) / 2} ${bx} ${by}` : `M${ax} ${ay} C${(ax + bx) / 2} ${ay} ${(ax + bx) / 2} ${by} ${bx} ${by}`;
+    var ar = ltr == null ? `M${bx - 5} ${by - 8} L${bx} ${by} L${bx + 5} ${by - 8}` : ltr ? `M${bx - 8} ${by - 5} L${bx} ${by} L${bx - 8} ${by + 5}` : `M${bx + 8} ${by - 5} L${bx} ${by} L${bx + 8} ${by + 5}`;
+    s += `<path d="${d}"/><path d="${ar}"/>`;
+  });
+  document.getElementById('rtLines').innerHTML = s;
+}
+function rtSummary(){
+  var store = rtStore(), n = [0, 0, 0, 0], ck = 0, ckAll = 0;
+  rt.items.forEach(function(o){ if (o.kind === 'action' && !o.el.classList.contains('empty')) n[store.st[o.key] || 0]++; if (o.kind === 'list') o.el.querySelectorAll('input[type=checkbox]').forEach(function(c){ ckAll++; if (c.checked) ck++; }); });
+  var t = RT_ST.map(function(s, i){ return `${s} ${n[i]}`; }).join(' · ');
+  if (ckAll) t += ` ／ チェック ${ck}/${ckAll}`;
+  document.getElementById('rtSum').textContent = t;
+}
+function rtCam(){ var c = rt.cam; document.getElementById('rtWorld').style.transform = `translate(${c.x}px,${c.y}px) scale(${c.s})`; }
+function rtCamSave(){ rtStore().cam = Object.assign({}, rt.cam); rtSaveSoon(); }
+function rtFit(readable){
+  var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  rt.items.forEach(function(o){ var h = o.kind === 'frame' ? o.h : rtH(o); x0 = Math.min(x0, o.x); y0 = Math.min(y0, o.y); x1 = Math.max(x1, o.x + o.w); y1 = Math.max(y1, o.y + h); });
+  var b = document.getElementById('rtBoard'), W = b.clientWidth, H = b.clientHeight;
+  if (!isFinite(x0)){ rt.cam = { x:0, y:0, s:1 }; rtCam(); return; }
+  var s = Math.min(1.2, (W - 40) / (x1 - x0), (H - 40) / (y1 - y0)); s = Math.max(0.25, s);
+  // 開いたときは、小さくなりすぎるなら読める大きさで左上から見せる（全体はボタンで）
+  if (readable && s < 0.7){ s = Math.min(1, Math.max(0.7, (W - 24) / (RT_FW + 24))); rt.cam = { s:s, x:12 - (x0 - 6) * s, y:12 - (y0 - 6) * s }; rtCam(); rtCamSave(); return; }
+  rt.cam = { s:s, x:(W - (x1 - x0) * s) / 2 - x0 * s, y:Math.max(20 - y0 * s, (H - (y1 - y0) * s) / 2 - y0 * s) };
+  rtCam(); rtCamSave();
+}
+function rtZoom(k, cx, cy){
+  var b = document.getElementById('rtBoard'), c = rt.cam;
+  if (cx == null){ cx = b.clientWidth / 2; cy = b.clientHeight / 2; }
+  var ns = Math.min(3, Math.max(0.2, c.s * k));
+  c.x = cx - (cx - c.x) * ns / c.s; c.y = cy - (cy - c.y) * ns / c.s; c.s = ns; rtCam();
+}
+
+/* --- 編集（本文に書き戻す） --- */
+function rtStartEdit(it, target){
+  if (rt.editing) return;
+  var mode = it.kind, val = '', idx = -1;
+  if (it.kind === 'frame'){ val = it.ph.title; }
+  else if (it.kind === 'issue'){ val = [it.iss.title].concat(it.iss.facts).join('\n'); }
+  else if (it.kind === 'action'){ val = it.iss.actLine >= 0 ? it.iss.act : ''; }
+  else if (it.kind === 'list'){
+    if (target && target.dataset.edit === 'item'){ mode = 'item'; idx = +target.dataset.k; val = it.list.items[idx].text; }
+    else if (target && target.dataset.edit === 'title' && it.list.line >= 0){ mode = 'ltitle'; val = it.list.title; }
+    else return;
+  }
+  rt.editing = { it:it, mode:mode, idx:idx };
+  var host = it.kind === 'frame' ? it.el.querySelector('.rt-fh') : it.el;
+  var box = rtEl('div', 'rt-edit');
+  var ta = document.createElement('textarea'); ta.value = val; ta.rows = mode === 'issue' ? Math.max(3, val.split('\n').length + 1) : 2;
+  ta.setAttribute('aria-label', { frame:'フェーズ名', issue:'課題（1 行目）と事実（2 行目から）', action:'対策', item:'項目', ltitle:'リストの名前' }[mode]);
+  var hint = rtEl('div', 'rt-hint', mode === 'issue' ? '1 行目が課題、2 行目から事実。⌘／Ctrl＋Enter で保存' : '⌘／Ctrl＋Enter で保存');
+  var bar = rtEl('div', 'rt-eb');
+  var ok = rtEl('button', 'primary', '保存'), cancel = rtEl('button', '', '取消'), del = rtEl('button', 'danger', '削除');
+  [ok, cancel, del].forEach(function(b){ b.type = 'button'; });
+  bar.append(ok, cancel); if (mode !== 'frame' && mode !== 'ltitle') bar.append(del);
+  box.append(ta, hint, bar);
+  host.append(box); it.el.classList.add('editing');
+  ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+  function done(){ rt.editing = null; box.remove(); it.el.classList.remove('editing'); }
+  ok.onclick = function(){ var v = ta.value; done(); rtCommit(it, mode, idx, v); };
+  cancel.onclick = function(){ done(); rtRender(); };
+  del.onclick = function(){ if (!confirm(mode === 'issue' ? 'この課題（事実・対策も）を削除しますか？' : '削除しますか？')) return; done(); rtCommit(it, mode, idx, ''); };
+  ta.onkeydown = function(e){
+    if (e.isComposing) return;
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)){ e.preventDefault(); ok.onclick(); }
+    else if (e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); rt.escGuard = Date.now(); cancel.onclick(); }
+    else if (e.key === 'Enter' && mode !== 'issue'){ e.preventDefault(); ok.onclick(); }
+  };
+}
+function rtCommit(it, mode, idx, v){
+  var store = rtStore(), ph = it.ph, s0 = rt.sec.start;
+  var one = v.replace(/\s*\n\s*/g, ' ').trim();
+  if (mode === 'frame'){
+    if (!one || one === ph.title){ rtRender(); return; }
+    rtMoveKey('P|' + ph.title, 'P|' + one); rtRenameKeys('I|' + ph.title + '|', 'I|' + one + '|'); rtRenameKeys('L|' + ph.title + '|', 'L|' + one + '|');
+    rtEdit(function(part){ var br = ph.br === '<' ? ['<', '>'] : ['＜', '＞']; part[ph.line - s0] = br[0] + one + br[1]; });
+  } else if (mode === 'issue'){
+    var iss = it.iss, rows = v.split('\n').map(function(x){ return x.trim(); }).filter(Boolean);
+    var k = ph.issues.indexOf(iss), num = RT_NUM[k] || '・';
+    if (!rows.length){
+      rtEdit(function(part){
+        part.splice(iss.line - s0, iss.end - iss.line + 1);
+        // 後ろの課題の番号を詰める
+        ph.issues.slice(k + 1).forEach(function(o, n){ var li = o.line - s0 - (iss.end - iss.line + 1); part[li] = part[li].replace(/[①-⑳]/, RT_NUM[k + n]); });
+      });
+      delete store.pos[it.key]; delete store.pos[it.key + '>']; delete store.st[it.key + '>'];
+    } else {
+      var nk = 'I|' + ph.title + '|' + rows[0];
+      rtMoveKey(it.key, nk); rtMoveKey(it.key + '>', nk + '>');
+      var ind = iss.ind || '\u3000';
+      var pre = /^[ \t\u3000]*/.exec(rt.lines[iss.line])[0];
+      rtEdit(function(part){ part.splice(iss.line - s0, iss.factEnd - iss.line + 1, [pre + num + rows[0]].concat(rows.slice(1).map(function(f){ return ind + f; })).join('\n')); });
+    }
+  } else if (mode === 'action'){
+    var is2 = it.iss;
+    rtEdit(function(part){
+      if (is2.actLine >= 0){
+        if (one) part.splice(is2.actLine - s0, is2.actEnd - is2.actLine + 1, is2.actPre + one);
+        else part.splice(is2.actLine - s0, is2.actEnd - is2.actLine + 1);
+      } else if (one){ part.splice(is2.end - s0 + 1, 0, (is2.ind || '\u3000') + '→' + one); }
+    });
+    if (!one){ delete store.st[it.key]; }
+  } else if (mode === 'item'){
+    var item = it.list.items[idx];
+    var ock = 'C|' + it.list.title + '|' + item.text;
+    if (one && store.ck[ock]){ store.ck['C|' + it.list.title + '|' + one] = 1; } delete store.ck[ock];
+    rtEdit(function(part){ if (one) part[item.line - s0] = item.pre + one; else part.splice(item.line - s0, 1); });
+  } else if (mode === 'ltitle'){
+    if (!one){ rtRender(); return; }
+    rtMoveKey('L|' + ph.title + '|' + it.list.title, 'L|' + ph.title + '|' + one);
+    rtRenameKeys('C|' + it.list.title + '|', 'C|' + one + '|');
+    rtEdit(function(part){ part[it.list.line - s0] = /^[ \t\u3000]*/.exec(rt.lines[it.list.line])[0] + one; });
+  }
+  rtSaveSoon();
+  rtRender();
+}
+function rtAddIssue(ph){
+  var k = ph.issues.length, num = RT_NUM[k] || '・', title = '新しい課題';
+  var last = ph.issues[k - 1], at = last ? last.end + 1 : ph.line + 1;
+  var pre = last ? /^[ \t\u3000]*/.exec(rt.lines[last.line])[0] : '';
+  var key = 'I|' + ph.title + '|' + title;
+  var lastCard = last && rt.items.find(function(x){ return x.key === 'I|' + ph.title + '|' + last.title; });
+  var lastAct = last && rt.items.find(function(x){ return x.key === 'I|' + ph.title + '|' + last.title + '>'; });
+  var fr = rt.items.find(function(x){ return x.key === 'P|' + ph.title; });
+  var store = rtStore();
+  var nx = lastCard ? lastCard.x : fr.x + RT_PAD, ny = lastCard ? Math.max(lastCard.y + rtH(lastCard), lastAct ? lastAct.y + rtH(lastAct) : 0) + 14 : fr.y + RT_HEAD;
+  store.pos[key] = { x:nx, y:ny, w:RT_CW };
+  store.pos[key + '>'] = { x:nx + (lastAct ? lastAct.x - lastCard.x : RT_CW + RT_GAP), y:ny, w:RT_CW };
+  rt.pendingEdit = key;
+  rtEdit(function(part){ part.splice(at - rt.sec.start, 0, pre + num + title); });
+  rtRender();
+}
+function rtAddItem(ph, list){
+  var at = list.items.length ? list.items[list.items.length - 1].line + 1 : list.line + 1;
+  var pre = list.items.length ? list.items[0].pre : '・';
+  rtEdit(function(part){ part.splice(at - rt.sec.start, 0, pre + '新しい項目'); });
+  rtRender();
+  var lc = rt.items.find(function(x){ return x.kind === 'list' && x.list.title === list.title && x.ph.title === ph.title; });
+  if (lc){ var spans = lc.el.querySelectorAll('[data-edit="item"]'); if (spans.length) rtStartEdit(lc, spans[spans.length - 1]); }
+}
+
+/* --- 操作：ドラッグ（マウス・ペン・指）、背景で移動、2 本指・⌘＋ホイールで拡大縮小 --- */
+(function(){
+  var board = document.getElementById('rtBoard'), P = new Map(), drag = null, pinch = null, lastTap = { t:0, el:null };
+  board.addEventListener('pointerdown', function(e){
+    if (!rt || e.target.closest('.rt-edit,input,button,textarea')) return;
+    if (e.button > 0) return;
+    try{ board.setPointerCapture(e.pointerId); }catch(err){}
+    P.set(e.pointerId, { x:e.clientX, y:e.clientY });
+    if (P.size === 2){ drag = null; var v = Array.from(P.values()); pinch = { d:Math.hypot(v[0].x - v[1].x, v[0].y - v[1].y) }; return; }
+    var el = e.target.closest('.rt-it'), it = el && el._it;
+    if (it && it.kind === 'frame' && !e.target.closest('.rt-fh')) it = null;
+    if (e.target.closest('.rt-rs') && it){ drag = { rs:it, sx:e.clientX, w0:it.w }; return; }
+    if (it){
+      var grp = it.kind === 'frame' ? [it].concat(it.children) : [it];
+      drag = { it:it, grp:grp, sx:e.clientX, sy:e.clientY, o0:grp.map(function(q){ return [q.x, q.y]; }), moved:false, target:e.target };
+      if (it.kind !== 'frame') it.el.parentNode.append(it.el);
+    } else drag = { pan:true, sx:e.clientX, sy:e.clientY, cx:rt.cam.x, cy:rt.cam.y };
+  });
+  board.addEventListener('pointermove', function(e){
+    if (!P.has(e.pointerId)) return;
+    P.set(e.pointerId, { x:e.clientX, y:e.clientY });
+    if (pinch && P.size === 2){ var v = Array.from(P.values()), d = Math.hypot(v[0].x - v[1].x, v[0].y - v[1].y), r = board.getBoundingClientRect(); rtZoom(d / pinch.d, (v[0].x + v[1].x) / 2 - r.left, (v[0].y + v[1].y) / 2 - r.top); pinch.d = d; return; }
+    if (!drag) return;
+    if (drag.rs){ var it = drag.rs; it.w = Math.round(Math.min(640, Math.max(120, drag.w0 + (e.clientX - drag.sx) / rt.cam.s))); rtPlace(it); rtFrames(); rtLines(); return; }
+    var dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+    if (drag.pan){ rt.cam.x = drag.cx + dx; rt.cam.y = drag.cy + dy; rtCam(); return; }
+    if (!drag.moved && Math.hypot(dx, dy) < 5) return;
+    if (!drag.moved){ drag.moved = true; drag.grp.forEach(function(q){ q.el.classList.add('dragging'); }); }
+    drag.grp.forEach(function(q, i){
+      q.x = Math.round(drag.o0[i][0] + dx / rt.cam.s); q.y = Math.round(drag.o0[i][1] + dy / rt.cam.s);
+      if (q.kind === 'frame'){ q.el.style.left = q.x + 'px'; q.el.style.top = q.y + 'px'; } else rtPlace(q);
+    });
+    if (drag.it.kind !== 'frame') rtFrames();
+    rtLines();
+  });
+  function up(e){
+    P.delete(e.pointerId); if (P.size < 2) pinch = null;
+    var d = drag; drag = null; if (!d || !rt) return;
+    if (d.pan){ rtCamSave(); return; }
+    if (d.rs){ rtResolve(); rtFrames(); rtLines(); rtSaveSoon(); return; }
+    d.grp.forEach(function(q){ q.el.classList.remove('dragging'); });
+    if (d.moved){ rtFrames(); rtLines(); var st = rtStore(); rt.items.forEach(function(it){ st.pos[it.key] = it.kind === 'frame' ? { x:it.x, y:it.y } : { x:it.x, y:it.y, w:it.w }; }); rtSaveSoon(); return; }
+    // タップ：状態の切り替え／ダブルタップで編集
+    var chip = d.target.closest && d.target.closest('.rt-st');
+    if (chip) return;
+    var now = Date.now();
+    if (lastTap.el === d.it && now - lastTap.t < 350){ lastTap = { t:0, el:null }; rtStartEdit(d.it, d.target.closest('[data-edit]')); return; }
+    lastTap = { t:now, el:d.it };
+    if (d.it.kind === 'action' && d.it.el.classList.contains('empty')) rtStartEdit(d.it, null);
+  }
+  board.addEventListener('pointerup', up); board.addEventListener('pointercancel', up);
+  board.addEventListener('wheel', function(e){
+    if (!rt || e.target.closest('.rt-edit')) return;
+    e.preventDefault(); var r = board.getBoundingClientRect();
+    if (e.ctrlKey || e.metaKey) rtZoom(Math.exp(-e.deltaY * 0.01), e.clientX - r.left, e.clientY - r.top);
+    else { rt.cam.x -= e.deltaX; rt.cam.y -= e.deltaY; rtCam(); }
+    clearTimeout(rt.camT); rt.camT = setTimeout(rtCamSave, 400);
+  }, { passive:false });
+  board.addEventListener('click', function(e){
+    var chip = e.target.closest('.rt-st'); if (!chip || !rt) return;
+    var it = chip.closest('.rt-it')._it, st = rtStore(), n = ((st.st[it.key] || 0) + 1) % 4;
+    if (n) st.st[it.key] = n; else delete st.st[it.key];
+    chip.dataset.s = n; chip.textContent = RT_ST[n]; rtSaveSoon(); rtSummary(); rtResolve(); rtLines();
+  });
+})();
+document.getElementById('retroBtn').onclick = openRetro;
+document.getElementById('rtFit').onclick = function(){ rtFit(); };
+document.getElementById('rtZin').onclick = function(){ rtZoom(1.25); rtCamSave(); };
+document.getElementById('rtZout').onclick = function(){ rtZoom(0.8); rtCamSave(); };
+document.getElementById('rtTidy').onclick = function(){
+  if (!confirm('カードの位置と幅を自動で並べ直しますか？（状態やチェックはそのまま）')) return;
+  var st = rtStore(); st.pos = {}; rtRender(); rtAutoLayout(true); rtResolve(); rtFrames(); rtLines(); rtFit();
+};
+document.getElementById('rtMemo').onclick = function(){ if (!rt) return; var line = rt.sec.start; document.getElementById('retroDlg').close(); jumpToTask({ memo:rt.memo, line:line }); };
+document.getElementById('retroDlg').addEventListener('cancel', function(e){ if (rt && (rt.editing || Date.now() - (rt.escGuard || 0) < 300)) e.preventDefault(); });
+document.getElementById('retroDlg').addEventListener('close', function(){ if (rt){ rtCamSave(); } rt = null; document.getElementById('rtWorld').querySelectorAll('.rt-it').forEach(function(x){ x.remove(); }); });
+window.addEventListener('resize', function(){ if (rt && document.getElementById('retroDlg').open){ rtFrames(); rtLines(); } });
 
 /* ---------- キャンバス一覧：全メモの手書きボードを集めて、見出し別・更新順にサムネイルで表示 ---------- */
 var inkState = { view:'group', q:'' };
