@@ -528,12 +528,25 @@ html{touch-action:manipulation}
   input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{font-size:16px !important}
 }
 
-/* ホーム画面のアプリ（iPhone・iPad）：ステータス表示（時刻・電池）の下まで紺色を敷き、上の薄い帯を無くす。
-   apple-mobile-web-app-status-bar-style=black-translucent で、ページがステータス表示の下まで広がる。
+/* ホーム画面のアプリ（iPhone・iPad）：ステータス表示（時刻・電池）を紺色にする。
+   iOS 26 からは、ページをステータス表示の下まで広げる（status-bar-style=black-translucent）と、上端に灰色のぼかしが必ず重なる。
+   そのため default にし、上端に紺色の固定の帯（#topedge）を置く。iOS はこの帯の背景色でステータス表示を塗る。
+   帯は 10px より高い・幅いっぱい・不透明・本物の要素（疑似要素や backdrop-filter は不可）であること。
+   #app::before と env() の余白は、default では高さ0になる（以前に追加したアイコンのために残す）。
    ヘッダーをしまっている間も、その部分は紺色のままにして、白い文字を読めるようにする */
 #app::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:var(--cloth);z-index:35;pointer-events:none}
 .main{transition:padding-top .25s ease}
 #app.collapsed .main{padding-top:env(safe-area-inset-top)}
+#topedge{display:none}
+@supports (-webkit-touch-callout:none){
+  @media (display-mode:standalone){
+    #topedge{display:block;position:fixed;top:0;left:0;right:0;height:max(12px,env(safe-area-inset-top));background-color:var(--cloth);z-index:60}
+    .top{padding-top:calc(12px + env(safe-area-inset-top))}
+    #app.collapsed .main{padding-top:max(12px,env(safe-area-inset-top))}
+  }
+}
+/* ログイン画面の間は、下地も紺色にする（起動直後に画面の高さが足りず、下に白い帯が出るのを防ぐ） */
+html:has(#gate:not([hidden])),html:has(#gate:not([hidden])) body{background:var(--cloth)}
 
 /* ToDo：会議ごとのアコーディオン */
 .nblock.acc{padding:6px 18px}
