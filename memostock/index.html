@@ -404,6 +404,34 @@ main{display:flex;flex-direction:column;min-height:0;background:var(--panel)}
 .rt-eb{display:flex;gap:6px}
 .rt-eb button{padding:3px 10px;font-size:12px}
 @media (max-width:720px){#retroBtn .lb{display:none}#retroDlg .rt-bar h2{max-width:60vw}#retroDlg .rt-bar .lb2{display:none}}
+/* ポジショニングマップ（＜マップ＞・横：・縦：・「・名前 (x, y)」を、動かせるカードで見る） */
+#mapBtn{display:inline-flex;align-items:center;gap:5px;padding:5px 10px}
+#mapBtn svg{width:17px;height:17px}
+#mapBtn[hidden]{display:none}
+#mapDlg{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;padding:0;border:0;border-radius:0}
+#mapDlg form{display:grid;grid-template-rows:auto minmax(0,1fr);height:100%;max-height:100%;gap:0}
+#mapDlg .rt-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:8px 12px;padding-top:calc(8px + env(safe-area-inset-top,0px));border-bottom:1px solid var(--line);background:var(--panel)}
+#mapDlg .rt-bar h2{margin:0;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:40vw}
+#mapDlg .rt-bar button{padding:4px 10px;font-size:13px}
+#pmSum{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;flex:1;min-width:120px}
+#pmBoard{position:relative;overflow:hidden;touch-action:none;cursor:grab;background-color:var(--paper);background-image:radial-gradient(color-mix(in srgb,var(--muted) 35%,transparent) 1px,transparent 1.2px);background-size:24px 24px;user-select:none;-webkit-user-select:none}
+#pmWorld{position:absolute;left:0;top:0;transform-origin:0 0}
+#pmAxes{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;pointer-events:none}
+#pmAxes path{fill:none;stroke:var(--muted);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#pmAxes rect{fill:color-mix(in srgb,var(--panel) 60%,transparent);stroke:var(--line)}
+.pm-ax{position:absolute;padding:4px 10px;font-size:14px;font-weight:700;white-space:nowrap;border-color:transparent;background:none;z-index:1}
+.pm-ax.none{color:var(--muted);font-weight:normal;border:1px dashed var(--line)}
+.pm-tray{position:absolute;font-size:12px;color:var(--muted);transform:translate(-50%,-50%);white-space:nowrap}
+.pm-it{position:absolute;z-index:3;transform:translate(-50%,-50%);width:max-content;max-width:220px;min-width:56px;padding:8px 16px;font-size:14px;line-height:1.45;text-align:center;overflow-wrap:anywhere;border-radius:20px;background:var(--panel);border:1.5px solid var(--accent);box-shadow:0 1px 3px rgba(0,0,0,.12);cursor:grab;touch-action:none}
+.pm-it.new{border-style:dashed;border-color:var(--muted);color:var(--muted)}
+.pm-it:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.pm-it.dragging{box-shadow:0 8px 24px rgba(0,0,0,.24);cursor:grabbing}
+#pmEdit{position:absolute;z-index:10;width:min(280px,calc(100% - 16px));padding:10px;display:grid;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.22)}
+#pmEdit[hidden]{display:none}
+#pmEdit input{font-size:16px}
+#pmEdit div{display:flex;gap:6px}
+#pmEdit button{padding:4px 12px;font-size:13px}
+@media (max-width:720px){#mapBtn .lb{display:none}#mapDlg .rt-bar h2{max-width:60vw}.pm-it{max-width:130px;padding:7px 12px;font-size:13px}.pm-ax{font-size:13px;padding:4px 6px}}
 #linkBtn{display:inline-flex;align-items:center;gap:5px;padding:5px 10px}
 #linkBtn svg{width:17px;height:17px}
 #linkBtn .n{font-size:12px;font-variant-numeric:tabular-nums;color:var(--accent);font-weight:600}
@@ -977,6 +1005,7 @@ body.kb #panes .host .cm-content{padding-top:6px;padding-bottom:30vh}
     <button id="linkBtn" title="リンクを一覧（メモの URL を集めて表示）" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><span class="lb">リンク</span><span class="n" id="linkCnt"></span></button>
     <button id="inkListBtn" title="キャンバスを一覧（メモの手書きボードを集めて表示）" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 15c1.5-3 3-4.5 4-3.5s-1 3 .5 3.5 2.5-3 5-4.5"/></svg><span class="lb">キャンバス</span><span class="n" id="inkCnt"></span></button>
     <button id="retroBtn" hidden title="このメモの振り返り（＜フェーズ＞・①課題・→対策）をボードで見る" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="7" height="6" rx="1.5"/><rect x="14" y="4" width="7" height="6" rx="1.5"/><rect x="3" y="14" width="7" height="6" rx="1.5"/><path d="M10 7h4M6.5 10v4"/></svg><span class="lb">振り返り</span></button>
+    <button id="mapBtn" hidden title="このメモの＜マップ＞を、カードを動かせる図で見る" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M3 12h18"/><circle cx="17" cy="7" r="2"/><circle cx="7" cy="8" r="2"/><circle cx="16.5" cy="17" r="2"/></svg><span class="lb">マップ</span></button>
     <button id="taskBtn" title="タスクを一覧（メモの - [ ] を集めて表示）" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4" width="6" height="6" rx="1.5"/><path d="m4.8 16.2 1.6 1.6 2.8-3"/><path d="M13 7h7.5M13 16.5h7.5"/></svg><span class="lb">タスク</span><span class="n" id="taskCnt"></span></button>
     <button id="newBtn" class="primary">新規メモ</button>
     <button id="syncBtn" title="今すぐ同期（⌘S / Ctrl+S）">同期</button>
@@ -1020,6 +1049,7 @@ body.kb #panes .host .cm-content{padding-top:6px;padding-bottom:30vh}
         <button class="ib" id="checkBtn" title="チェックボックスを挿入（行頭に - [ ] を付ける）" aria-label="チェックボックスを挿入"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="m7.5 12 3 3 6-6"/></svg></button>
         <button class="ib" id="inkboardBtn" title="手書きボードを挿入" aria-label="手書きボードを挿入" aria-haspopup="menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 15c1.5-3 3-4.5 4-3.5s-1 3 .5 3.5 2.5-3 5-4.5"/></svg></button>
         <button class="ib" id="mindmapBtn" title="マインドマップを挿入" aria-label="マインドマップを挿入"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="8.5" y="9.5" width="7" height="5" rx="1.5"/><circle cx="4" cy="5" r="1.8"/><circle cx="20" cy="5" r="1.8"/><circle cx="4" cy="19" r="1.8"/><circle cx="20" cy="19" r="1.8"/><path d="M8.5 11 5.5 6.3M15.5 11l3-4.7M8.5 13l-3 4.7M15.5 13l3 4.7"/></svg></button>
+        <button class="ib" id="mapInsBtn" title="ポジショニングマップを挿入" aria-label="ポジショニングマップを挿入"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M3 12h18"/><circle cx="17" cy="7" r="2"/><circle cx="7" cy="8" r="2"/><circle cx="16.5" cy="17" r="2"/></svg></button>
         <button class="ib" id="imageBtn" title="画像を挿入（コピーした画像は ⌘V で貼り付け）" aria-label="画像を挿入"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m4 18 5.5-5 4 3.5 2.5-2 4.5 3.5"/></svg></button>
         <input type="file" id="imageFile" accept="image/*" hidden>
         <button class="ib" id="attachBtn" title="ファイルを添付（ドラッグ＆ドロップでも添付できます）" aria-label="ファイルを添付（ドラッグ＆ドロップでも添付できます）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m20 11.5-8.1 8.1a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8"/></svg></button>
@@ -1108,6 +1138,8 @@ body.kb #panes .host .cm-content{padding-top:6px;padding-bottom:30vh}
       <tr><th>マインドマップ：子の枝／同じ階層の枝を追加</th><td>Tab ／ Enter</td></tr>
       <tr><th>マインドマップ：枝を削除</th><td>Delete</td></tr>
       <tr><th>マインドマップ：拡大縮小／マップから出る</th><td>⌘＋ホイール ／ Esc</td></tr>
+      <tr><th>ポジショニングマップ：カードを動かす／細かく動かす</th><td>↑ ↓ ← → ／ ⇧＋矢印</td></tr>
+      <tr><th>ポジショニングマップ：名前を編集／削除</th><td>Enter ／ Delete</td></tr>
       <tr><th>手書きボード：全画面で開く</th><td>ボードをクリック（タップ）</td></tr>
       <tr><th>手書きボード：ペン／マーカー／消しゴム／選択／図形／文字</th><td>P ／ M ／ E ／ V ／ S ／ T</td></tr>
       <tr><th>手書きボード：参照表示の範囲／移動ツール／グリッド吸着</th><td>R ／ H ／ G</td></tr>
@@ -1190,6 +1222,25 @@ body.kb #panes .host .cm-content{padding-top:6px;padding-bottom:30vh}
       <button value="close" class="ib" title="閉じる（Esc）" aria-label="閉じる"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     </div>
     <div id="rtBoard" aria-label="振り返りボード。カードはドラッグで移動、ダブルクリック（ダブルタップ）で編集"><div id="rtWorld"><svg id="rtLines" aria-hidden="true"></svg></div></div>
+  </form>
+</dialog>
+<dialog id="mapDlg" aria-labelledby="pmTitle">
+  <form method="dialog">
+    <div class="rt-bar">
+      <h2 id="pmTitle">マップ</h2>
+      <span id="pmSum"></span>
+      <button type="button" id="pmAdd" class="primary" title="アイテムを追加（何もない所のダブルクリックでも）">＋ 追加</button>
+      <button type="button" id="pmUndo" title="ひとつ戻す（⌘Z / Ctrl+Z）">戻す</button>
+      <button type="button" id="pmFit" title="全体が入るように表示">全体</button>
+      <button type="button" id="pmZout" aria-label="縮小" title="縮小（⌘＋ホイール・ピンチでも）">－</button>
+      <button type="button" id="pmZin" aria-label="拡大" title="拡大">＋</button>
+      <button type="button" id="pmMemo" title="メモのマップの場所へ">メモへ</button>
+      <button value="close" class="ib" title="閉じる（Esc）" aria-label="閉じる"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div id="pmBoard" aria-label="ポジショニングマップ。カードはドラッグか矢印キーで移動、ダブルクリック（ダブルタップ）かEnterで編集">
+      <div id="pmWorld"><svg id="pmAxes" aria-hidden="true"></svg></div>
+      <div id="pmEdit" hidden><input type="text" autocomplete="off"><div><button type="button" class="primary" data-a="ok">保存</button><button type="button" data-a="no">取消</button><button type="button" class="danger" data-a="del">削除</button></div></div>
+    </div>
   </form>
 </dialog>
 <dialog id="taskDlg" class="wide" aria-labelledby="taskTitle">
@@ -4103,6 +4154,7 @@ $('#mindmapBtn').onclick = () => { const v = curView(); if (v) insertMindmap(v);
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !menu.hidden){ e.preventDefault(); closeMenu(); } }, true);
 }
 $('#tableBtn').onclick = () => { const v = curView(); if (v) insertTable(v); };
+$('#mapInsBtn').onclick = () => { const v = curView(); if (v) insertMap(v); };
 $('#checkBtn').onclick = () => { const v = curView(); if (v){ insertCheckbox(v); v.focus(); } };
 $('#indentBtn').onclick = () => { const v = curView(); if (!v) return; if (activeTable()) indentCmd(v, 1); else { indentCmd(v, 1); v.focus(); } };
 $('#outdentBtn').onclick = () => { const v = curView(); if (!v) return; if (activeTable()) indentCmd(v, -1); else { indentCmd(v, -1); v.focus(); } };
@@ -4245,7 +4297,7 @@ $('#favFilter').onclick = () => { favOnly = !favOnly; renderList(); };
 
 function renderList(){
   if (renamingId && document.activeElement?.classList.contains('rename')) return;  // 名前の入力中は描き直さない
-  updateTaskBtn(); updateLinkBtn(); updateInkListBtn(); updateRetroBtn(); updateKeyTitles();
+  updateTaskBtn(); updateLinkBtn(); updateInkListBtn(); updateRetroBtn(); updateMapBtn(); updateKeyTitles();
   renderTagCloud(); renderFilters(); renderFolders();
   const q = parseQuery($('#q').value);
   const key = JSON.stringify(q.words);
@@ -5871,7 +5923,7 @@ function addTask(g, text){
   if (inp) inp.focus();
 }
 function jumpToTask(t){
-  document.getElementById('taskDlg').close(); document.getElementById('linkDlg').close(); document.getElementById('inkListDlg').close(); document.getElementById('retroDlg').close();
+  document.getElementById('taskDlg').close(); document.getElementById('linkDlg').close(); document.getElementById('inkListDlg').close(); document.getElementById('retroDlg').close(); document.getElementById('mapDlg').close();
   openMemo(t.memo.id);
   var v = curView(); if (!v) return;
   var n = Math.min(t.line + 1, v.state.doc.lines), ln = v.state.doc.line(n);
@@ -6198,9 +6250,12 @@ function rtSections(body){
   for (var i = 0; i < lines.length; i++){
     var h = rtHeadRe.exec(lines[i]); if (h){ head = h[1].trim(); continue; }
     if (!rtPhaseRe.test(lines[i])) continue;
-    var j = i + 1; while (j < lines.length && !rtHeadRe.test(lines[j])) j++;
+    if (pmTitleRe.test(lines[i])){ i = pmEnd(lines, i); continue; }   // ＜マップ＞ はフェーズではない
+    var j = i + 1; while (j < lines.length && !rtHeadRe.test(lines[j]) && !pmTitleRe.test(lines[j])) j++;
     var end = j - 1; while (end > i && !lines[end].trim()) end--;
-    out.push({ name: head || '振り返り', start:i, end:end });
+    var nm = head || '振り返り', nn = nm, dup = 2;
+    while (out.some(function(o){ return o.name === nn; })) nn = nm + '（' + (dup++) + '）';
+    out.push({ name: nn, start:i, end:end });
     i = j - 1;
   }
   return out;
@@ -6637,6 +6692,278 @@ document.getElementById('rtMemo').onclick = function(){ if (!rt) return; var lin
 document.getElementById('retroDlg').addEventListener('cancel', function(e){ if (rt && (rt.editing || Date.now() - (rt.escGuard || 0) < 300)) e.preventDefault(); });
 document.getElementById('retroDlg').addEventListener('close', function(){ if (rt){ rtCamSave(); } rt = null; document.getElementById('rtWorld').querySelectorAll('.rt-it').forEach(function(x){ x.remove(); }); });
 window.addEventListener('resize', function(){ if (rt && document.getElementById('retroDlg').open){ rtFrames(); rtLines(); } });
+
+/* ---------- ポジショニングマップ：＜マップ＞・横：左－右・縦：下－上・「・名前 (x, y)」 の書き方を、カードを自由に動かせる図で見る ---------- */
+// 座標は中心が (0, 0)、軸の端が ±10。端の外にも置ける。動かすと本文の数字が書き変わる
+var pmTitleRe = /^[ \t\u3000]*[＜<][ \t\u3000]*(?:ポジショニング)?マップ(?:[ \t\u3000]*[:：\u3000 ][ \t\u3000]*([^＜<＞>]*))?[＞>][ \t\u3000]*$/;
+var pmAxisRe = /^[ \t\u3000]*(横|縦)[ \t\u3000]*[:：][ \t\u3000]*(.*)$/;
+var pmItemRe = /^([ \t\u3000]*(?:[・･][ \t\u3000]*|[-*][ \t\u3000]+(?:\[[ xX]\][ \t\u3000]+)?))(\S.*)$/;
+var pmPosRe = /^(.*?)[ \t\u3000]*[(（][ \t\u3000]*([-+−－＋]?[\d０-９]+(?:[.．][\d０-９]+)?)[ \t\u3000]*[,，、][ \t\u3000]*([-+−－＋]?[\d０-９]+(?:[.．][\d０-９]+)?)[ \t\u3000]*[)）][ \t\u3000]*$/;
+var PM_UX = 44, PM_UY = 30, PM_R = 10;   // 1 目盛りの幅と高さ（px）は pmUnits で画面に合わせる
+var pm = null;   // { memo, idx, sec, items[], cam, depth0, edit }
+
+// 範囲の終わりの行：最初のアイテムより後は、アイテムでない行（空行も）で終わる
+function pmEnd(lines, i){
+  var end = i, seen = false;
+  for (var k = i + 1; k < lines.length; k++){
+    var L = lines[k];
+    if (pmItemRe.test(L)){ seen = true; end = k; }
+    else if (seen) break;
+    else if (pmAxisRe.test(L)) end = k;
+    else if (L.trim()) break;
+  }
+  return end;
+}
+function pmSections(body){
+  var lines = body.split('\n'), out = [];
+  for (var i = 0; i < lines.length; i++){
+    var m = pmTitleRe.exec(lines[i]); if (!m) continue;
+    var sec = { title:(m[1] || '').trim() || 'マップ', start:i, end:pmEnd(lines, i), ax:{}, items:[] }, cnt = {};
+    for (var k = i + 1; k <= sec.end; k++){
+      var a = pmAxisRe.exec(lines[k]), t = pmItemRe.exec(lines[k]);
+      if (a){
+        var h = /^(.*?)(?:[ \t\u3000]*[－−–—〜～⇔↔][ \t\u3000]*|[ \t\u3000]+-[ \t\u3000]+)(.*)$/.exec(a[2]);
+        sec.ax[a[1]] = { line:k, lo:(h ? h[1] : a[2]).trim(), hi:(h ? h[2] : '').trim() };
+      } else if (t){
+        var p = pmPosRe.exec(t[2]), name = (p ? p[1] : t[2]).trim();
+        cnt[name] = (cnt[name] || 0) + 1;
+        sec.items.push({ line:k, pre:t[1], name:name, key:name + '#' + cnt[name], x:p ? pmNum(p[2]) : null, y:p ? pmNum(p[3]) : null });
+      }
+    }
+    out.push(sec); i = sec.end;
+  }
+  return out;
+}
+function pmNum(s){ return +s.normalize('NFKC').replace('\u2212', '-'); }
+function pmRound(n){ return Math.round(n * 10) / 10 || 0; }
+function pmLine(it){ return it.pre + it.name + (it.x == null ? '' : ` (${pmRound(it.x)}, ${pmRound(it.y)})`); }
+
+function updateMapBtn(){
+  var b = document.getElementById('mapBtn'), m = find(curId());
+  b.hidden = !(m && /[＜<]/.test(m.body) && pmSections(m.body).length);
+}
+function insertMap(v){
+  var st = v.state, line = st.doc.lineAt(st.selection.main.head), blank = !line.text.trim();
+  var next = line.number < st.doc.lines ? st.doc.line(line.number + 1).text : '';
+  var rows = ['＜マップ＞', '横：手間がかかる－すぐできる', '縦：効果が小さい－効果が大きい', '・アイテム1 (4, 5)', '・アイテム2 (-4, 3)'];
+  var from = blank ? line.from : line.to;
+  v.dispatch({ changes:{ from:from, to:line.to, insert:(blank ? '' : '\n') + rows.join('\n') + (next.trim() ? '\n' : '') }, selection:{ anchor:from + (blank ? 0 : 1) } });
+  openMap();
+}
+function openMap(){
+  var m = find(curId()); if (!m) return;
+  var secs = pmSections(m.body); if (!secs.length) return;
+  var v = curView(), idx = 0;
+  if (v){ var ln = v.state.doc.lineAt(v.state.selection.main.head).number - 1; secs.forEach(function(s, i){ if (s.start <= ln) idx = i; }); }
+  pm = { memo:m, idx:idx, cam:null, depth0:v ? undoDepth(v.state) : 0 };
+  document.getElementById('mapDlg').showModal();
+  pmUnits(); pmRender(); pmFit();
+}
+// 図そのものを画面に合わせた大きさにする（縮小で合わせるとスマホで文字が読めなくなるため）
+function pmUnits(){
+  var b = document.getElementById('pmBoard');
+  PM_UX = Math.max(15, Math.min(60, (b.clientWidth - 24) / 20)); PM_UY = Math.max(15, Math.min(40, (b.clientHeight - 210) / 20));
+}
+function pmReload(){ pm.sec = pmSections(pm.memo.body)[pm.idx]; return !!pm.sec; }
+function pmView(){ var p = panes.find(function(q){ return q.view && q.active === pm.memo.id; }); return p && p.view; }
+function pmXY(el, x, y){ el.style.left = x * PM_UX + 'px'; el.style.top = -y * PM_UY + 'px'; }
+function pmRender(focusKey){
+  if (!pmReload()){ document.getElementById('mapDlg').close(); return; }
+  var world = document.getElementById('pmWorld'), sec = pm.sec, X = PM_R * PM_UX, Y = PM_R * PM_UY;
+  world.querySelectorAll('.pm-it,.pm-ax,.pm-tray').forEach(function(e){ e.remove(); });
+  document.getElementById('pmTitle').textContent = sec.title;
+  document.getElementById('pmAxes').innerHTML = `<rect x="${-X}" y="${-Y}" width="${X * 2}" height="${Y * 2}" rx="12"/><path d="M${-X} 0H${X}M${X - 9} -6L${X} 0L${X - 9} 6M0 ${Y}V${-Y}M-6 ${-Y + 9}L0 ${-Y}L6 ${-Y + 9}"/>`;
+  [['横', 'lo', '左'], ['横', 'hi', '右'], ['縦', 'lo', '下'], ['縦', 'hi', '上']].forEach(function(a){
+    var t = sec.ax[a[0]] && sec.ax[a[0]][a[1]], b = rtEl('button', 'pm-ax' + (t ? '' : ' none'), t || '＋ ' + a[2] + 'の名前');
+    b.type = 'button'; b.title = '押して軸の名前を編集';
+    if (a[0] === '横'){ b.style.top = '6px'; b.style[a[1] === 'lo' ? 'left' : 'right'] = (a[1] === 'lo' ? -X : -X) + 'px'; }
+    else { b.style.left = '0'; b.style.top = (a[1] === 'lo' ? Y + 24 : -Y - 24) + 'px'; b.style.transform = 'translate(-50%,-50%)'; }
+    b.onclick = function(){ pmEdit({ axis:a[0], side:a[1], label:a[2] + 'の軸の名前', val:t || '' }, b); };
+    world.append(b);
+  });
+  var n = 0, cols = X < 360 ? 3 : 5;
+  sec.items.forEach(function(it){
+    var el = rtEl('div', 'pm-it', it.name || '（無題）'); it.el = el; el._it = it;
+    el.tabIndex = 0; el.setAttribute('role', 'button');
+    it.vx = it.x; it.vy = it.y;
+    if (it.x == null){ el.classList.add('new'); it.vx = -PM_R + (n % cols + 0.5) * PM_R * 2 / cols; it.vy = -PM_R - (94 + Math.floor(n / cols) * 46) / PM_UY; n++; }
+    pmPlace(it); world.append(el);
+  });
+  if (n){ var tr = rtEl('div', 'pm-tray', 'まだ置いていないアイテム（図の中へ動かしてください）'); pmXY(tr, 0, -PM_R - 58 / PM_UY); world.append(tr); }
+  pmSummary();
+  if (focusKey){ var f = sec.items.find(function(x){ return x.key === focusKey; }); if (f) f.el.focus({ preventScroll:true }); }
+}
+function pmPlace(it){
+  pmXY(it.el, it.vx, it.vy);
+  it.el.setAttribute('aria-label', (it.name || '無題') + (it.x == null ? '、まだ置いていません' : `、横 ${pmRound(it.vx)}、縦 ${pmRound(it.vy)}`));
+}
+function pmSummary(it){
+  var v = pmView(), n = pm.sec.items.filter(function(x){ return x.x == null; }).length;
+  document.getElementById('pmSum').textContent = it ? `${it.name} (${pmRound(it.vx)}, ${pmRound(it.vy)})` : `アイテム ${pm.sec.items.length}` + (n ? ` ・ 未配置 ${n}` : '');
+  document.getElementById('pmUndo').disabled = !(v && undoDepth(v.state) > pm.depth0);
+}
+// 本文を書き換える：いまの本文を読み直し、f(sec) が返す [行, 消す行数, 入れる行] を 1 回で書き戻す
+function pmWrite(f){
+  if (!pmReload()) return;
+  var c = f(pm.sec);
+  if (c) spliceMemo(pm.memo, c[0], c[1], c[2]);
+}
+function pmMove(it, x, y){
+  x = pmRound(x); y = pmRound(y);
+  pmWrite(function(sec){
+    var t = sec.items.find(function(q){ return q.key === it.key; }); if (!t || (t.x === x && t.y === y)) return null;
+    t.x = x; t.y = y; return [t.line, 1, [pmLine(t)]];
+  });
+}
+function pmDelete(it){
+  if (!confirm(`「${it.name}」を削除しますか？`)) return;
+  pmWrite(function(sec){ var t = sec.items.find(function(q){ return q.key === it.key; }); return t && [t.line, 1, []]; });
+  pmRender();
+}
+function pmUndo(){
+  var v = pmView(); if (!v || undoDepth(v.state) <= pm.depth0) return;
+  undo(v); pmRender();
+}
+
+/* --- 名前の編集：{ it } アイテム ／ { at:[x, y] } 追加 ／ { axis, side } 軸 --- */
+function pmEdit(o, anchor){
+  var box = document.getElementById('pmEdit'), inp = box.querySelector('input'), board = document.getElementById('pmBoard'), r = board.getBoundingClientRect();
+  pm.edit = o; inp.value = o.val || ''; inp.setAttribute('aria-label', o.label); inp.placeholder = o.label;
+  box.querySelector('[data-a="del"]').hidden = !o.it;
+  box.hidden = false;
+  var a = anchor ? anchor.getBoundingClientRect() : { left:r.left + pm.cam.x + o.at[0] * PM_UX * pm.cam.s, bottom:r.top + pm.cam.y - o.at[1] * PM_UY * pm.cam.s, width:0 };
+  box.style.left = Math.max(8, Math.min(r.width - box.offsetWidth - 8, a.left - r.left + a.width / 2 - box.offsetWidth / 2)) + 'px';
+  box.style.top = Math.max(8, Math.min(r.height - box.offsetHeight - 8, a.bottom - r.top + 8)) + 'px';
+  inp.focus(); inp.select();
+}
+function pmEditEnd(act){
+  var o = pm && pm.edit; if (!o) return;
+  var box = document.getElementById('pmEdit'), v = box.querySelector('input').value.trim(), key = o.it && o.it.key;
+  pm.edit = null; box.hidden = true;
+  if (act === 'del'){ pmDelete(o.it); return; }
+  if (act === 'ok'){
+    if (o.axis) pmWrite(function(sec){
+      var a = sec.ax[o.axis], n = { lo:a ? a.lo : '', hi:a ? a.hi : '' }; n[o.side] = v;
+      return [a ? a.line : sec.start + 1, a ? 1 : 0, [`${o.axis}：${n.lo}－${n.hi}`]];
+    });
+    else if (o.it && v) pmWrite(function(sec){ var t = sec.items.find(function(q){ return q.key === key; }); if (!t) return null; t.name = v; return [t.line, 1, [pmLine(t)]]; });
+    else if (o.at && v) pmWrite(function(sec){
+      var last = sec.items[sec.items.length - 1];
+      return [sec.end + 1, 0, [pmLine({ pre:last ? last.pre.replace(/\[[xX]\]/, '[ ]') : '・', name:v, x:o.at[0], y:o.at[1] })]];
+    });
+  }
+  pmRender();
+  var f = o.it ? pm && pm.sec.items.find(function(q){ return q.line === o.it.line; }) : o.at && act === 'ok' && v && pm.sec.items[pm.sec.items.length - 1];
+  if (f) f.el.focus({ preventScroll:true });
+}
+
+/* --- 表示：全体・拡大縮小 --- */
+function pmCam(){ var c = pm.cam; document.getElementById('pmWorld').style.transform = `translate(${c.x}px,${c.y}px) scale(${c.s})`; }
+function pmFit(){
+  var b = document.getElementById('pmBoard'), x0 = -PM_R * PM_UX, x1 = -x0, y0 = -PM_R * PM_UY - 44, y1 = -y0;
+  pm.sec.items.forEach(function(it){
+    var w = it.el.offsetWidth / 2, h = it.el.offsetHeight / 2, x = it.vx * PM_UX, y = -it.vy * PM_UY;
+    x0 = Math.min(x0, x - w); x1 = Math.max(x1, x + w); y0 = Math.min(y0, y - h); y1 = Math.max(y1, y + h);
+  });
+  var s = Math.max(0.2, Math.min(1.6, (b.clientWidth - 24) / (x1 - x0), (b.clientHeight - 24) / (y1 - y0)));
+  pm.cam = { s:s, x:b.clientWidth / 2 - (x0 + x1) / 2 * s, y:b.clientHeight / 2 - (y0 + y1) / 2 * s }; pmCam();
+}
+function pmZoom(k, cx, cy){
+  var b = document.getElementById('pmBoard'), c = pm.cam;
+  if (cx == null){ cx = b.clientWidth / 2; cy = b.clientHeight / 2; }
+  var ns = Math.min(3, Math.max(0.2, c.s * k));
+  c.x = cx - (cx - c.x) * ns / c.s; c.y = cy - (cy - c.y) * ns / c.s; c.s = ns; pmCam();
+}
+function pmAt(cx, cy){
+  var r = document.getElementById('pmBoard').getBoundingClientRect(), c = pm.cam;
+  return [pmRound((cx - r.left - c.x) / c.s / PM_UX), pmRound(-(cy - r.top - c.y) / c.s / PM_UY)];
+}
+
+/* --- 操作：カードのドラッグ（マウス・ペン・指）、背景で移動、2 本指・⌘＋ホイールで拡大縮小、矢印キー --- */
+(function(){
+  var board = document.getElementById('pmBoard'), dlg = document.getElementById('mapDlg'), P = new Map(), drag = null, pinch = null, lastTap = { t:0 };
+  function drop(){   // 動かすのをやめて元の位置へ
+    if (drag && drag.it){ drag.it.vx = drag.x0; drag.it.vy = drag.y0; pmPlace(drag.it); drag.it.el.classList.remove('dragging'); pmSummary(); }
+    drag = null;
+  }
+  board.addEventListener('pointerdown', function(e){
+    if (!pm || e.button > 0 || e.target.closest('#pmEdit')) return;
+    if (pm.edit) pmEditEnd('ok');   // 編集中にほかを押したら保存
+    if (!pm || e.target.closest('.pm-ax')) return;
+    try{ board.setPointerCapture(e.pointerId); }catch(err){}
+    P.set(e.pointerId, { x:e.clientX, y:e.clientY });
+    if (P.size === 2){ drop(); var v = Array.from(P.values()); pinch = { d:Math.hypot(v[0].x - v[1].x, v[0].y - v[1].y) || 1 }; return; }
+    if (P.size > 2) return;
+    var el = e.target.closest('.pm-it'), it = el && el.isConnected && el._it;
+    if (it){ drag = { it:it, sx:e.clientX, sy:e.clientY, x0:it.vx, y0:it.vy }; pm.sec.items.forEach(function(q){ q.el.style.zIndex = q === it ? 4 : ''; }); }
+    else drag = { pan:true, sx:e.clientX, sy:e.clientY, cx:pm.cam.x, cy:pm.cam.y };
+  });
+  board.addEventListener('pointermove', function(e){
+    if (!pm || !P.has(e.pointerId)) return;
+    P.set(e.pointerId, { x:e.clientX, y:e.clientY });
+    if (pinch && P.size === 2){ var v = Array.from(P.values()), d = Math.hypot(v[0].x - v[1].x, v[0].y - v[1].y) || 1, r = board.getBoundingClientRect(); pmZoom(d / pinch.d, (v[0].x + v[1].x) / 2 - r.left, (v[0].y + v[1].y) / 2 - r.top); pinch.d = d; return; }
+    if (!drag) return;
+    var dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+    if (!drag.moved && Math.hypot(dx, dy) < 5) return;
+    drag.moved = true;
+    if (drag.pan){ pm.cam.x = drag.cx + dx; pm.cam.y = drag.cy + dy; pmCam(); return; }
+    var it = drag.it; it.el.classList.add('dragging');
+    it.vx = drag.x0 + dx / pm.cam.s / PM_UX; it.vy = drag.y0 - dy / pm.cam.s / PM_UY;
+    pmPlace(it); pmSummary(it);
+  });
+  function up(e){
+    if (!P.delete(e.pointerId)) return;
+    if (P.size < 2) pinch = null;
+    if (!pm){ drag = null; return; }
+    if (e.type === 'pointercancel'){ drop(); return; }
+    var d = drag; drag = null; if (!d) return;
+    if (d.moved){ lastTap = { t:0 }; if (d.it){ pmMove(d.it, d.it.vx, d.it.vy); pmRender(d.it.key); } return; }
+    var now = Date.now(), k = d.it ? d.it.key : '';
+    if (lastTap.k === k && now - lastTap.t < 350 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 24){
+      lastTap = { t:0 }; e.preventDefault();
+      if (d.it) pmEditItem(d.it); else pmEdit({ at:pmAt(e.clientX, e.clientY), label:'新しいアイテムの名前' });
+      return;
+    }
+    lastTap = { t:now, k:k, x:e.clientX, y:e.clientY };
+    if (d.it) d.it.el.focus({ preventScroll:true });
+  }
+  board.addEventListener('pointerup', up); board.addEventListener('pointercancel', up);
+  board.addEventListener('mousedown', function(e){ if (!e.target.closest('#pmEdit,button')) e.preventDefault(); });   // 編集欄に移したフォーカスを奪わせない
+  board.addEventListener('wheel', function(e){
+    if (!pm || e.target.closest('#pmEdit')) return;
+    e.preventDefault(); var r = board.getBoundingClientRect();
+    if (e.ctrlKey || e.metaKey) pmZoom(Math.exp(-e.deltaY * 0.01), e.clientX - r.left, e.clientY - r.top);
+    else { pm.cam.x -= e.deltaX; pm.cam.y -= e.deltaY; pmCam(); }
+  }, { passive:false });
+  function pmEditItem(it){ pmEdit({ it:it, val:it.name, label:'アイテムの名前' }, it.el); }
+
+  var box = document.getElementById('pmEdit');
+  box.addEventListener('click', function(e){ var b = e.target.closest('button'); if (b) pmEditEnd(b.dataset.a); });
+  dlg.addEventListener('keydown', function(e){
+    if (!pm || e.isComposing) return;
+    if (pm.edit){
+      if (e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); pm.escGuard = Date.now(); pmEditEnd('no'); }
+      else if (e.key === 'Enter' && e.target.tagName === 'INPUT'){ e.preventDefault(); pmEditEnd('ok'); }
+      return;
+    }
+    if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z'){ e.preventDefault(); pmUndo(); return; }
+    var el = e.target.closest('.pm-it'), it = el && el._it; if (!it || e.metaKey || e.ctrlKey || e.altKey) return;
+    var a = { ArrowLeft:[-1, 0], ArrowRight:[1, 0], ArrowUp:[0, 1], ArrowDown:[0, -1] }[e.key], st = e.shiftKey ? 0.1 : 0.5;
+    if (a){ e.preventDefault(); pmMove(it, it.vx + a[0] * st, it.vy + a[1] * st); pmRender(it.key); }
+    else if (e.key === 'Enter'){ e.preventDefault(); pmEditItem(it); }
+    else if (e.key === 'Delete' || e.key === 'Backspace'){ e.preventDefault(); pmDelete(it); }
+  });
+  dlg.addEventListener('cancel', function(e){ if (pm && (pm.edit || Date.now() - (pm.escGuard || 0) < 300)) e.preventDefault(); });
+  dlg.addEventListener('close', function(){ pm = null; drag = pinch = null; P.clear(); box.hidden = true; document.getElementById('pmWorld').querySelectorAll('.pm-it,.pm-ax,.pm-tray').forEach(function(x){ x.remove(); }); });
+  window.addEventListener('resize', function(){ if (pm && dlg.open && !pm.edit && !drag){ pmUnits(); pmRender(); pmFit(); } });
+  document.getElementById('mapBtn').onclick = openMap;
+  document.getElementById('pmAdd').onclick = function(){ if (pm.edit) pmEditEnd('ok'); var r = board.getBoundingClientRect(); pmEdit({ at:pmAt(r.left + r.width / 2, r.top + r.height / 2), label:'新しいアイテムの名前' }); };
+  document.getElementById('pmUndo').onclick = pmUndo;
+  document.getElementById('pmFit').onclick = pmFit;
+  document.getElementById('pmZin').onclick = function(){ pmZoom(1.25); };
+  document.getElementById('pmZout').onclick = function(){ pmZoom(0.8); };
+  document.getElementById('pmMemo').onclick = function(){ var t = { memo:pm.memo, line:pm.sec.start }; dlg.close(); jumpToTask(t); };
+})();
 
 /* ---------- キャンバス一覧：全メモの手書きボードを集めて、見出し別・更新順にサムネイルで表示 ---------- */
 var inkState = { view:'group', q:'' };
