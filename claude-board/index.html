@@ -17,7 +17,7 @@ h1{font-size:24px;line-height:1.2;margin:20px 0 2px}h2{font-size:17px;margin:0 0
 p{margin:8px 0}
 a,button{font:inherit;font-size:15px;font-weight:600;min-height:44px;padding:8px 14px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;cursor:pointer;border:1px solid var(--line);color:var(--ink);background:none}
 .go,.chips [aria-pressed=true]{background:var(--teal);color:var(--on);border-color:var(--teal)}
-.go[aria-disabled]{opacity:.4;pointer-events:none}
+a[aria-disabled]{opacity:.4;pointer-events:none}
 :focus-visible{outline:3px solid var(--warn);outline-offset:2px}
 .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
 .bar{display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between;margin:14px 0 20px}
@@ -32,7 +32,7 @@ progress{width:100%;height:6px;accent-color:var(--teal)}
 textarea{width:100%;min-height:104px;font:inherit;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:inherit;resize:vertical}
 ul{list-style:none;margin:0;padding:0;background:var(--card);border-radius:16px}
 li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:14px}
-li+li{border-top:1px solid var(--line)}li b{display:block}li span{font-size:14px;color:var(--sub)}li .row{margin:0;flex-wrap:nowrap}
+li+li{border-top:1px solid var(--line)}li b{display:block}li span{font-size:14px;color:var(--sub)}li .row{margin:0;flex-wrap:nowrap}.app li{grid-template-columns:minmax(0,1fr)}
 #msg{min-height:24px;color:var(--teal)}
 @media(max-width:430px){li,.cols{grid-template-columns:minmax(0,1fr)}}
 </style></head><body><main>
@@ -48,11 +48,12 @@ li+li{border-top:1px solid var(--line)}li b{display:block}li span{font-size:14px
 <div id="launch" role="tabpanel" aria-labelledby="t2" hidden>
 <h1><label for="ask">指示を書く</label></h1>
 <textarea id="ask" placeholder="例: 今週の会議メモから、やることを一覧にして"></textarea>
-<div class="row"><a class="go" id="open" aria-disabled="true">Claudeで開く</a><button id="copy" type="button">コピー</button></div>
+<div class="row"><a class="go" id="open" aria-disabled="true">Claudeで開く</a><a id="web" aria-disabled="true" hidden>ブラウザで開く</a><button id="copy" type="button">コピー</button></div>
 <p id="msg" role="status"></p>
 <h2>よく使う作業</h2>
 <ul id="list"></ul>
 <p class="sub">「開く」は指示文が入った新しい画面を開きます。確認してから送信してください。末尾の「ボードへの記録」は、始めた作業を「AI進行中」に載せるための指示です。消さずに送ってください。</p>
+<p class="sub" id="apphint" hidden>「アプリで開く」は、このパソコンのClaudeアプリを使います。クラウドで動かすときは、送信前に実行場所が「Cloud」になっているか確認してください。開かないときは「ブラウザで開く」を使ってください。</p>
 </div>
 </main><script>{
 const jobs=[
@@ -67,8 +68,11 @@ const $=i=>document.getElementById(i),url=t=>"https://claude.ai/code/new?q="+enc
 // ボードを残すため、リンクは別のタブで開く。iPad・iPhone では Claude アプリへの切り替えを妨げないよう、そのままにする
 const ios=/iP(ad|hone|od)/.test(navigator.userAgent)||(/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1),tab=ios?"":' target="_blank" rel="noopener"';
 if(!ios)for(const a of document.querySelectorAll("a")){a.target="_blank";a.rel="noopener"}
-$("list").innerHTML=jobs.map(([n,d,p],i)=>`<li><div><b>${n}</b><span>${d}</span></div><div class="row"><a class="go" href="${url(p)}"${tab} aria-label="${n}を開く">開く</a><button type="button" data-i="${i}" aria-label="${n}の指示文をコピー">コピー</button></div></li>`).join("");
-const sync=()=>{const t=$("ask").value.trim();if(t){$("open").href=url(t);$("open").removeAttribute("aria-disabled")}else{$("open").removeAttribute("href");$("open").setAttribute("aria-disabled","true")}};
+// パソコンでは Claude デスクトップアプリも選べるようにする。claude:// で開けるのは新しい画面だけで、実行場所は指定できない
+const app=!ios&&/Mac|Win/.test(navigator.userAgent),appUrl=t=>"claude://code/new?q="+encodeURIComponent(t+rec);
+if(app){$("open").textContent="アプリで開く";$("open").removeAttribute("target");$("web").hidden=$("apphint").hidden=false;$("list").className="app"}
+$("list").innerHTML=jobs.map(([n,d,p],i)=>`<li><div><b>${n}</b><span>${d}</span></div><div class="row">${app?`<a class="go" href="${appUrl(p)}" aria-label="${n}をアプリで開く">アプリで開く</a>`:""}<a class="${app?"":"go"}" href="${url(p)}"${tab} aria-label="${n}を${app?"ブラウザで":""}開く">${app?"ブラウザで":""}開く</a><button type="button" data-i="${i}" aria-label="${n}の指示文をコピー">コピー</button></div></li>`).join("");
+const sync=()=>{const t=$("ask").value.trim();for(const [a,f] of [[$("open"),app?appUrl:url],[$("web"),url]])if(t){a.href=f(t);a.removeAttribute("aria-disabled")}else{a.removeAttribute("href");a.setAttribute("aria-disabled","true")}};
 const copy=async t=>{if(!t){$("msg").textContent="先に指示を書いてください";return}try{await navigator.clipboard.writeText(t);$("msg").textContent="コピーしました"}catch{$("ask").value=t;sync();$("ask").select();$("msg").textContent="上の欄に入れました。選択してコピーしてください"}};
 $("ask").addEventListener("input",sync);
 $("copy").addEventListener("click",()=>copy($("ask").value.trim()));
