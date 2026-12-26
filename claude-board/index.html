@@ -33,7 +33,10 @@ textarea{width:100%;min-height:104px;font:inherit;padding:12px;border-radius:12p
 ul{list-style:none;margin:0;padding:0;background:var(--card);border-radius:16px}
 li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:14px}
 li+li{border-top:1px solid var(--line)}li b{display:block}li span{font-size:14px;color:var(--sub)}li .row{margin:0;flex-wrap:nowrap}
-#msg{min-height:24px;color:var(--teal)}
+input{width:100%;min-height:44px;font:inherit;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:inherit}
+form label{display:block;margin:14px 0 4px;font-weight:600}
+#cfg{margin-top:20px;max-width:560px}
+#msg,#cmsg{min-height:24px;color:var(--teal)}
 @media(max-width:430px){li,.cols{grid-template-columns:minmax(0,1fr)}}
 </style></head><body><main>
 <nav role="tablist" aria-label="画面"><button role="tab" id="t1" aria-controls="board" aria-selected="true">AI進行中</button><button role="tab" id="t2" aria-controls="launch" aria-selected="false">ランチャー</button></nav>
@@ -41,9 +44,18 @@ li+li{border-top:1px solid var(--line)}li b{display:block}li span{font-size:14px
 <h1>AI進行中</h1><div class="sub" id="sum" role="status">読み込んでいます</div>
 <div class="bar"><div class="chips" id="places"></div><div class="seg" id="days"><button data-d="1">今日</button><button data-d="3">3日</button><button data-d="7">7日</button></div></div>
 <div class="cols" id="cols"></div>
-<div id="off" hidden><p>作業の状態は本人だけが見られるよう、Claude上のボードに表示します。</p><a class="go" href="https://claude.ai/artifact/2dMHxDvrkbr5u6azQBfYhb">Claude上のボードを開く</a></div>
+<div id="off" hidden><p>作業の状態は、接続を設定した端末にだけ表示します。設定しないときは、Claude上のボードで見られます。</p><div class="row"><button class="go" id="setup" type="button">この端末を設定する</button><a href="https://claude.ai/artifact/2dMHxDvrkbr5u6azQBfYhb">Claude上のボードを開く</a></div></div>
+<form id="cfg" hidden autocomplete="off">
+<h2>この端末の接続設定</h2>
+<p class="sub">状態を入れた非公開リポジトリを、GitHubのトークンで読みます。入力した内容はこの端末のブラウザだけに保存し、送り先はGitHubだけです。</p>
+<label for="repo">非公開リポジトリ（オーナー名/リポジトリ名）</label><input id="repo" required autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="owner/repository">
+<label for="token">トークン（github_pat_ で始まるもの）</label><input id="token" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+<p class="sub">トークンは、このリポジトリ1つだけ、Contents は Read-only、期限付きで作ってください。同じアドレス（github.io）にあるほかのページからも読み取れる場所に保存されるため、ほかの権限を付けないでください。共用の端末では使わないでください。</p>
+<div class="row"><button class="go" id="save" type="submit">接続して保存</button><button id="cancel" type="button">閉じる</button><button id="forget" type="button">この端末から消す</button></div>
+<p id="cmsg" role="status"></p>
+</form>
 <p class="sub" id="note">ランチャーから始めた作業と、プロジェクトの作業が載ります。状態は、Claudeが節目に記録したものです。右側で直接始めた会話は「すべての作業」で確認できます。</p>
-<div class="row"><a href="https://claude.ai/code">すべての作業</a></div>
+<div class="row"><a href="https://claude.ai/code">すべての作業</a><button id="reload" type="button" hidden>更新</button><button id="edit" type="button" hidden>接続設定</button></div>
 </div>
 <div id="launch" role="tabpanel" aria-labelledby="t2" hidden>
 <h1><label for="ask">指示を書く</label></h1>
@@ -63,15 +75,22 @@ const jobs=[
 ["Teamsの状況整理","昨日のやり取りと次の行動","昨日のTeamsを整理して。結果はファイルに保存せず、この画面に表示して"]];
 // 始めた会話が自分の状態をボードに書くための指示。会話の一覧はページから読めないため、会話の側から記録する
 const rec=`\n\n---\n【ボードへの記録】開始時、私の返事や確認を待つ直前、返事を受けて再開したとき、完了時に、この会話の状態を記録してください。書き込み先はアーティファクト 0d2c6b81-39cb-4cd1-b2a5-af3ff3edba3e のデータベース、パスは tasks/<この会話のセッションID>。項目は title(短い作業名), place("個別"), state(working / you / done), now(今の状況を1文), model(モデル名), url(https://claude.ai/code/<セッションID>), at(UTCのISO時刻)。2回目以降は先に読んで版を付けて上書き。書き込めないときは一度だけ知らせて、作業を続けてください。`;
-const $=i=>document.getElementById(i),url=t=>"https://claude.ai/code/new?q="+encodeURIComponent(t+rec);
-$("list").innerHTML=jobs.map(([n,d,p],i)=>`<li><div><b>${n}</b><span>${d}</span></div><div class="row"><a class="go" href="${url(p)}" aria-label="${n}を開く">開く</a><button type="button" data-i="${i}" aria-label="${n}の指示文をコピー">コピー</button></div></li>`).join("");
+const $=i=>document.getElementById(i),url=t=>"https://claude.ai/code/new?q="+encodeURIComponent(t+rec+recGit());
+// GitHub Pages に状態のデータは置かない(公開されるため)。この端末に接続設定があるときだけ、非公開リポジトリから読む
+const pages=location.hostname.endsWith(".github.io"),KEY="claude-board.conn",REPO=/^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/;
+let conn=null;
+if(pages)try{const c=JSON.parse(localStorage.getItem(KEY));if(REPO.test(c?.repo)&&c.token)conn=c}catch{}
+// 接続設定がある端末から始めた会話には、非公開リポジトリへの記録も頼む(リポジトリ名はコードに書かない)
+const recGit=()=>conn?`\nあわせて、同じ項目のJSONを GitHub の非公開リポジトリ ${conn.repo} の tasks/<この会話のセッションID>.json にも保存してください。gh api の contents を使い、2回目以降は sha を付けて上書きします。このリポジトリが会話に入っていなければ追加してください。`:"";
+const drawJobs=()=>$("list").innerHTML=jobs.map(([n,d,p],i)=>`<li><div><b>${n}</b><span>${d}</span></div><div class="row"><a class="go" href="${url(p)}" aria-label="${n}を開く">開く</a><button type="button" data-i="${i}" aria-label="${n}の指示文をコピー">コピー</button></div></li>`).join("");
+drawJobs();
 const sync=()=>{const t=$("ask").value.trim();if(t){$("open").href=url(t);$("open").removeAttribute("aria-disabled")}else{$("open").removeAttribute("href");$("open").setAttribute("aria-disabled","true")}};
 const copy=async t=>{if(!t){$("msg").textContent="先に指示を書いてください";return}try{await navigator.clipboard.writeText(t);$("msg").textContent="コピーしました"}catch{$("ask").value=t;sync();$("ask").select();$("msg").textContent="上の欄に入れました。選択してコピーしてください"}};
 $("ask").addEventListener("input",sync);
 $("copy").addEventListener("click",()=>copy($("ask").value.trim()));
 $("list").addEventListener("click",e=>{const b=e.target.closest("button");if(b)copy(jobs[b.dataset.i][2])});
 const esc=t=>String(t??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt()+";");
-let tasks=[],place="",days=3,view="board",ready=false;
+let tasks=[],place="",days=3,view="board",ready=false,warn="";
 const S=[["working","作業中","Claudeが作業している"],["you","あなたの番","返事・確認を待っている"],["done","一段落","終わった作業"]];
 const ago=t=>{const m=Math.floor((Date.now()-t)/6e4);return m<1?"たった今":m<60?m+"分前":m<1440?Math.floor(m/60)+"時間前":Math.floor(m/1440)+"日前"};
 const since=()=>{const d=new Date();d.setHours(0,0,0,0);return d-(days-1)*864e5};
@@ -82,7 +101,7 @@ if(!ready)return;
 const inDays=tasks.filter(x=>x.state!="done"||x.t>=since()),ps=[...new Set(inDays.map(x=>x.place))];if(!ps.includes(place))place="";
 $("places").innerHTML=[["","ぜんぶ"],...ps.map(p=>[p,p])].map(([v,l])=>`<button type="button" data-p="${esc(v)}" aria-pressed="${v==place}">${esc(l)} ${inDays.filter(x=>!v||x.place==v).length}</button>`).join("");
 const a=inDays.filter(x=>!place||x.place==place).sort((p,q)=>q.t-p.t);
-$("sum").textContent=S.map(([k,l])=>l+" "+a.filter(x=>x.state==k).length).join("・");
+$("sum").textContent=S.map(([k,l])=>l+" "+a.filter(x=>x.state==k).length).join("・")+(warn&&"。"+warn);
 $("cols").innerHTML=S.map(([k,l,d])=>{const r=a.filter(x=>x.state==k);return `<section><h2>${l} ${r.length} <small>${d}</small></h2>${r.map(card).join("")||'<p class="sub">ありません</p>'}</section>`}).join("")};
 const load=rows=>{tasks=rows.map(x=>({...x,t:Date.parse(x.at)||0}));ready=true;draw()};
 const show=v=>{view=v;$("board").hidden=v!="board";$("launch").hidden=v=="board";$("t1").setAttribute("aria-selected",v=="board");$("t2").setAttribute("aria-selected",v!="board")};
@@ -91,9 +110,30 @@ $("days").onclick=e=>{const b=e.target.closest("button");if(b){days=+b.dataset.d
 $("places").onclick=e=>{const b=e.target.closest("button");if(b){place=b.dataset.p;draw()}};
 draw();setInterval(draw,6e4);
 const fail=()=>{if(!ready)$("sum").textContent="状態を読み込めませんでした。下の「すべての作業」で確認してください"};
-// GitHub Pages には状態のデータを置かない(公開されるため)。ランチャーだけを使う
-const pages=location.hostname.endsWith(".github.io");
-if(pages){$("off").hidden=false;$("note").hidden=true;$("sum").textContent="このページでは状態を表示しません";document.querySelector(".bar").hidden=true;view="launch"}
+// tasks フォルダの全ファイルを1回の問い合わせで読む
+const Q="query($o:String!,$n:String!){repository(owner:$o,name:$n){isPrivate object(expression:\"HEAD:tasks\"){...on Tree{entries{name object{...on Blob{text}}}}}}}";
+const read=async c=>{const [o,n]=c.repo.split("/");let r;
+try{r=await fetch("https://api.github.com/graphql",{method:"POST",cache:"no-store",headers:{Authorization:"Bearer "+c.token,"Content-Type":"application/json"},body:JSON.stringify({query:Q,variables:{o,n}})})}catch{throw Error("GitHubにつながりません")}
+if(r.status==401)throw Error("トークンが無効か、期限が切れています");
+if(!r.ok)throw Error(`GitHubがエラーを返しました（${r.status}）`);
+const g=(await r.json()).data?.repository;
+if(!g)throw Error("リポジトリを読めません。名前と、トークンの対象リポジトリを確認してください");
+if(!g.isPrivate)throw Error("公開リポジトリです。状態が誰にでも見えるため、非公開リポジトリを使ってください");
+return (g.object?.entries||[]).filter(e=>e.name.endsWith(".json")).flatMap(e=>{try{const x=JSON.parse(e.object.text);return x&&typeof x=="object"?[x]:[]}catch{return []}})};
+const pull=async()=>{const c=conn;if(!c)return;
+try{const rows=await read(c);if(c!=conn)return;warn="";load(rows)}catch(e){if(c!=conn)return;warn=e.message;ready?draw():$("sum").textContent=e.message}};
+const mode=()=>{const on=!!conn;$("off").hidden=on;$("note").hidden=$("reload").hidden=$("edit").hidden=!on;$("cols").hidden=document.querySelector(".bar").hidden=!on;$("sum").textContent=on?"読み込んでいます":"この端末では、まだ状態を表示しません";drawJobs();sync()};
+const form=v=>{$("cfg").hidden=!v;if(!v)return;$("repo").value=conn?.repo||"";$("token").value="";$("token").placeholder=conn?"変えないときは空のまま":"";$("forget").hidden=!conn;$("cmsg").textContent="";$("repo").focus()};
+if(pages){mode();if(!conn)view="launch";pull();
+setInterval(()=>{if(!document.hidden)pull()},6e4);document.addEventListener("visibilitychange",()=>{if(!document.hidden)pull()});
+$("setup").onclick=$("edit").onclick=()=>form(true);$("cancel").onclick=()=>form(false);$("reload").onclick=pull;
+$("forget").onclick=()=>{try{localStorage.removeItem(KEY)}catch{}conn=null;tasks=[];ready=false;warn="";$("cols").innerHTML=$("places").innerHTML="";form(false);mode()};
+$("cfg").onsubmit=async e=>{e.preventDefault();const c={repo:$("repo").value.trim(),token:$("token").value.trim()||conn?.token||""},m=t=>$("cmsg").textContent=t;
+if(!REPO.test(c.repo))return m("リポジトリは「オーナー名/リポジトリ名」の形で入れてください");
+if(!c.token.startsWith("github_pat_"))return m("github_pat_ で始まるトークンを入れてください。それ以外は権限が広すぎるため使えません");
+m("確認しています");$("save").disabled=true;
+try{const rows=await read(c);try{localStorage.setItem(KEY,JSON.stringify(c))}catch{return m("この端末に保存できませんでした。プライベートブラウズを解除してください")}
+conn=c;warn="";form(false);mode();load(rows)}catch(x){m(x.message)}finally{$("save").disabled=false}}}
 const timer=pages?0:setTimeout(fail,10000);
 if(!pages)(async()=>{const db=window.claude?.use?await claude.use("db"):null;if(!db){clearTimeout(timer);fail();return}
 db.collection("tasks").onSnapshot(s=>{clearTimeout(timer);load(s.docs.map(d=>d.data()))},()=>{clearTimeout(timer);fail()})})().catch(fail);
