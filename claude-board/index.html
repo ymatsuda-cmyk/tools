@@ -60,7 +60,7 @@ form label{display:block;margin:14px 0 4px;font-weight:600}
 <label for="repo">非公開リポジトリ（オーナー名/リポジトリ名）</label><input id="repo" required autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="owner/repository">
 <label for="token">トークン（github_pat_ で始まるもの）</label><input id="token" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
 <p class="sub">トークンは、このリポジトリ1つだけ、Contents は Read-only、期限付きで作ってください。万一漏れても状態を読まれるだけで済むよう、ほかの権限を付けないでください。</p>
-<label for="p1">パスワード（12文字以上）</label><input id="p1" type="password" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false">
+<label for="p1">パスワード（8文字以上）</label><input id="p1" type="password" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false">
 <label for="p2">パスワード（もう一度）</label><input id="p2" type="password" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false">
 <p class="sub">ボードを開くたびに入力します。パスワードはどこにも保存しないため、忘れたときは設定を消してやり直します。GitHubなどのパスワードとは別のものにしてください。</p>
 <div class="row"><button class="go" id="save" type="submit">接続して保存</button><button id="cancel" type="button">閉じる</button><button id="forget" type="button">この端末から消す</button></div>
@@ -170,7 +170,7 @@ try{const [c,k]=await unseal(b,p);if(b!=box)return;conn=c;sk=k;mode();pull()}cat
 $("cfg").onsubmit=async e=>{e.preventDefault();const c={repo:$("repo").value.trim(),token:$("token").value.trim()||(conn||old)?.token||""},p=$("p1").value,m=t=>$("cmsg").textContent=t;
 if(!REPO.test(c.repo))return m("リポジトリは「オーナー名/リポジトリ名」の形で入れてください");
 if(!c.token.startsWith("github_pat_"))return m("github_pat_ で始まるトークンを入れてください。それ以外は権限が広すぎるため使えません");
-if((p||!sk)&&p.length<12)return m("パスワードは12文字以上にしてください");
+if((p||!sk)&&p.length<8)return m("パスワードは8文字以上にしてください");
 if(p!=$("p2").value)return m("パスワードが2つの欄で違います");
 m("確認しています");$("save").disabled=true;
 try{const rows=await read(c);let k=sk;if(p){const salt=crypto.getRandomValues(new Uint8Array(16));k={key:await keyOf(p,salt),salt}}
