@@ -33,6 +33,8 @@ DeviceLink.panel(document.querySelector('#devLink'), {
   getPackage: () => DeviceLink.seal({ owner, repo, branch, token }, pass, { app: APP, label: `${owner}/${repo}` })
 });
 
+// 案内文の「パスフレーズ」を別の呼び名にするときは、panel に passName: 'パスコード' を足す
+
 // 受け取る側：リンク／QR で開かれたとき
 const pkg = DeviceLink.fromURL(APP);          // #dl= が無ければ null
 // 受け取る側：コード

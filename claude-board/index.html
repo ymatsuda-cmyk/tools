@@ -38,7 +38,11 @@ input{width:100%;min-height:44px;font:inherit;padding:8px 12px;border-radius:12p
 #lock{max-width:560px}#lmsg,#cmsg{overflow-wrap:anywhere}
 form label{display:block;margin:14px 0 4px;font-weight:600}
 #cfg{margin-top:20px;max-width:560px}
-#msg,#cmsg{min-height:24px;color:var(--teal)}
+fieldset{border:1px solid var(--line);border-radius:14px;padding:4px 14px 16px;margin:0 0 18px}legend{font-weight:600;padding:0 6px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+.danger{color:#ff9b85;width:100%;margin-top:14px}
+#code{max-width:180px;font-variant-numeric:tabular-nums}
+#msg,#cmsg,#gmsg,#pmsg,#bmsg{min-height:24px;color:var(--teal)}
 @media(max-width:430px){li,.cols{grid-template-columns:minmax(0,1fr)}}
 </style></head><body><main>
 <nav role="tablist" aria-label="画面"><button role="tab" id="t1" aria-controls="board" aria-selected="true">AI進行中</button><button role="tab" id="t2" aria-controls="launch" aria-selected="false">ランチャー</button></nav>
@@ -46,25 +50,50 @@ form label{display:block;margin:14px 0 4px;font-weight:600}
 <h1>AI進行中</h1><div class="sub" id="sum" role="status">読み込んでいます</div>
 <div class="bar"><div class="chips" id="places"></div><div class="seg" id="days"><button data-d="1">今日</button><button data-d="3">3日</button><button data-d="7">7日</button></div></div>
 <div class="cols" id="cols"></div>
-<div id="off" hidden><p>作業の状態は、接続を設定した端末にだけ表示します。設定しないときは、Claude上のボードで見られます。</p><div class="row"><button class="go" id="setup" type="button">この端末を設定する</button><a href="https://claude.ai/artifact/2dMHxDvrkbr5u6azQBfYhb">Claude上のボードを開く</a></div></div>
+<div id="off" hidden><p>作業の状態は、接続を設定した端末にだけ表示します。設定しないときは、Claude上のボードで見られます。</p><div class="row"><button class="go" id="setup" type="button">この端末を設定する</button><a href="https://claude.ai/artifact/2dMHxDvrkbr5u6azQBfYhb">Claude上のボードを開く</a></div>
+<form id="recv" autocomplete="off"><label for="code">設定済みの端末から、コードで受け取る</label><p class="sub">設定済みの端末の「接続設定」で「コードを発行」を押すと、6桁の数字が出ます。</p><div class="row"><input id="code" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="6桁の数字"><button id="get" type="submit">受け取る</button></div></form>
+<p id="gmsg" role="status"></p></div>
 <form id="lock" hidden>
-<p>パスワードを入れると、この端末に暗号化して保存した接続設定を開きます。</p>
-<label for="pass">パスワード</label><input id="pass" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false">
+<p id="lead"></p>
+<div id="bio" hidden><button class="go" id="bgo" type="button">Touch ID・Face ID で開く</button><p class="sub">または、パスコードで開きます。</p></div>
+<label for="pass">パスコード</label><input id="pass" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false">
 <div class="row"><button class="go" id="unlock" type="submit">開く</button><button id="reset" type="button">忘れたので設定を消す</button></div>
 <p id="lmsg" role="status"></p>
 <p class="sub">ロック中もランチャーは使えます。ただし、始めた会話の状態がこのボードに載らないことがあります。</p>
 </form>
 <form id="cfg" hidden autocomplete="off">
-<h2>この端末の接続設定</h2>
-<p class="sub">状態を入れた非公開リポジトリを、GitHubのトークンで読みます。入力した内容はパスワードで暗号化して、この端末のブラウザだけに保存します。送り先はGitHubだけです。</p>
-<label for="repo">非公開リポジトリ（オーナー名/リポジトリ名）</label><input id="repo" required autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="owner/repository">
-<label for="token">トークン（github_pat_ で始まるもの）</label><input id="token" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
-<p class="sub">トークンは、このリポジトリ1つだけ、Contents は Read-only、期限付きで作ってください。万一漏れても状態を読まれるだけで済むよう、ほかの権限を付けないでください。</p>
-<label for="p1">パスワード（8文字以上）</label><input id="p1" type="password" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false">
-<label for="p2">パスワード（もう一度）</label><input id="p2" type="password" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false">
-<p class="sub">ボードを開くたびに入力します。パスワードはどこにも保存しないため、忘れたときは設定を消してやり直します。GitHubなどのパスワードとは別のものにしてください。</p>
-<div class="row"><button class="go" id="save" type="submit">接続して保存</button><button id="cancel" type="button">閉じる</button><button id="forget" type="button">この端末から消す</button></div>
+<h2>設定</h2>
+<fieldset><legend>GitHub（状態の保存先）</legend>
+<div class="two"><div><label for="owner">オーナー</label><input id="owner" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="your-account"></div>
+<div><label for="repo">リポジトリ（非公開）</label><input id="repo" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="your-repository"></div>
+<div><label for="branch">ブランチ</label><input id="branch" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="main"></div>
+<div><label for="dir">保存フォルダ</label><input id="dir" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="tasks"></div></div>
+<label for="token">アクセストークン</label><input id="token" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+<p class="sub">トークンは github_pat_ で始まるものを、このリポジトリ1つだけ、Contents は Read-only、期限付きで作ってください。ブランチと保存フォルダは、ふつうは main と tasks のままで使います。</p>
+</fieldset>
+<fieldset><legend>パスコード</legend>
+<div id="cur"><label for="p0">いまのパスコード（変えるときだけ）</label><input id="p0" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+<div class="two"><div><label for="p1">新しいパスコード（8文字以上）</label><input id="p1" type="password" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+<div><label for="p2">新しいパスコード（もう一度）</label><input id="p2" type="password" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false"></div></div>
+<p class="sub">上の設定をこれで暗号化します。ボードを開くたびに入力します。どこにも保存しないため、忘れたときは設定を消してやり直します。ほかのサービスとは別のものにしてください。数字だけの短いものは、総当たりで破られます。</p>
+<button id="chg" type="button">パスコードを変更</button>
+<p id="pmsg" role="status"></p>
+</fieldset>
+<div class="row"><button class="go" id="save" type="submit">接続して保存</button><button id="cancel" type="button">閉じる</button></div>
 <p id="cmsg" role="status"></p>
+<fieldset id="bset" hidden><legend>生体認証（この端末だけ）</legend>
+<p class="sub" id="bnote"></p>
+<button id="bsw" type="button"></button>
+<p id="bmsg" role="status"></p>
+</fieldset>
+<fieldset id="dev"><legend>設定の保存先と、他の端末</legend>
+<div id="share"><p class="sub">設定は、この端末のブラウザに、パスコードで暗号化して保存しています。同じ設定を他の端末へ渡せます。</p>
+<div id="panel"></div>
+<p class="sub">渡す中身（リポジトリとトークン）はパスコードで暗号化してあります。受け取った端末で同じパスコードを入れると使えます。ホーム画面や Dock に追加したボードで受け取るときは、QR やリンクではなくコードを使ってください（ブラウザとは保存場所が別のため）。</p>
+<p class="sub">QR とリンクには期限がなく、手に入れた人はパスコードを何度でも試せます。自分の端末にだけ渡し、写真やチャットに残さないでください。推測しにくい12文字以上のパスコードなら、より安全です。パスコードを変えても、前に渡した QR やリンクは前のパスコードで開けます。漏れたかもしれないときは、GitHub でそのトークンを削除してください。</p></div>
+<button class="danger" id="forget" type="button">この端末から接続情報を消去してロック</button>
+<p id="dmsg" role="status"></p>
+</fieldset>
 </form>
 <p class="sub" id="note">ランチャーから始めた作業と、プロジェクトの作業が載ります。状態は、Claudeが節目に記録したものです。右側で直接始めた会話は「すべての作業」で確認できます。</p>
 <div class="row"><a href="https://claude.ai/code">すべての作業</a><button id="reload" type="button" hidden>更新</button><button id="edit" type="button" hidden>接続設定</button><button id="relock" type="button" hidden>ロック</button></div>
@@ -88,19 +117,26 @@ const jobs=[
 ["Teamsの状況整理","昨日のやり取りと次の行動","昨日のTeamsを整理して。結果はファイルに保存せず、この画面に表示して"]];
 // 始めた会話が自分の状態をボードに書くための指示。会話の一覧はページから読めないため、会話の側から記録する
 const rec=`\n\n---\n【ボードへの記録】開始時、私の返事や確認を待つ直前、返事を受けて再開したとき、完了時に、この会話の状態を記録してください。書き込み先はアーティファクト 0d2c6b81-39cb-4cd1-b2a5-af3ff3edba3e のデータベース、パスは tasks/<この会話のセッションID>。項目は title(短い作業名), place("個別"), state(working / you / done), now(今の状況を1文), model(モデル名), url(https://claude.ai/code/<セッションID>), at(UTCのISO時刻)。2回目以降は先に読んで版を付けて上書き。書き込めないときは一度だけ知らせて、作業を続けてください。`;
-// 接続設定(リポジトリ名とトークン)は端末にだけ保存する
-const pages=location.hostname.endsWith(".github.io"),KEY="claude-board.conn",REPO=/^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/;
-// 端末に置くのは暗号文だけ。パスワード、鍵、復号した値は、画面を開いている間だけメモリに持つ
-// 鍵: PBKDF2-SHA256(60万回)、暗号: AES-256-GCM。壊れた暗号文や違うパスワードは復号の時点で失敗する
-const ITER=6e5,te=new TextEncoder(),b64=u=>btoa(String.fromCharCode(...u)),un=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0)),aad=te.encode("claude-board/v1");
-const keyOf=async(pass,salt)=>crypto.subtle.deriveKey({name:"PBKDF2",hash:"SHA-256",iterations:ITER,salt},await crypto.subtle.importKey("raw",te.encode(pass.normalize("NFKC")),"PBKDF2",false,["deriveKey"]),{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
-const seal=async(c,k)=>{const iv=crypto.getRandomValues(new Uint8Array(12));return JSON.stringify({v:1,salt:b64(k.salt),iv:b64(iv),data:b64(new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:aad},k.key,te.encode(JSON.stringify(c)))))})};
-const unseal=async(e,pass)=>{const salt=un(e.salt),key=await keyOf(pass,salt),c=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:un(e.iv),additionalData:aad},key,un(e.data))));return [c,{key,salt}]};
-// conn: 復号した設定、sk: その鍵、box: 保存してある暗号文、old: 以前の版が平文で保存した設定(暗号化して置き換える)
-let conn=null,sk=null,box=null,old=null;
-if(pages)try{const c=JSON.parse(localStorage.getItem(KEY));if(c?.v==1&&c.data)box=c;else if(REPO.test(c?.repo)&&c.token)old=c}catch{}
+// 接続設定(リポジトリとトークン)は端末にだけ保存する
+const pages=location.hostname.endsWith(".github.io"),KEY="claude-board.conn",APP="claude-board",OWNER=/^[A-Za-z0-9-]{1,39}$/,NAME=/^[A-Za-z0-9._-]{1,100}$/,PATH=/^(?!.*\.\.)[A-Za-z0-9._-]+(\/[A-Za-z0-9._-]+)*$/;
+// 端末に置くのは暗号文だけ。パスコードと復号した値は、画面を開いている間だけメモリに持つ
+// 暗号化と受け渡しは共通部品 DeviceLink を使う。Claude 上のボードには接続設定がないため、GitHub Pages でだけ読み込む
+let part=null;
+const dl=()=>part??=new Promise((ok,ng)=>{const s=document.createElement("script");s.src="../common/devicelink.js";s.onload=()=>ok(window.DeviceLink);s.onerror=()=>{part=null;s.remove();ng(Error("暗号化の部品を読み込めません。通信を確認して、もう一度試してください"))};document.head.append(s)});
+const nf=p=>p.normalize("NFKC");
+// 以前の版が保存した暗号文({v:1,…})を開く。開けたら DeviceLink の形で保存し直す
+const un=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+const openV1=async(e,p)=>{const te=new TextEncoder(),key=await crypto.subtle.deriveKey({name:"PBKDF2",hash:"SHA-256",iterations:6e5,salt:un(e.salt)},await crypto.subtle.importKey("raw",te.encode(p),"PBKDF2",false,["deriveKey"]),{name:"AES-GCM",length:256},false,["decrypt"]);return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:un(e.iv),additionalData:te.encode("claude-board/v1")},key,un(e.data))))};
+// 以前の版の repo は「オーナー名/リポジトリ名」。使えない内容なら null
+const norm=c=>{if(!c||typeof c!="object")return null;const old=String(c.repo).split("/"),[owner,repo]=old.length==2?old:[c.owner,c.repo],r={owner,repo,branch:c.branch||"main",dir:c.dir||"tasks",token:c.token};return OWNER.test(r.owner)&&NAME.test(r.repo)&&PATH.test(r.branch)&&PATH.test(r.dir)&&r.token?r:null};
+// conn: 復号した設定、pw: パスコード、box: 暗号文(文字列は DeviceLink、v:1 は以前の版)、old: 以前の版が平文で保存した設定
+// fresh: box は受け取ったばかりで、保存済みの設定とまだ入れ替えていない
+let conn=null,pw="",box=null,old=null,fresh=false;
+const stored=()=>{box=old=null;fresh=false;try{const t=localStorage.getItem(KEY);if(t?.startsWith("dl1."))box=t;else{const c=JSON.parse(t);if(c?.v==1&&c.data)box=c;else old=norm(c)}}catch{}};
+const store=t=>{try{localStorage.setItem(KEY,t)}catch{throw Error("この端末に保存できませんでした。プライベートブラウズを解除してください")}box=t;old=null;fresh=false};
+if(pages)stored();
 // 状態を入れる非公開リポジトリの名前は、公開するこのファイルに書かない。端末の接続設定か、Claude 上のボードにだけ足す meta から読む
-const recGit=()=>{const d=conn?.repo||document.querySelector('meta[name="board-data"]')?.content||"";return REPO.test(d)?`\nあわせて、同じ項目のJSONを GitHub の非公開リポジトリ ${d} の tasks/<この会話のセッションID>.json にも保存し、コミットして main に直接 push してください(上書きでよい。リポジトリが会話になければ push 権限で追加。~/.claude/board-save があれば、それを使う)。`:""};
+const recGit=()=>{const c=conn||norm({repo:document.querySelector('meta[name="board-data"]')?.content,token:"-"});if(!c)return "";const std=c.branch=="main"&&c.dir=="tasks";return `\nあわせて、同じ項目のJSONを GitHub の非公開リポジトリ ${c.owner}/${c.repo} の ${c.dir}/<この会話のセッションID>.json にも保存し、コミットして ${c.branch} に直接 push してください(上書きでよい。リポジトリが会話になければ push 権限で追加。${std?"~/.claude/board-save があれば、それを使う":"~/.claude/board-save は保存先が違うので使わない"})。`};
 const $=i=>document.getElementById(i),full=t=>encodeURIComponent(t+rec+recGit()),url=t=>"https://claude.ai/code/new?q="+full(t);
 // ボードを残すため、Webのリンクは別のタブで開く
 for(const a of document.querySelectorAll("a")){a.target="_blank";a.rel="noopener"}
@@ -143,39 +179,91 @@ $("places").onclick=e=>{const b=e.target.closest("button");if(b){place=b.dataset
 draw();setInterval(draw,6e4);
 const fail=()=>{if(!ready)$("sum").textContent="状態を読み込めませんでした。下の「すべての作業」で確認してください"};
 // GitHub Pages に状態のデータは置かない(公開されるため)。この端末に接続設定があるときだけ、非公開リポジトリから読む
-// tasks フォルダの全ファイルを1回の問い合わせで読む
-const Q="query($o:String!,$n:String!){repository(owner:$o,name:$n){isPrivate object(expression:\"HEAD:tasks\"){...on Tree{entries{name object{...on Blob{text}}}}}}}";
-const read=async c=>{const [o,n]=c.repo.split("/");let r;
-try{r=await fetch("https://api.github.com/graphql",{method:"POST",cache:"no-store",headers:{Authorization:"Bearer "+c.token,"Content-Type":"application/json"},body:JSON.stringify({query:Q,variables:{o,n}})})}catch{throw Error("GitHubにつながりません")}
+// 保存フォルダの全ファイルを1回の問い合わせで読む。戻り値は [状態の一覧, 注意]
+const Q="query($o:String!,$n:String!,$e:String!){repository(owner:$o,name:$n){isPrivate object(expression:$e){...on Tree{entries{name object{...on Blob{text}}}}}}}";
+const read=async c=>{let r;
+try{r=await fetch("https://api.github.com/graphql",{method:"POST",cache:"no-store",headers:{Authorization:"Bearer "+c.token,"Content-Type":"application/json"},body:JSON.stringify({query:Q,variables:{o:c.owner,n:c.repo,e:c.branch+":"+c.dir}})})}catch{throw Error("GitHubにつながりません")}
 if(r.status==401)throw Error("トークンが無効か、期限が切れています");
 if(!r.ok)throw Error(`GitHubがエラーを返しました（${r.status}）`);
 const g=(await r.json()).data?.repository;
-if(!g)throw Error("リポジトリを読めません。名前と、トークンの対象リポジトリを確認してください");
+if(!g)throw Error("リポジトリを読めません。オーナー、リポジトリ、トークンの対象を確認してください");
 if(!g.isPrivate)throw Error("公開リポジトリです。状態が誰にでも見えるため、非公開リポジトリを使ってください");
-return (g.object?.entries||[]).filter(e=>e.name.endsWith(".json")).flatMap(e=>{try{const x=JSON.parse(e.object.text);return x&&typeof x=="object"?[x]:[]}catch{return []}})};
+return [(g.object?.entries||[]).filter(e=>e.name.endsWith(".json")).flatMap(e=>{try{const x=JSON.parse(e.object.text);return x&&typeof x=="object"?[x]:[]}catch{return []}}),g.object?.entries?"":`${c.branch} に ${c.dir} フォルダが見つかりません`]};
 const pull=async()=>{const c=conn;if(!c)return;
-try{const rows=await read(c);if(c!=conn)return;warn="";load(rows)}catch(e){if(c!=conn)return;warn=e.message;ready?draw():$("sum").textContent=e.message}};
-const mode=()=>{const on=!!conn,shut=!on&&!!box;$("off").hidden=on||shut;$("lock").hidden=!shut;$("note").hidden=$("reload").hidden=$("edit").hidden=$("relock").hidden=!on;$("cols").hidden=document.querySelector(".bar").hidden=!on;$("sum").textContent=on?"読み込んでいます":shut?"ロック中です":"この端末では、まだ状態を表示しません";drawJobs();sync()};
-const form=v=>{$("cfg").hidden=!v;$("p1").value=$("p2").value=$("token").value="";if(!v)return;const c=conn||old;$("repo").value=c?.repo||"";$("token").placeholder=c?"変えないときは空のまま":"";$("p1").placeholder=conn?"変えないときは空のまま":"";$("forget").hidden=!c;$("cmsg").textContent=old?"以前の設定が暗号化されずに残っています。パスワードを決めて保存すると、暗号化したものに置き換えます":"";$(old?"p1":c?"token":"repo").focus()};
+try{const [rows,w]=await read(c);if(c!=conn)return;warn=w;load(rows)}catch(e){if(c!=conn)return;warn=e.message;ready?draw():$("sum").textContent=e.message}};
+const mode=()=>{const on=!!conn,shut=!on&&!!box;$("off").hidden=on||shut;$("lock").hidden=!shut;$("note").hidden=$("reload").hidden=$("edit").hidden=$("relock").hidden=!on;$("cols").hidden=document.querySelector(".bar").hidden=!on;$("sum").textContent=on?"読み込んでいます":shut?"ロック中です":"この端末では、まだ状態を表示しません";$("lead").textContent=fresh?"設定を受け取りました。渡した端末と同じパスコードを入れると、この端末の今の設定と入れ替えます。":"パスコードを入れると、この端末に暗号化して保存した接続設定を開きます。"+(typeof box=="string"?"":"前に決めたパスワードと同じものです。");$("reset").textContent=fresh?"受け取りをやめる":"忘れたので設定を消す";drawJobs();sync();bshow()};
+let panel=null;
+const form=v=>{$("cfg").hidden=!v;panel?.destroy();panel=null;$("panel").innerHTML="";$("bmsg").textContent=$("pmsg").textContent=$("dmsg").textContent="";for(const i of ["p0","p1","p2","token"])$(i).value="";if(!v)return;
+const c=conn||old;for(const i of ["owner","repo","branch","dir"])$(i).value=c?.[i]||{branch:"main",dir:"tasks"}[i]||"";
+$("token").placeholder=c?"変えないときは空のまま":"github_pat_…";$("cur").hidden=$("chg").hidden=!conn;$("dev").hidden=!c;$("share").hidden=!conn;
+$("cmsg").textContent=old?"以前の設定が暗号化されずに残っています。パスコードを決めて保存すると、暗号化したものに置き換えます":"";
+// 渡すのは保存してある暗号文そのもの
+if(conn)dl().then(d=>{if(!$("cfg").hidden&&!panel)panel=d.panel($("panel"),{app:APP,passName:"パスコード",getPackage:async()=>box})},e=>$("panel").textContent=e.message);
+$(old?"p1":c?"token":"owner").focus()};
+// 生体認証: パスキー(WebAuthn)の PRF で得た値から鍵を作り、それで包んだパスコードをこの端末にだけ置く。
+// PRF の値は、本人確認に通ったときだけ認証器が返す。見た目だけのロックではなく、値がないとパスコードを復号できない
+// bkey: 一度取り出した鍵(メモリだけ。パスコードを変えたときの包み直しに使う)
+const BIO=KEY+".bio",b64=u=>btoa(String.fromCharCode(...u)),rnd=n=>crypto.getRandomValues(new Uint8Array(n)),baad=new TextEncoder().encode(BIO+"/v1");
+let bcan=false,bkey=null;
+const bget=()=>{try{const v=JSON.parse(localStorage.getItem(BIO));return v?.id&&v.salt&&v.iv&&v.ct?v:null}catch{return null}};
+const bdel=()=>{bkey=null;try{localStorage.removeItem(BIO)}catch{}};
+const bcheck=async()=>{try{if(!await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())return;const c=await PublicKeyCredential.getClientCapabilities?.();bcan=c?.["extension:prf"]!==false}catch{}};
+const NOPRF="この端末やブラウザは、生体認証での復号に対応していません。パスコードで開いてください";
+const bderive=async out=>crypto.subtle.deriveKey({name:"HKDF",hash:"SHA-256",salt:new Uint8Array(),info:baad},await crypto.subtle.importKey("raw",out,"HKDF",false,["deriveKey"]),{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
+const bask=async v=>{const a=await navigator.credentials.get({publicKey:{challenge:rnd(32),rpId:location.hostname,userVerification:"required",allowCredentials:[{type:"public-key",id:un(v.id),transports:["internal"]}],extensions:{prf:{eval:{first:un(v.salt)}}},timeout:6e4}}),o=a.getClientExtensionResults().prf?.results?.first;if(!o)throw Error(NOPRF);return bderive(o)};
+const bwrap=async(v,k,p)=>{const iv=rnd(12),ct=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:baad},k,new TextEncoder().encode(p)));localStorage.setItem(BIO,JSON.stringify({id:v.id,salt:v.salt,iv:b64(iv),ct:b64(ct)}));bkey=k};
+const bopen=async v=>{const k=await bask(v),p=new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:un(v.iv),additionalData:baad},k,un(v.ct)));bkey=k;return p};
+const badd=async()=>{const salt=rnd(32),c=await navigator.credentials.create({publicKey:{challenge:rnd(32),rp:{name:"Claude指示ボード",id:location.hostname},user:{id:rnd(16),name:"claude-board",displayName:"Claude指示ボード"},pubKeyCredParams:[{type:"public-key",alg:-7},{type:"public-key",alg:-257}],authenticatorSelection:{authenticatorAttachment:"platform",userVerification:"required",residentKey:"preferred"},extensions:{prf:{eval:{first:salt}}},timeout:6e4}}),
+x=c.getClientExtensionResults().prf,v={id:b64(new Uint8Array(c.rawId)),salt:b64(salt)};if(!x||x.enabled===false)throw Error(NOPRF);
+await bwrap(v,x.results?.first?await bderive(x.results.first):await bask(v),pw)};
+const berr=e=>e?.name=="NotAllowedError"?"取り消されたか、時間切れです。":e?.name=="OperationError"?"登録した内容を開けません。":e?.message||"生体認証を使えませんでした。";
+const bshow=()=>{const on=!!bget();$("bio").hidden=!bcan||!on||fresh;$("bset").hidden=!bcan||!conn;$("bsw").textContent=on?"使うのをやめる":"Touch ID・Face ID を使う";$("bnote").textContent=on?"この端末では、Touch ID・Face ID でボードを開けます。パスコードでも開けます。":"パスコードの代わりに、Touch ID・Face ID でボードを開けるようにします。パスコードは予備として残ります。"};
+// パスコードを変えて保存する。生体認証は同じ鍵で新しいパスコードを包み直す。鍵を取り出せないときは生体認証をやめる。戻り値は注意
+const repass=async(c,k)=>{const v=bget();let key=bkey;if(v&&!key)try{key=await bask(v)}catch{}
+const t=await(await dl()).seal(c,k,{app:APP});store(t);if(conn)pw=k;if(!v)return "";
+try{if(!key)throw 0;await bwrap(v,key,k);return ""}catch{bdel();bshow();return "。生体認証は確認できなかったため、やめました。使うときは登録し直してください"}};
+// 入力された新しいパスコード。変えるときは、いまのパスコードを確かめる
+const newPass=()=>{const p=nf($("p1").value);
+if(pw&&nf($("p0").value)!=pw)throw Error("いまのパスコードが違います");
+if(p.length<8)throw Error("パスコードは8文字以上にしてください");
+if(p!=nf($("p2").value))throw Error("新しいパスコードが2つの欄で違います");
+if(p==pw)throw Error("いまのパスコードと同じです");
+return p};
 // メモリの値と画面のカードを消してロックする
-const shut=()=>{conn=sk=null;tasks=[];ready=false;warn="";$("cols").innerHTML=$("places").innerHTML="";$("pass").value=$("lmsg").textContent="";form(false);mode()};
-const wipe=()=>{if(!confirm2())return;try{localStorage.removeItem(KEY)}catch{}box=old=null;shut()};
+const shut=()=>{conn=bkey=null;pw="";tasks=[];ready=false;warn="";$("cols").innerHTML=$("places").innerHTML="";$("pass").value=$("lmsg").textContent=$("gmsg").textContent="";form(false);mode()};
+const wipe=()=>{if(fresh){stored();shut();return}if(!confirm2())return;try{localStorage.removeItem(KEY)}catch{}bdel();box=old=null;shut()};
 // 消す操作は2回押しで確定する
-let sure=0;const confirm2=()=>{if(Date.now()-sure<8e3){sure=0;return true}sure=Date.now();$(box&&!conn?"lmsg":"cmsg").textContent="設定を消します。よければ、もう一度押してください";return false};
-if(pages){mode();if(!conn&&!box&&!old)view="launch";if(old)form(true);
+let sure=0;const confirm2=()=>{if(Date.now()-sure<8e3){sure=0;return true}sure=Date.now();const m=box&&!conn?$("lmsg"):$("dmsg");m.textContent="設定を消します。よければ、もう一度押してください";return false};
+// 他の端末から受け取った暗号文。設定がまだない端末ではすぐ保存し(コードは1回きりのため)、ある端末では開けたときに入れ替える
+const take=t=>{const has=box||old;if(has){box=t;fresh=true}else{bdel();store(t)}shut();show("board");$("pass").focus()};
+const fromLink=async()=>{if(!location.hash.startsWith("#dl="))return;try{const t=(await dl()).fromURL(APP);if(t)take(t)}catch(e){show("board");$(box&&!conn?"lmsg":conn?"sum":"gmsg").textContent="リンクを読み取れませんでした。"+e.message}};
+if(pages){mode();if(!box&&!old)view="launch";if(old)form(true);
 setInterval(()=>{if(!document.hidden)pull()},6e4);document.addEventListener("visibilitychange",()=>{if(!document.hidden)pull()});
 $("setup").onclick=$("edit").onclick=()=>form(true);$("cancel").onclick=()=>form(false);$("reload").onclick=pull;$("relock").onclick=shut;$("forget").onclick=$("reset").onclick=wipe;
-$("lock").onsubmit=async e=>{e.preventDefault();const b=box,p=$("pass").value;if(!p||!b)return;$("pass").value="";$("lmsg").textContent="確認しています";$("unlock").disabled=true;
-try{const [c,k]=await unseal(b,p);if(b!=box)return;conn=c;sk=k;mode();pull()}catch{$("lmsg").textContent="開けません。パスワードを確認してください"}finally{$("unlock").disabled=false}};
-$("cfg").onsubmit=async e=>{e.preventDefault();const c={repo:$("repo").value.trim(),token:$("token").value.trim()||(conn||old)?.token||""},p=$("p1").value,m=t=>$("cmsg").textContent=t;
-if(!REPO.test(c.repo))return m("リポジトリは「オーナー名/リポジトリ名」の形で入れてください");
+fromLink();addEventListener("hashchange",fromLink);
+$("recv").onsubmit=async e=>{e.preventDefault();const m=t=>$("gmsg").textContent=t;m("受け取っています");$("get").disabled=true;
+try{const t=await(await dl()).receiveCode(APP,$("code").value);$("code").value="";take(t)}catch(x){m(x instanceof TypeError?"中継につながりません。通信を確認してください":x.message)}finally{$("get").disabled=false}};
+// how: 生体認証で開くときは "bio"。パスコードが合わなければ登録を消す
+const enter=async(p,how)=>{const b=box,m=t=>$("lmsg").textContent=t;m("確認しています");$("unlock").disabled=true;
+try{const d=await dl();let c;try{c=norm(typeof b=="string"?await d.open(b,p):await openV1(b,p))}catch{}
+if(b!=box)return;if(!c){if(how){bdel();bshow()}return m(how?"パスコードが変わっています。パスコードで開いて、生体認証を登録し直してください":"開けません。パスコードを確認してください")}
+if(typeof b!="string"){const t=await d.seal(c,p,{app:APP});if(b!=box)return;store(t)}else if(fresh){bdel();store(b)}
+conn=c;pw=p;mode();pull()}catch(x){m(x.message)}finally{$("unlock").disabled=false}};
+$("lock").onsubmit=e=>{e.preventDefault();const p=nf($("pass").value);if(!p||!box)return;$("pass").value="";enter(p)};
+$("bgo").onclick=async()=>{const v=bget(),b=box;if(!v||!b)return;$("bgo").disabled=true;$("lmsg").textContent="";try{const p=await bopen(v);if(b==box)await enter(p,"bio")}catch(e){$("lmsg").textContent=berr(e)+(e?.message==NOPRF?"":"パスコードでも開けます")}finally{$("bgo").disabled=false}};
+$("bsw").onclick=async()=>{const m=t=>$("bmsg").textContent=t,c=conn;if(bget()){bdel();bshow();return m("やめました。登録したパスキーは、端末の「パスワード」アプリなどから削除できます")}
+$("bsw").disabled=true;m("端末の確認画面に進んでください");try{await badd();if(c!=conn)bkey=null;bshow();m("登録しました。次から Touch ID・Face ID で開けます")}catch(e){m(berr(e))}finally{$("bsw").disabled=false}};
+bcheck().then(bshow);
+$("chg").onclick=async()=>{const m=t=>$("pmsg").textContent=t,c=conn;$("chg").disabled=true;
+try{const k=newPass();m("変更しています");const w=await repass(c,k);for(const i of ["p0","p1","p2"])$(i).value="";m("変更しました。次に開くときから、新しいパスコードを使います"+w)}catch(x){m(x.message)}finally{$("chg").disabled=false}};
+$("cfg").onsubmit=async e=>{e.preventDefault();const v=i=>$(i).value.trim(),c={owner:v("owner"),repo:v("repo"),branch:v("branch")||"main",dir:v("dir").replace(/^\/+|\/+$/g,"")||"tasks",token:v("token")||(conn||old)?.token||""},m=t=>$("cmsg").textContent=t;
+if(!OWNER.test(c.owner)||!NAME.test(c.repo))return m("オーナーとリポジトリを、GitHubの名前のとおりに別々に入れてください");
+if(!PATH.test(c.branch)||!PATH.test(c.dir))return m("ブランチと保存フォルダは、半角の英数字と . _ - / で入れてください");
 if(!c.token.startsWith("github_pat_"))return m("github_pat_ で始まるトークンを入れてください。それ以外は権限が広すぎるため使えません");
-if((p||!sk)&&p.length<8)return m("パスワードは8文字以上にしてください");
-if(p!=$("p2").value)return m("パスワードが2つの欄で違います");
+let k=pw;if(!pw||["p0","p1","p2"].some(i=>$(i).value))try{k=newPass()}catch(x){return m(x.message)}
 m("確認しています");$("save").disabled=true;
-try{const rows=await read(c);let k=sk;if(p){const salt=crypto.getRandomValues(new Uint8Array(16));k={key:await keyOf(p,salt),salt}}
-const t=await seal(c,k);try{localStorage.setItem(KEY,t)}catch{return m("この端末に保存できませんでした。プライベートブラウズを解除してください")}
-conn=c;sk=k;box=JSON.parse(t);old=null;warn="";form(false);mode();load(rows)}catch(x){m(x.message)}finally{$("save").disabled=false}}}
+try{const [rows,w]=await read(c),b=k!=pw&&pw?await repass(c,k):store(await(await dl()).seal(c,k,{app:APP}));
+conn=c;pw=k;warn=w+(b||"");form(false);mode();load(rows)}catch(x){m(x.message)}finally{$("save").disabled=false}}}
 const timer=pages?0:setTimeout(fail,10000);
 if(!pages)(async()=>{const db=window.claude?.use?await claude.use("db"):null;if(!db){clearTimeout(timer);fail();return}
 db.collection("tasks").onSnapshot(s=>{clearTimeout(timer);load(s.docs.map(d=>d.data()))},()=>{clearTimeout(timer);fail()})})().catch(fail);

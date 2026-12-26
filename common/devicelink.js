@@ -14,7 +14,7 @@
  *     await DeviceLink.issueCode(pkg)   → { code, ttl }（中継に置く。5分・1回きり）
  *     await DeviceLink.cancelCode(app, code)
  *     await DeviceLink.receiveCode(app, code) → 包み
- *     DeviceLink.panel(el, { app, getPackage }) → QR／コード／リンクのボタン一式を el に作る（戻り値の destroy() で片付け）
+ *     DeviceLink.panel(el, { app, getPackage }) → QR／コード／リンクのボタン一式を el に作る（passName でパスフレーズの呼び名を変えられる。戻り値の destroy() で片付け）
  */
 /* qrcode-generator 1.4.4 (c) 2009 Kazuhiko Arase, MIT License https://github.com/kazuhikoarase/qrcode-generator */
 (function(){
@@ -104,7 +104,7 @@ async function receiveCode(app, code, { relayURL } = {}){
 /* ---------- 部品：QR／コード／リンクのボタン一式 ----------
    getPackage: () => Promise<包み>（押されたときに作る。パスフレーズはアプリが持っている前提）
    色はアプリの CSS をそのまま使い、QR の下地だけ白にする */
-function panel(el, { app, getPackage, relayURL, onError } = {}){
+function panel(el, { app, getPackage, relayURL, onError, passName = 'パスフレーズ' } = {}){
   let timer = null, liveCode = null;
   el.innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:8px">
       <button type="button" data-dl="qr">QR コードを表示</button>
@@ -125,7 +125,7 @@ function panel(el, { app, getPackage, relayURL, onError } = {}){
     try{
       const pkg = await getPackage();
       say(`<div style="background:#fff;padding:10px;border-radius:8px;width:min(260px,100%);line-height:0">${qrSVG(link(pkg))}</div>
-        <p style="margin:0;font-size:12px;opacity:.75">受け取る端末のカメラで読み取り、開いたページでパスフレーズを入れてください。</p>`);
+        <p style="margin:0;font-size:12px;opacity:.75">受け取る端末のカメラで読み取り、開いたページで${passName}を入れてください。</p>`);
       out.querySelector('svg').style.cssText = 'width:100%;height:auto';
       out.append(closeBtn());
     }catch(err){ fail(err); }
@@ -138,7 +138,7 @@ function panel(el, { app, getPackage, relayURL, onError } = {}){
       const end = Date.now() + ttl * 1000;
       say(`<div style="font-size:34px;letter-spacing:.12em;font-variant-numeric:tabular-nums;font-weight:500">${code.slice(0, 3)} ${code.slice(3)}</div>
         <p data-dl="left" style="margin:0;font-size:12px;opacity:.75"></p>
-        <p style="margin:0;font-size:12px;opacity:.75">受け取る端末で「コードで受け取る」を選び、このコードとパスフレーズを入れてください。</p>`);
+        <p style="margin:0;font-size:12px;opacity:.75">受け取る端末で「コードで受け取る」を選び、このコードと${passName}を入れてください。</p>`);
       liveCode = code;
       const b = closeBtn(); b.textContent = '取り消す'; out.append(b);
       const tick = () => {
