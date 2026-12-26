@@ -42,7 +42,7 @@ li+li{border-top:1px solid var(--line)}li b{display:block}li span{font-size:14px
 <div class="bar"><div class="chips" id="places"></div><div class="seg" id="days"><button data-d="1">今日</button><button data-d="3">3日</button><button data-d="7">7日</button></div></div>
 <div class="cols" id="cols"></div>
 <div id="off" hidden><p>作業の状態は本人だけが見られるよう、Claude上のボードに表示します。</p><a class="go" href="https://claude.ai/artifact/2dMHxDvrkbr5u6azQBfYhb">Claude上のボードを開く</a></div>
-<p class="sub" id="note">状態は、Claudeが作業の節目に記録したものです。今の状態は「すべての作業」で確認できます。</p>
+<p class="sub" id="note">ランチャーから始めた作業と、プロジェクトの作業が載ります。状態は、Claudeが節目に記録したものです。右側で直接始めた会話は「すべての作業」で確認できます。</p>
 <div class="row"><a href="https://claude.ai/code">すべての作業</a></div>
 </div>
 <div id="launch" role="tabpanel" aria-labelledby="t2" hidden>
@@ -52,7 +52,7 @@ li+li{border-top:1px solid var(--line)}li b{display:block}li span{font-size:14px
 <p id="msg" role="status"></p>
 <h2>よく使う作業</h2>
 <ul id="list"></ul>
-<p class="sub">「開く」は指示文が入った新しい画面を開きます。確認してから送信してください。この方法で始めた作業は「AI進行中」には出ず、「すべての作業」に出ます。ボードに載せたいときは「コピー」してプロジェクトのチャットに貼り付けます。</p>
+<p class="sub">「開く」は指示文が入った新しい画面を開きます。確認してから送信してください。末尾の「ボードへの記録」は、始めた作業を「AI進行中」に載せるための指示です。消さずに送ってください。</p>
 </div>
 </main><script>{
 const jobs=[
@@ -61,7 +61,9 @@ const jobs=[
 ["動画の要約","状態が「完了」の動画が対象","完了の動画を処理して"],
 ["議事録の要約","Notionの文字起こしが対象","Notionの文字起こしを要約して"],
 ["Teamsの状況整理","昨日のやり取りと次の行動","昨日のTeamsを整理して。結果はファイルに保存せず、この画面に表示して"]];
-const $=i=>document.getElementById(i),url=t=>"https://claude.ai/code/new?q="+encodeURIComponent(t);
+// 始めた会話が自分の状態をボードに書くための指示。会話の一覧はページから読めないため、会話の側から記録する
+const rec=`\n\n---\n【ボードへの記録】開始時、私の返事や確認を待つ直前、返事を受けて再開したとき、完了時に、この会話の状態を記録してください。書き込み先はアーティファクト 0d2c6b81-39cb-4cd1-b2a5-af3ff3edba3e のデータベース、パスは tasks/<この会話のセッションID>。項目は title(短い作業名), place("個別"), state(working / you / done), now(今の状況を1文), model(モデル名), url(https://claude.ai/code/<セッションID>), at(UTCのISO時刻)。2回目以降は先に読んで版を付けて上書き。書き込めないときは一度だけ知らせて、作業を続けてください。`;
+const $=i=>document.getElementById(i),url=t=>"https://claude.ai/code/new?q="+encodeURIComponent(t+rec);
 $("list").innerHTML=jobs.map(([n,d,p],i)=>`<li><div><b>${n}</b><span>${d}</span></div><div class="row"><a class="go" href="${url(p)}" aria-label="${n}を開く">開く</a><button type="button" data-i="${i}" aria-label="${n}の指示文をコピー">コピー</button></div></li>`).join("");
 const sync=()=>{const t=$("ask").value.trim();if(t){$("open").href=url(t);$("open").removeAttribute("aria-disabled")}else{$("open").removeAttribute("href");$("open").setAttribute("aria-disabled","true")}};
 const copy=async t=>{if(!t){$("msg").textContent="先に指示を書いてください";return}try{await navigator.clipboard.writeText(t);$("msg").textContent="コピーしました"}catch{$("ask").value=t;sync();$("ask").select();$("msg").textContent="上の欄に入れました。選択してコピーしてください"}};
