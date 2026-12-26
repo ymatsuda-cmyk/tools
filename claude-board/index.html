@@ -135,8 +135,27 @@ const jobs=[
 ["動画の要約","状態が「完了」の動画が対象","完了の動画を処理して"],
 ["議事録の要約","Notionの文字起こしが対象","Notionの文字起こしを要約して"],
 ["Teamsの状況整理","昨日のやり取りと次の行動","昨日のTeamsを整理して。結果はファイルに保存せず、この画面に表示して"]];
+// 分類。会話が記録するのは place(分類の名前)だけ。ボードで変えた分類は、会話の記録とは別の場所に持つため、次の記録で元に戻らない
+// L: {items:[{id,name,color,was:[前の名前]}], gone:[消した分類の名前], tasks:{会話のID:分類のid}}。変更する関数は、新しい L を返す
+const LB={NONE:"未分類",MAX:20,
+init:()=>({items:[["work","仕事","blue"],["home","個人","orange"],["minutes","議事録","green"]].map(([id,name,color])=>({id,name,color,was:[]})),gone:[],tasks:{}}),
+// 指示文にも入る名前なので、改行や引用符を除く
+clean:n=>String(n??"").normalize("NFKC").replace(/[\u0000-\u001f"'`<>{}\\]/g,"").trim().slice(0,20),
+// 保存されている値を信用せず、形をそろえる
+norm(v){if(!v||!Array.isArray(v.items))return this.init();const ids=new Set(),names=new Set(),items=[];for(const x of v.items.slice(0,this.MAX)){const id=String(x?.id??""),name=this.clean(x?.name);if(!/^[a-z0-9]{1,12}$/.test(id)||!name||ids.has(id)||names.has(name))continue;ids.add(id);names.add(name);items.push({id,name,color:String(x.color||"gray"),was:(Array.isArray(x.was)?x.was:[]).map(n=>this.clean(n)).filter(Boolean)})}
+return {items,gone:(Array.isArray(v.gone)?v.gone:[]).map(n=>this.clean(n)).filter(Boolean),tasks:Object.fromEntries(Object.entries(v.tasks&&typeof v.tasks=="object"?v.tasks:{}).filter(([,i])=>typeof i=="string"))}},
+name(id){return L.items.find(i=>i.id==id)?.name||this.NONE},
+// カードの分類 {id,name}。ボードで選んだもの、会話が記録した名前、変更前の名前の順に探す
+of(x){const o=L.tasks[x.id];if(o=="")return {id:"",name:this.NONE};const n=this.clean(x.place),i=L.items.find(i=>i.id==o)||L.items.find(i=>i.name==n)||L.items.find(i=>i.was.includes(n));return i?{id:i.id,name:i.name}:{id:"",name:!n||n=="個別"||L.gone.includes(n)?this.NONE:n}},
+check(l,name,id){const n=this.clean(name);if(!n)throw Error("分類の名前を入れてください");if(n==this.NONE||l.items.some(i=>i.id!=id&&i.name==n))throw Error("同じ名前の分類があります");return n},
+add(l,name,color){if(l.items.length>=this.MAX)throw Error(`分類は${this.MAX}個までです`);const n=this.check(l,name);let id;do id=Math.random().toString(36).slice(2,10);while(!id||l.items.some(i=>i.id==id));return {...l,items:[...l.items.map(i=>({...i,was:i.was.filter(w=>w!=n)})),{id,name:n,color,was:[]}],gone:l.gone.filter(g=>g!=n)}},
+rename(l,id,name){const n=this.check(l,name,id);return {...l,gone:l.gone.filter(g=>g!=n),items:l.items.map(i=>i.id!=id?{...i,was:i.was.filter(w=>w!=n)}:i.name==n?i:{...i,name:n,was:[...new Set([...i.was,i.name])].filter(w=>w!=n)})}},
+// 消した分類のカードは未分類になる
+remove(l,id){const x=l.items.find(i=>i.id==id);return x?{items:l.items.filter(i=>i!=x),gone:[...new Set([...l.gone,x.name,...x.was])],tasks:Object.fromEntries(Object.entries(l.tasks).map(([t,i])=>[t,i==id?"":i]))}:l},
+move:(l,task,id)=>({...l,tasks:{...l.tasks,[task]:id}})};
+let L=LB.init(),pick="";
 // 始めた会話が自分の状態をボードに書くための指示。会話の一覧はページから読めないため、会話の側から記録する
-const rec=`\n\n---\n【ボードへの記録】開始時、私の返事や確認を待つ直前、返事を受けて再開したとき、完了時に、この会話の状態を記録してください。書き込み先はアーティファクト 0d2c6b81-39cb-4cd1-b2a5-af3ff3edba3e のデータベース、パスは tasks/<この会話のセッションID>。項目は title(短い作業名), place("個別"), state(working / you / done), now(今の状況を1文), model(モデル名), url(https://claude.ai/code/<セッションID>), at(UTCのISO時刻)。2回目以降は先に読んで版を付けて上書き。書き込めないときは一度だけ知らせて、作業を続けてください。`;
+const rec=()=>`\n\n---\n【ボードへの記録】開始時、私の返事や確認を待つ直前、返事を受けて再開したとき、完了時に、この会話の状態を記録してください。書き込み先はアーティファクト 0d2c6b81-39cb-4cd1-b2a5-af3ff3edba3e のデータベース、パスは tasks/<この会話のセッションID>。項目は title(短い作業名), place("${LB.name(pick)}"), state(working / you / done), now(今の状況を1文), model(モデル名), url(https://claude.ai/code/<セッションID>), at(UTCのISO時刻)。2回目以降は先に読んで版を付けて上書き。書き込めないときは一度だけ知らせて、作業を続けてください。`;
 // 接続設定(リポジトリとトークン)は端末にだけ保存する
 const pages=location.hostname.endsWith(".github.io"),KEY="claude-board.conn",APP="claude-board",OWNER=/^[A-Za-z0-9-]{1,39}$/,NAME=/^[A-Za-z0-9._-]{1,100}$/,PATH=/^(?!.*\.\.)[A-Za-z0-9._-]+(\/[A-Za-z0-9._-]+)*$/;
 // 端末に置くのは暗号文だけ。パスコードと復号した値は、画面を開いている間だけメモリに持つ
@@ -157,7 +176,7 @@ const store=t=>{try{localStorage.setItem(KEY,t)}catch{throw Error("この端末�
 if(pages)stored();
 // 状態を入れる非公開リポジトリの名前は、公開するこのファイルに書かない。端末の接続設定か、Claude 上のボードにだけ足す meta から読む
 const recGit=()=>{const c=conn||norm({repo:document.querySelector('meta[name="board-data"]')?.content,token:"-"});if(!c)return "";const std=c.branch=="main"&&c.dir=="tasks";return `\nあわせて、同じ項目のJSONを GitHub の非公開リポジトリ ${c.owner}/${c.repo} の ${c.dir}/<この会話のセッションID>.json にも保存し、コミットして ${c.branch} に直接 push してください(上書きでよい。リポジトリが会話になければ push 権限で追加。${std?"~/.claude/board-save があれば、それを使う":"~/.claude/board-save は保存先が違うので使わない"})。`};
-const $=i=>document.getElementById(i),full=t=>encodeURIComponent(t+rec+recGit()),url=t=>"https://claude.ai/code/new?q="+full(t);
+const $=i=>document.getElementById(i),full=t=>encodeURIComponent(t+rec()+recGit()),url=t=>"https://claude.ai/code/new?q="+full(t);
 // ボードを残すため、Webのリンクは別のタブで開く
 for(const a of document.querySelectorAll("a")){a.target="_blank";a.rel="noopener"}
 const tab=' target="_blank" rel="noopener"',ios=/iP(ad|hone|od)/.test(navigator.userAgent)||(/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
