@@ -82,7 +82,7 @@ const pages=location.hostname.endsWith(".github.io"),KEY="claude-board.conn",REP
 let conn=null;
 if(pages)try{const c=JSON.parse(localStorage.getItem(KEY));if(REPO.test(c?.repo)&&c.token)conn=c}catch{}
 // 状態を入れる非公開リポジトリの名前は、公開するこのファイルに書かない。端末の接続設定か、Claude 上のボードにだけ足す meta から読む
-const recGit=()=>{const d=conn?.repo||document.querySelector('meta[name="board-data"]')?.content||"";return REPO.test(d)?`\nあわせて、同じ項目のJSONを GitHub の非公開リポジトリ ${d} の tasks/<この会話のセッションID>.json にも、gh api の contents で保存してください(2回目以降は sha を付けて上書き。リポジトリが会話になければ push 権限で追加)。`:""};
+const recGit=()=>{const d=conn?.repo||document.querySelector('meta[name="board-data"]')?.content||"";return REPO.test(d)?`\nあわせて、同じ項目のJSONを GitHub の非公開リポジトリ ${d} の tasks/<この会話のセッションID>.json にも保存し、コミットして main に直接 push してください(上書きでよい。リポジトリが会話になければ push 権限で追加。~/.claude/board-save があれば、それを使う)。`:""};
 const $=i=>document.getElementById(i),full=t=>encodeURIComponent(t+rec+recGit()),url=t=>"https://claude.ai/code/new?q="+full(t);
 // ボードを残すため、Webのリンクは別のタブで開く
 for(const a of document.querySelectorAll("a")){a.target="_blank";a.rel="noopener"}
