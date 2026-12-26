@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8"><title>Claude指示ボード</title>
-<meta name="claude:search" content="Claudeへの指示を入力するか、作業の状態を「作業中」「あなたの番」「一段落」の列で見て、カードから会話を開けるボード。指示の入力欄とよく使う作業のボタンもある。黒地に青緑の、タスクボード兼ランチャー。">
+<meta name="claude:search" content="Claudeへの指示を入力するか、作業の状態を「返事待ち」「進行中」「完了」で見て、カードから会話を開けるボード。指示の入力欄とよく使う作業のボタンもある。黒地に青緑の、タスクボード兼ランチャー。">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Noto+Sans+JP:wght@400;700&display=swap">
 <style>
@@ -14,22 +14,40 @@ nav button{flex:1}
 nav button,.seg button{border:0;color:var(--sub);border-radius:20px}
 nav [aria-selected=true],.seg [aria-pressed=true]{background:#2c3135;color:var(--teal)}
 h1{font-size:24px;line-height:1.2;margin:20px 0 2px}h2{font-size:17px;margin:0 0 10px}h2 small,.sub{font-size:13px;color:var(--sub);font-weight:400}
-p{margin:8px 0}
+p{margin:8px 0}.cols+form,.cols~#note{margin-top:22px}
 a,button{font:inherit;font-size:15px;font-weight:600;min-height:44px;padding:8px 14px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;cursor:pointer;border:1px solid var(--line);color:var(--ink);background:none}
-.go,.chips [aria-pressed=true]{background:var(--teal);color:var(--on);border-color:var(--teal)}
+.chips [aria-pressed=true]{background:#2c3135;border-color:#2c3135;color:var(--teal)}
+.go{background:var(--teal);color:var(--on);border-color:var(--teal)}
 a[aria-disabled]{opacity:.4;pointer-events:none}
 :focus-visible{outline:3px solid var(--warn);outline-offset:2px}
 .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
 .bar{display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between;margin:14px 0 20px}
 .chips{display:flex;gap:8px;flex-wrap:wrap}.chips button{border-radius:22px}
-.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-.cols section:last-child{grid-column:1/-1}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#sum{margin:14px 0}#sum:empty{margin:0}
+.st{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:10px;margin-top:16px}
+.st button{display:grid;grid-template-columns:auto 1fr;gap:0 10px;justify-content:start;align-items:center;text-align:left;padding:12px 16px;border:0;border-radius:18px;background:var(--card);color:var(--sub)}
+.st svg,h2 svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.st b{font-size:30px;line-height:1.1;color:var(--ink);font-variant-numeric:tabular-nums}.st span{grid-column:1/-1;font-size:14px;margin-top:2px}
+.st .on{background:var(--teal);color:var(--on)}.st .on b{color:inherit}.st .zero b{color:var(--sub)}
+.st [aria-pressed=true]{outline:2px solid var(--ink);outline-offset:2px}
+.cols{display:flex;flex-wrap:wrap;gap:22px 24px;align-items:flex-start}
+.cols section{flex:1 1 320px}.cols .you{flex-basis:100%}
+h2{display:flex;align-items:center;gap:8px}.you h2,.working h2 svg{color:var(--teal)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr));gap:12px}
+.cards article{display:flex;flex-direction:column;margin:0}.cards .end{margin-top:auto;padding-top:6px}
+.you article{background:#17312f;box-shadow:inset 0 0 0 1.5px var(--teal)}.you article p{color:var(--ink)}
+.done .cards{display:block;background:var(--card);border-radius:16px}
+.done article{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;background:none;border-radius:0;padding:10px 14px}
+.done article+article{border-top:1px solid var(--line)}
+.done h3{margin:0;font-size:15px}.done article p{margin:0;font-size:13px}.done .end{grid-column:2;grid-row:1/4;padding:0}
+.done .top{justify-content:flex-start}.done .top,.done h3,.done article p{grid-column:1}
 article{background:var(--card);border-radius:16px;padding:14px;margin-bottom:12px}
 article h3{font-size:16px;line-height:1.35;margin:6px 0}
 .top,.end{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;color:var(--sub)}
 .now{color:var(--teal);font-size:14px;overflow-wrap:anywhere}.old{color:var(--warn);font-size:13px}
 progress{width:100%;height:6px;accent-color:var(--teal)}
-.end{flex-wrap:wrap}.end span{flex:1 0 auto}
+.end{flex-wrap:wrap;justify-content:flex-start}
 textarea{width:100%;min-height:104px;font:inherit;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:inherit;resize:vertical}
 ul{list-style:none;margin:0;padding:0;background:var(--card);border-radius:16px}
 li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:14px}
@@ -43,11 +61,13 @@ fieldset{border:1px solid var(--line);border-radius:14px;padding:4px 14px 16px;m
 .danger{color:#ff9b85;width:100%;margin-top:14px}
 #code{max-width:180px;font-variant-numeric:tabular-nums}
 #msg,#cmsg,#gmsg,#pmsg,#bmsg{min-height:24px;color:var(--teal)}
-@media(max-width:430px){li,.cols{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:430px){li{grid-template-columns:minmax(0,1fr)}.st{gap:8px}.st button{padding:10px 12px}.st b{font-size:26px}.st span{font-size:13px}}
 </style></head><body><main>
 <nav role="tablist" aria-label="画面"><button role="tab" id="t1" aria-controls="board" aria-selected="true">AI進行中</button><button role="tab" id="t2" aria-controls="launch" aria-selected="false">ランチャー</button></nav>
 <div id="board" role="tabpanel" aria-labelledby="t1">
-<h1>AI進行中</h1><div class="sub" id="sum" role="status">読み込んでいます</div>
+<h1 class="sr">AI進行中</h1>
+<div class="st" id="st" role="group" aria-label="状態でしぼる" hidden></div>
+<div class="sub" id="sum" role="status">読み込んでいます</div>
 <div class="bar"><div class="chips" id="places"></div><div class="seg" id="days"><button data-d="1">今日</button><button data-d="3">3日</button><button data-d="7">7日</button></div></div>
 <div class="cols" id="cols"></div>
 <div id="off" hidden><p>作業の状態は、接続を設定した端末にだけ表示します。設定しないときは、Claude上のボードで見られます。</p><div class="row"><button class="go" id="setup" type="button">この端末を設定する</button><a href="https://claude.ai/artifact/2dMHxDvrkbr5u6azQBfYhb">Claude上のボードを開く</a></div>
@@ -157,18 +177,25 @@ $("copy").addEventListener("click",()=>copy($("ask").value.trim()));
 $("list").addEventListener("click",e=>{const b=e.target.closest("button");if(b)copy(jobs[b.dataset.i][2])});
 const esc=t=>String(t??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt()+";");
 let tasks=[],place="",days=3,view="board",ready=false,warn="";
-const S=[["working","作業中","Claudeが作業している"],["you","あなたの番","返事・確認を待っている"],["done","一段落","終わった作業"]];
+// 返事待ちを先頭に置く。押すとその区分だけを表示し、もう一度押すと全部に戻る
+const S=[["you","返事待ち",'<path d="M4 5h16v11H10l-5 4v-4H4z"/><path d="M8.5 10.5h7"/>'],["working","進行中",'<path d="M12 3a9 9 0 1 1-9 9"/><path d="M12 7v5l3 2"/>'],["done","完了",'<circle cx="12" cy="12" r="9"/><path d="m8 12.5 3 3 5.5-6.5"/>']],icon=p=>`<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
+let only="";
 const ago=t=>{const m=Math.floor((Date.now()-t)/6e4);return m<1?"たった今":m<60?m+"分前":m<1440?Math.floor(m/60)+"時間前":Math.floor(m/1440)+"日前"};
 const since=()=>{const d=new Date();d.setHours(0,0,0,0);return d-(days-1)*864e5};
 const card=x=>{const n=+x.total||0,c=Math.min(+x.step||0,n),u=/^https:\/\//.test(x.url)?x.url:"",ac=appCard(x);
-return `<article><div class="top"><span>${esc(x.place)}</span><span>${ago(x.t)}</span></div><h3>${esc(x.title)}</h3><p class="${x.state=="working"?"now":"sub"}">${esc(x.now)}</p>${n?`<progress max="${n}" value="${c}" aria-label="進み具合"></progress><div class="sub">${c}/${n}</div>`:""}${x.state=="working"&&Date.now()-x.t>72e5?`<p class="old">2時間以上、記録が更新されていません</p>`:""}<div class="end"><span>${esc(x.model)}</span>${u&&ac?`<a class="${x.state=="you"?"go":""}" href="${esc(ac)}"${appTab} aria-label="${esc(x.title)}をアプリで開く">アプリで開く</a>`:""}${u?`<a class="${x.state=="you"&&!ac?"go":""}" href="${esc(u)}"${tab} aria-label="${esc(x.title)}を${ac?"ブラウザで":""}開く">${ac?"ブラウザ":"開く"}</a>`:""}</div></article>`};
+return `<article><div class="top"><span>${esc([x.place,x.model].filter(Boolean).join("・"))}</span><span>${ago(x.t)}</span></div><h3>${esc(x.title)}</h3><p class="${x.state=="working"?"now":"sub"}">${esc(x.now)}</p>${n?`<progress max="${n}" value="${c}" aria-label="進み具合"></progress><div class="sub">${c}/${n}</div>`:""}${x.state=="working"&&Date.now()-x.t>72e5?`<p class="old">2時間以上、記録が更新されていません</p>`:""}<div class="end">${u&&ac?`<a class="${x.state=="you"?"go":""}" href="${esc(ac)}"${appTab} aria-label="${esc(x.title)}をアプリで開く">アプリで開く</a>`:""}${u?`<a class="${x.state=="you"&&!ac?"go":""}" href="${esc(u)}"${tab} aria-label="${esc(x.title)}を${ac?"ブラウザで":""}開く">${ac?"ブラウザ":"開く"}</a>`:""}</div></article>`};
 const draw=()=>{for(const b of $("days").children)b.setAttribute("aria-pressed",b.dataset.d==days);
 if(!ready)return;
 const inDays=tasks.filter(x=>x.state!="done"||x.t>=since()),ps=[...new Set(inDays.map(x=>x.place))];if(!ps.includes(place))place="";
 $("places").innerHTML=[["","ぜんぶ"],...ps.map(p=>[p,p])].map(([v,l])=>`<button type="button" data-p="${esc(v)}" aria-pressed="${v==place}">${esc(l)} ${inDays.filter(x=>!v||x.place==v).length}</button>`).join("");
 const a=inDays.filter(x=>!place||x.place==place).sort((p,q)=>q.t-p.t);
-$("sum").textContent=S.map(([k,l])=>l+" "+a.filter(x=>x.state==k).length).join("・")+(warn&&"。"+warn);
-$("cols").innerHTML=S.map(([k,l,d])=>{const r=a.filter(x=>x.state==k);return `<section><h2>${l} ${r.length} <small>${d}</small></h2>${r.map(card).join("")||'<p class="sub">ありません</p>'}</section>`}).join("")};
+const by=k=>a.filter(x=>x.state==k);if(only&&!by(only).length)only="";
+if(!$("st").children.length)$("st").innerHTML=S.map(([k,l,i])=>`<button type="button" data-s="${k}">${icon(i)}<b></b><span>${l}</span></button>`).join("");
+for(const b of $("st").children){const k=b.dataset.s,n=by(k).length;b.querySelector("b").textContent=n;b.className=!n?"zero":k=="you"?"on":"";b.disabled=!n;b.setAttribute("aria-pressed",only==k)}
+$("st").hidden=false;$("sum").textContent=warn||(a.length?"":"この期間の作業はありません");
+// 0件の区分は上の数字だけにして、場所を取らない
+$("cols").innerHTML=S.filter(([k])=>by(k).length&&(!only||only==k)).map(([k,l,i])=>`<section class="${k}"><h2>${icon(i)}${l}</h2><div class="cards">${by(k).map(card).join("")}</div></section>`).join("")};
+$("st").onclick=e=>{const b=e.target.closest("button");if(b){only=only==b.dataset.s?"":b.dataset.s;draw()}};
 // 会話の中から見えるIDは cse_ で始まることがある。リンクで使う session_ にそろえる
 const sid=v=>String(v??"").replace(/(^|\/code\/)cse_/,"$1session_");
 const load=rows=>{tasks=rows.map(x=>({...x,url:sid(x.url),session:sid(x.session),t:Date.parse(x.at)||0}));ready=true;draw()};
@@ -191,7 +218,7 @@ if(!g.isPrivate)throw Error("公開リポジトリです。状態が誰にでも
 return [(g.object?.entries||[]).filter(e=>e.name.endsWith(".json")).flatMap(e=>{try{const x=JSON.parse(e.object.text);return x&&typeof x=="object"?[x]:[]}catch{return []}}),g.object?.entries?"":`${c.branch} に ${c.dir} フォルダが見つかりません`]};
 const pull=async()=>{const c=conn;if(!c)return;
 try{const [rows,w]=await read(c);if(c!=conn)return;warn=w;load(rows)}catch(e){if(c!=conn)return;warn=e.message;ready?draw():$("sum").textContent=e.message}};
-const mode=()=>{const on=!!conn,shut=!on&&!!box;$("off").hidden=on||shut;$("lock").hidden=!shut;$("note").hidden=$("reload").hidden=$("edit").hidden=$("relock").hidden=!on;$("cols").hidden=document.querySelector(".bar").hidden=!on;$("sum").textContent=on?"読み込んでいます":shut?"ロック中です":"この端末では、まだ状態を表示しません";$("lead").textContent=fresh?"設定を受け取りました。渡した端末と同じパスコードを入れると、この端末の今の設定と入れ替えます。":"パスコードを入れると、この端末に暗号化して保存した接続設定を開きます。"+(typeof box=="string"?"":"前に決めたパスワードと同じものです。");$("reset").textContent=fresh?"受け取りをやめる":"忘れたので設定を消す";drawJobs();sync();bshow()};
+const mode=()=>{const on=!!conn,shut=!on&&!!box;$("off").hidden=on||shut;$("lock").hidden=!shut;$("note").hidden=$("reload").hidden=$("edit").hidden=$("relock").hidden=!on;$("cols").hidden=document.querySelector(".bar").hidden=!on;$("st").hidden=!ready;$("sum").textContent=on?"読み込んでいます":shut?"ロック中です":"この端末では、まだ状態を表示しません";$("lead").textContent=fresh?"設定を受け取りました。渡した端末と同じパスコードを入れると、この端末の今の設定と入れ替えます。":"パスコードを入れると、この端末に暗号化して保存した接続設定を開きます。"+(typeof box=="string"?"":"前に決めたパスワードと同じものです。");$("reset").textContent=fresh?"受け取りをやめる":"忘れたので設定を消す";drawJobs();sync();bshow()};
 let panel=null;
 const form=v=>{$("cfg").hidden=!v;panel?.destroy();panel=null;$("panel").innerHTML="";$("bmsg").textContent=$("pmsg").textContent=$("dmsg").textContent="";for(const i of ["p0","p1","p2","token"])$(i).value="";if(!v)return;
 const c=conn||old;for(const i of ["owner","repo","branch","dir"])$(i).value=c?.[i]||{branch:"main",dir:"tasks"}[i]||"";
