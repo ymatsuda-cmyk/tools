@@ -17,7 +17,7 @@ h1{font-size:24px;line-height:1.2;margin:20px 0 2px}h2{font-size:17px;margin:0 0
 p{margin:8px 0}
 a,button{font:inherit;font-size:15px;font-weight:600;min-height:44px;padding:8px 14px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;cursor:pointer;border:1px solid var(--line);color:var(--ink);background:none}
 .go,.chips [aria-pressed=true]{background:var(--teal);color:var(--on);border-color:var(--teal)}
-.go[aria-disabled]{opacity:.4;pointer-events:none}
+a[aria-disabled]{opacity:.4;pointer-events:none}
 :focus-visible{outline:3px solid var(--warn);outline-offset:2px}
 .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
 .bar{display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between;margin:14px 0 20px}
@@ -29,10 +29,11 @@ article h3{font-size:16px;line-height:1.35;margin:6px 0}
 .top,.end{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;color:var(--sub)}
 .now{color:var(--teal);font-size:14px;overflow-wrap:anywhere}.old{color:var(--warn);font-size:13px}
 progress{width:100%;height:6px;accent-color:var(--teal)}
+.end{flex-wrap:wrap}.end span{flex:1 0 auto}
 textarea{width:100%;min-height:104px;font:inherit;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:inherit;resize:vertical}
 ul{list-style:none;margin:0;padding:0;background:var(--card);border-radius:16px}
 li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:14px}
-li+li{border-top:1px solid var(--line)}li b{display:block}li span{font-size:14px;color:var(--sub)}li .row{margin:0;flex-wrap:nowrap}
+li+li{border-top:1px solid var(--line)}li b{display:block}li span{font-size:14px;color:var(--sub)}li .row{margin:0;flex-wrap:nowrap}.app li{grid-template-columns:minmax(0,1fr)}
 #msg{min-height:24px;color:var(--teal)}
 @media(max-width:430px){li,.cols{grid-template-columns:minmax(0,1fr)}}
 </style></head><body><main>
@@ -48,11 +49,12 @@ li+li{border-top:1px solid var(--line)}li b{display:block}li span{font-size:14px
 <div id="launch" role="tabpanel" aria-labelledby="t2" hidden>
 <h1><label for="ask">指示を書く</label></h1>
 <textarea id="ask" placeholder="例: 今週の会議メモから、やることを一覧にして"></textarea>
-<div class="row"><a class="go" id="open" aria-disabled="true">Claudeで開く</a><button id="copy" type="button">コピー</button></div>
+<div class="row"><a class="go" id="open" aria-disabled="true">Claudeで開く</a><a id="web" aria-disabled="true" hidden>ブラウザで開く</a><button id="copy" type="button">コピー</button></div>
 <p id="msg" role="status"></p>
 <h2>よく使う作業</h2>
 <ul id="list"></ul>
 <p class="sub">「開く」は指示文が入った新しい画面を開きます。確認してから送信してください。末尾の「ボードへの記録」は、始めた作業を「AI進行中」に載せるための指示です。消さずに送ってください。</p>
+<p class="sub" id="apphint" hidden>「アプリで開く」は、Claudeアプリに切り替えます。<span id="cloud">クラウドで動かすときは、送信前に実行場所が「Cloud」になっているか確認してください。</span>開かないときは「ブラウザで開く」を使ってください。</p>
 </div>
 </main><script>{
 const jobs=[
@@ -64,8 +66,18 @@ const jobs=[
 // 始めた会話が自分の状態をボードに書くための指示。会話の一覧はページから読めないため、会話の側から記録する
 const rec=`\n\n---\n【ボードへの記録】開始時、私の返事や確認を待つ直前、返事を受けて再開したとき、完了時に、この会話の状態を記録してください。書き込み先はアーティファクト 0d2c6b81-39cb-4cd1-b2a5-af3ff3edba3e のデータベース、パスは tasks/<この会話のセッションID>。項目は title(短い作業名), place("個別"), state(working / you / done), now(今の状況を1文), model(モデル名), url(https://claude.ai/code/<セッションID>), at(UTCのISO時刻)。2回目以降は先に読んで版を付けて上書き。書き込めないときは一度だけ知らせて、作業を続けてください。`;
 const $=i=>document.getElementById(i),url=t=>"https://claude.ai/code/new?q="+encodeURIComponent(t+rec);
-$("list").innerHTML=jobs.map(([n,d,p],i)=>`<li><div><b>${n}</b><span>${d}</span></div><div class="row"><a class="go" href="${url(p)}" aria-label="${n}を開く">開く</a><button type="button" data-i="${i}" aria-label="${n}の指示文をコピー">コピー</button></div></li>`).join("");
-const sync=()=>{const t=$("ask").value.trim();if(t){$("open").href=url(t);$("open").removeAttribute("aria-disabled")}else{$("open").removeAttribute("href");$("open").setAttribute("aria-disabled","true")}};
+// ボードを残すため、Webのリンクは別のタブで開く
+for(const a of document.querySelectorAll("a")){a.target="_blank";a.rel="noopener"}
+const tab=' target="_blank" rel="noopener"',ios=/iP(ad|hone|od)/.test(navigator.userAgent)||(/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+// claude.ai 上のページから claude.ai へのリンクは、iOS がアプリに渡さない。そのため claude:// でアプリを開く。
+// Claude 上のボードでは claude:// も止められるため(iPad の実機で確認)、別ドメインの中継ページ(open.html)を通す
+const app=ios||/Mac|Win/.test(navigator.userAgent),relay=!location.hostname.endsWith(".github.io")?"https://ymatsuda-cmyk.github.io/tools/claude-board/open.html#":"",
+appUrl=t=>(relay?relay+"q=":"claude://code/new?q=")+encodeURIComponent(t+rec),appTab=relay?tab:"";
+// 既存の会話をアプリで開く形式は、モバイル版だけ案内がある。知らないIDのときはアプリ側で会話の一覧が開く
+const appCard=x=>{const m=/^session_\w+$/.exec(x.session)||/^https:\/\/claude\.ai\/code\/(session_\w+)/.exec(x.url);const i=m?m[1]||m[0]:"";return !ios?"":relay?relay+i:"claude://code"+(i&&"/"+i)};
+if(app){$("open").textContent="アプリで開く";if(!relay)$("open").removeAttribute("target");$("web").hidden=$("apphint").hidden=false;$("list").className="app";if(ios)$("cloud").hidden=true}
+$("list").innerHTML=jobs.map(([n,d,p],i)=>`<li><div><b>${n}</b><span>${d}</span></div><div class="row">${app?`<a class="go" href="${appUrl(p)}"${appTab} aria-label="${n}をアプリで開く">アプリで開く</a>`:""}<a class="${app?"":"go"}" href="${url(p)}"${tab} aria-label="${n}を${app?"ブラウザで":""}開く">${app?"ブラウザで":""}開く</a><button type="button" data-i="${i}" aria-label="${n}の指示文をコピー">コピー</button></div></li>`).join("");
+const sync=()=>{const t=$("ask").value.trim();for(const [a,f] of [[$("open"),app?appUrl:url],[$("web"),url]])if(t){a.href=f(t);a.removeAttribute("aria-disabled")}else{a.removeAttribute("href");a.setAttribute("aria-disabled","true")}};
 const copy=async t=>{if(!t){$("msg").textContent="先に指示を書いてください";return}try{await navigator.clipboard.writeText(t);$("msg").textContent="コピーしました"}catch{$("ask").value=t;sync();$("ask").select();$("msg").textContent="上の欄に入れました。選択してコピーしてください"}};
 $("ask").addEventListener("input",sync);
 $("copy").addEventListener("click",()=>copy($("ask").value.trim()));
@@ -75,8 +87,8 @@ let tasks=[],place="",days=3,view="board",ready=false;
 const S=[["working","作業中","Claudeが作業している"],["you","あなたの番","返事・確認を待っている"],["done","一段落","終わった作業"]];
 const ago=t=>{const m=Math.floor((Date.now()-t)/6e4);return m<1?"たった今":m<60?m+"分前":m<1440?Math.floor(m/60)+"時間前":Math.floor(m/1440)+"日前"};
 const since=()=>{const d=new Date();d.setHours(0,0,0,0);return d-(days-1)*864e5};
-const card=x=>{const n=+x.total||0,c=Math.min(+x.step||0,n),u=/^https:\/\//.test(x.url)?x.url:"";
-return `<article><div class="top"><span>${esc(x.place)}</span><span>${ago(x.t)}</span></div><h3>${esc(x.title)}</h3><p class="${x.state=="working"?"now":"sub"}">${esc(x.now)}</p>${n?`<progress max="${n}" value="${c}" aria-label="進み具合"></progress><div class="sub">${c}/${n}</div>`:""}${x.state=="working"&&Date.now()-x.t>72e5?`<p class="old">2時間以上、記録が更新されていません</p>`:""}<div class="end"><span>${esc(x.model)}</span>${u?`<a class="${x.state=="you"?"go":""}" href="${esc(u)}" aria-label="${esc(x.title)}を開く">開く</a>`:""}</div></article>`};
+const card=x=>{const n=+x.total||0,c=Math.min(+x.step||0,n),u=/^https:\/\//.test(x.url)?x.url:"",ac=appCard(x);
+return `<article><div class="top"><span>${esc(x.place)}</span><span>${ago(x.t)}</span></div><h3>${esc(x.title)}</h3><p class="${x.state=="working"?"now":"sub"}">${esc(x.now)}</p>${n?`<progress max="${n}" value="${c}" aria-label="進み具合"></progress><div class="sub">${c}/${n}</div>`:""}${x.state=="working"&&Date.now()-x.t>72e5?`<p class="old">2時間以上、記録が更新されていません</p>`:""}<div class="end"><span>${esc(x.model)}</span>${u&&ac?`<a class="${x.state=="you"?"go":""}" href="${esc(ac)}"${appTab} aria-label="${esc(x.title)}をアプリで開く">アプリで開く</a>`:""}${u?`<a class="${x.state=="you"&&!ac?"go":""}" href="${esc(u)}"${tab} aria-label="${esc(x.title)}を${ac?"ブラウザで":""}開く">${ac?"ブラウザ":"開く"}</a>`:""}</div></article>`};
 const draw=()=>{for(const b of $("days").children)b.setAttribute("aria-pressed",b.dataset.d==days);
 if(!ready)return;
 const inDays=tasks.filter(x=>x.state!="done"||x.t>=since()),ps=[...new Set(inDays.map(x=>x.place))];if(!ps.includes(place))place="";
@@ -84,7 +96,9 @@ $("places").innerHTML=[["","ぜんぶ"],...ps.map(p=>[p,p])].map(([v,l])=>`<butt
 const a=inDays.filter(x=>!place||x.place==place).sort((p,q)=>q.t-p.t);
 $("sum").textContent=S.map(([k,l])=>l+" "+a.filter(x=>x.state==k).length).join("・");
 $("cols").innerHTML=S.map(([k,l,d])=>{const r=a.filter(x=>x.state==k);return `<section><h2>${l} ${r.length} <small>${d}</small></h2>${r.map(card).join("")||'<p class="sub">ありません</p>'}</section>`}).join("")};
-const load=rows=>{tasks=rows.map(x=>({...x,t:Date.parse(x.at)||0}));ready=true;draw()};
+// 会話の中から見えるIDは cse_ で始まることがある。リンクで使う session_ にそろえる
+const sid=v=>String(v??"").replace(/(^|\/code\/)cse_/,"$1session_");
+const load=rows=>{tasks=rows.map(x=>({...x,url:sid(x.url),session:sid(x.session),t:Date.parse(x.at)||0}));ready=true;draw()};
 const show=v=>{view=v;$("board").hidden=v!="board";$("launch").hidden=v=="board";$("t1").setAttribute("aria-selected",v=="board");$("t2").setAttribute("aria-selected",v!="board")};
 $("t1").onclick=()=>show("board");$("t2").onclick=()=>show("launch");
 $("days").onclick=e=>{const b=e.target.closest("button");if(b){days=+b.dataset.d;draw()}};

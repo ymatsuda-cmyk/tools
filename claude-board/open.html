@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><title>Claudeアプリで開く</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-content:center;gap:14px;padding:24px;background:#111315;color:#eef1f2;font:16px/1.6 -apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;text-align:center}
+h1{font-size:22px;margin:0}p{margin:0;color:#a9b2b7;max-width:26em}
+a{display:flex;align-items:center;justify-content:center;min-height:52px;padding:8px 20px;border-radius:14px;border:1px solid #33383d;color:inherit;font-weight:600;text-decoration:none}
+#app{background:#5fc4bd;border-color:#5fc4bd;color:#0b1f1e;font-size:18px}:focus-visible{outline:3px solid #f2b84b;outline-offset:2px}
+</style></head><body>
+<h1>Claudeアプリで開く</h1>
+<a id="app" href="claude://code">アプリで開く</a>
+<a id="web" href="https://claude.ai/code">開かないときはこちら</a>
+<p>開いたあと、この画面は「完了」や×で閉じてください。ボードは元の画面に残っています。</p>
+<script>{
+// claude.ai の画面の中からは claude:// を開けないことがあるため、別ドメインのこのページを経由する。
+// 受け取るのは # の後ろだけ(サーバーには送られない)。会話のID(#session_…)か、新しい会話の指示文(#q=…)
+const h=location.hash.slice(1),id=/^session_\w{1,64}$/.test(h)?"/"+h:"";
+let q="";if(h.startsWith("q="))try{q="/new?q="+encodeURIComponent(decodeURIComponent(h.slice(2)))}catch{}
+const path="code"+(id||q),app="claude://"+path;
+document.getElementById("app").href=app;document.getElementById("web").href="https://claude.ai/"+path;
+// 指示文や番号をアドレスバーと履歴に残さない
+history.replaceState(null,"",location.pathname);
+// 自動で開けるときは押す手間を省く。止められたときは上のボタンを押してもらう
+addEventListener("load",()=>setTimeout(()=>{location.href=app},50));
+}</script></body></html>
