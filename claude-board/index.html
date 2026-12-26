@@ -49,7 +49,7 @@ form label{display:block;margin:14px 0 4px;font-weight:600}
 <form id="cfg" hidden autocomplete="off">
 <h2>この端末の接続設定</h2>
 <p class="sub">状態を入れた非公開リポジトリを、GitHubのトークンで読みます。入力した内容はこの端末のブラウザだけに保存し、送り先はGitHubだけです。</p>
-<label for="repo">非公開リポジトリ（オーナー名/リポジトリ名）</label><input id="repo" required value="ymatsuda-cmyk/claude-board-data" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="owner/repository">
+<label for="repo">非公開リポジトリ（オーナー名/リポジトリ名）</label><input id="repo" required autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="owner/repository">
 <label for="token">トークン（github_pat_ で始まるもの）</label><input id="token" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
 <p class="sub">トークンは、このリポジトリ1つだけ、Contents は Read-only、期限付きで作ってください。同じアドレス（github.io）にあるほかのページからも読み取れる場所に保存されるため、ほかの権限を付けないでください。共用の端末では使わないでください。</p>
 <div class="row"><button class="go" id="save" type="submit">接続して保存</button><button id="cancel" type="button">閉じる</button><button id="forget" type="button">この端末から消す</button></div>
@@ -75,22 +75,27 @@ const jobs=[
 ["動画の要約","状態が「完了」の動画が対象","完了の動画を処理して"],
 ["議事録の要約","Notionの文字起こしが対象","Notionの文字起こしを要約して"],
 ["Teamsの状況整理","昨日のやり取りと次の行動","昨日のTeamsを整理して。結果はファイルに保存せず、この画面に表示して"]];
-// 状態を入れる非公開リポジトリ。中身は、権限のあるトークンがないと読めない
-const DATA="ymatsuda-cmyk/claude-board-data";
 // 始めた会話が自分の状態をボードに書くための指示。会話の一覧はページから読めないため、会話の側から記録する
-const rec=`\n\n---\n【ボードへの記録】開始時、私の返事や確認を待つ直前、返事を受けて再開したとき、完了時に、この会話の状態を記録してください。書き込み先はアーティファクト 0d2c6b81-39cb-4cd1-b2a5-af3ff3edba3e のデータベース、パスは tasks/<この会話のセッションID>。項目は title(短い作業名), place("個別"), state(working / you / done), now(今の状況を1文), model(モデル名), url(https://claude.ai/code/<セッションID>), at(UTCのISO時刻)。2回目以降は先に読んで版を付けて上書き。あわせて、同じ項目のJSONを GitHub の非公開リポジトリ ${DATA} の tasks/<この会話のセッションID>.json にも、gh api の contents で保存(2回目以降は sha を付けて上書き。リポジトリが会話になければ push 権限で追加)。どちらかに書き込めないときは一度だけ知らせて、作業を続けてください。`;
-const $=i=>document.getElementById(i),url=t=>"https://claude.ai/code/new?q="+encodeURIComponent(t+rec);
+const rec=`\n\n---\n【ボードへの記録】開始時、私の返事や確認を待つ直前、返事を受けて再開したとき、完了時に、この会話の状態を記録してください。書き込み先はアーティファクト 0d2c6b81-39cb-4cd1-b2a5-af3ff3edba3e のデータベース、パスは tasks/<この会話のセッションID>。項目は title(短い作業名), place("個別"), state(working / you / done), now(今の状況を1文), model(モデル名), url(https://claude.ai/code/<セッションID>), at(UTCのISO時刻)。2回目以降は先に読んで版を付けて上書き。書き込めないときは一度だけ知らせて、作業を続けてください。`;
+// 接続設定(リポジトリ名とトークン)は端末にだけ保存する
+const pages=location.hostname.endsWith(".github.io"),KEY="claude-board.conn",REPO=/^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/;
+let conn=null;
+if(pages)try{const c=JSON.parse(localStorage.getItem(KEY));if(REPO.test(c?.repo)&&c.token)conn=c}catch{}
+// 状態を入れる非公開リポジトリの名前は、公開するこのファイルに書かない。端末の接続設定か、Claude 上のボードにだけ足す meta から読む
+const recGit=()=>{const d=conn?.repo||document.querySelector('meta[name="board-data"]')?.content||"";return REPO.test(d)?`\nあわせて、同じ項目のJSONを GitHub の非公開リポジトリ ${d} の tasks/<この会話のセッションID>.json にも、gh api の contents で保存してください(2回目以降は sha を付けて上書き。リポジトリが会話になければ push 権限で追加)。`:""};
+const $=i=>document.getElementById(i),full=t=>encodeURIComponent(t+rec+recGit()),url=t=>"https://claude.ai/code/new?q="+full(t);
 // ボードを残すため、Webのリンクは別のタブで開く
 for(const a of document.querySelectorAll("a")){a.target="_blank";a.rel="noopener"}
 const tab=' target="_blank" rel="noopener"',ios=/iP(ad|hone|od)/.test(navigator.userAgent)||(/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
 // claude.ai 上のページから claude.ai へのリンクは、iOS がアプリに渡さない。そのため claude:// でアプリを開く。
 // Claude 上のボードでは claude:// も止められるため(iPad の実機で確認)、別ドメインの中継ページ(open.html)を通す
 const app=ios||/Mac|Win/.test(navigator.userAgent),relay=!location.hostname.endsWith(".github.io")?"https://ymatsuda-cmyk.github.io/tools/claude-board/open.html#":"",
-appUrl=t=>(relay?relay+"q=":"claude://code/new?q=")+encodeURIComponent(t+rec),appTab=relay?tab:"";
+appUrl=t=>(relay?relay+"q=":"claude://code/new?q=")+full(t),appTab=relay?tab:"";
 // 既存の会話をアプリで開く形式は、モバイル版だけ案内がある。知らないIDのときはアプリ側で会話の一覧が開く
 const appCard=x=>{const m=/^session_\w+$/.exec(x.session)||/^https:\/\/claude\.ai\/code\/(session_\w+)/.exec(x.url);const i=m?m[1]||m[0]:"";return !ios?"":relay?relay+i:"claude://code"+(i&&"/"+i)};
 if(app){$("open").textContent="アプリで開く";if(!relay)$("open").removeAttribute("target");$("web").hidden=$("apphint").hidden=false;$("list").className="app";if(ios)$("cloud").hidden=true}
-$("list").innerHTML=jobs.map(([n,d,p],i)=>`<li><div><b>${n}</b><span>${d}</span></div><div class="row">${app?`<a class="go" href="${appUrl(p)}"${appTab} aria-label="${n}をアプリで開く">アプリで開く</a>`:""}<a class="${app?"":"go"}" href="${url(p)}"${tab} aria-label="${n}を${app?"ブラウザで":""}開く">${app?"ブラウザで":""}開く</a><button type="button" data-i="${i}" aria-label="${n}の指示文をコピー">コピー</button></div></li>`).join("");
+const drawJobs=()=>$("list").innerHTML=jobs.map(([n,d,p],i)=>`<li><div><b>${n}</b><span>${d}</span></div><div class="row">${app?`<a class="go" href="${appUrl(p)}"${appTab} aria-label="${n}をアプリで開く">アプリで開く</a>`:""}<a class="${app?"":"go"}" href="${url(p)}"${tab} aria-label="${n}を${app?"ブラウザで":""}開く">${app?"ブラウザで":""}開く</a><button type="button" data-i="${i}" aria-label="${n}の指示文をコピー">コピー</button></div></li>`).join("");
+drawJobs();
 const sync=()=>{const t=$("ask").value.trim();for(const [a,f] of [[$("open"),app?appUrl:url],[$("web"),url]])if(t){a.href=f(t);a.removeAttribute("aria-disabled")}else{a.removeAttribute("href");a.setAttribute("aria-disabled","true")}};
 const copy=async t=>{if(!t){$("msg").textContent="先に指示を書いてください";return}try{await navigator.clipboard.writeText(t);$("msg").textContent="コピーしました"}catch{$("ask").value=t;sync();$("ask").select();$("msg").textContent="上の欄に入れました。選択してコピーしてください"}};
 $("ask").addEventListener("input",sync);
@@ -120,9 +125,6 @@ $("places").onclick=e=>{const b=e.target.closest("button");if(b){place=b.dataset
 draw();setInterval(draw,6e4);
 const fail=()=>{if(!ready)$("sum").textContent="状態を読み込めませんでした。下の「すべての作業」で確認してください"};
 // GitHub Pages に状態のデータは置かない(公開されるため)。この端末に接続設定があるときだけ、非公開リポジトリから読む
-const pages=location.hostname.endsWith(".github.io"),KEY="claude-board.conn",REPO=/^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/;
-let conn=null;
-if(pages)try{const c=JSON.parse(localStorage.getItem(KEY));if(REPO.test(c?.repo)&&c.token)conn=c}catch{}
 // tasks フォルダの全ファイルを1回の問い合わせで読む
 const Q="query($o:String!,$n:String!){repository(owner:$o,name:$n){isPrivate object(expression:\"HEAD:tasks\"){...on Tree{entries{name object{...on Blob{text}}}}}}}";
 const read=async c=>{const [o,n]=c.repo.split("/");let r;
@@ -135,8 +137,8 @@ if(!g.isPrivate)throw Error("公開リポジトリです。状態が誰にでも
 return (g.object?.entries||[]).filter(e=>e.name.endsWith(".json")).flatMap(e=>{try{const x=JSON.parse(e.object.text);return x&&typeof x=="object"?[x]:[]}catch{return []}})};
 const pull=async()=>{const c=conn;if(!c)return;
 try{const rows=await read(c);if(c!=conn)return;warn="";load(rows)}catch(e){if(c!=conn)return;warn=e.message;ready?draw():$("sum").textContent=e.message}};
-const mode=()=>{const on=!!conn;$("off").hidden=on;$("note").hidden=$("reload").hidden=$("edit").hidden=!on;$("cols").hidden=document.querySelector(".bar").hidden=!on;$("sum").textContent=on?"読み込んでいます":"この端末では、まだ状態を表示しません"};
-const form=v=>{$("cfg").hidden=!v;if(!v)return;$("repo").value=conn?.repo||DATA;$("token").value="";$("token").placeholder=conn?"変えないときは空のまま":"";$("forget").hidden=!conn;$("cmsg").textContent="";$("token").focus()};
+const mode=()=>{const on=!!conn;$("off").hidden=on;$("note").hidden=$("reload").hidden=$("edit").hidden=!on;$("cols").hidden=document.querySelector(".bar").hidden=!on;$("sum").textContent=on?"読み込んでいます":"この端末では、まだ状態を表示しません";drawJobs();sync()};
+const form=v=>{$("cfg").hidden=!v;if(!v)return;$("repo").value=conn?.repo||"";$("token").value="";$("token").placeholder=conn?"変えないときは空のまま":"";$("forget").hidden=!conn;$("cmsg").textContent="";$(conn?"token":"repo").focus()};
 if(pages){mode();if(!conn)view="launch";pull();
 setInterval(()=>{if(!document.hidden)pull()},6e4);document.addEventListener("visibilitychange",()=>{if(!document.hidden)pull()});
 $("setup").onclick=$("edit").onclick=()=>form(true);$("cancel").onclick=()=>form(false);$("reload").onclick=pull;
