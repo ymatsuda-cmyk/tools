@@ -64,7 +64,10 @@ const jobs=[
 // 始めた会話が自分の状態をボードに書くための指示。会話の一覧はページから読めないため、会話の側から記録する
 const rec=`\n\n---\n【ボードへの記録】開始時、私の返事や確認を待つ直前、返事を受けて再開したとき、完了時に、この会話の状態を記録してください。書き込み先はアーティファクト 0d2c6b81-39cb-4cd1-b2a5-af3ff3edba3e のデータベース、パスは tasks/<この会話のセッションID>。項目は title(短い作業名), place("個別"), state(working / you / done), now(今の状況を1文), model(モデル名), url(https://claude.ai/code/<セッションID>), at(UTCのISO時刻)。2回目以降は先に読んで版を付けて上書き。書き込めないときは一度だけ知らせて、作業を続けてください。`;
 const $=i=>document.getElementById(i),url=t=>"https://claude.ai/code/new?q="+encodeURIComponent(t+rec);
-$("list").innerHTML=jobs.map(([n,d,p],i)=>`<li><div><b>${n}</b><span>${d}</span></div><div class="row"><a class="go" href="${url(p)}" aria-label="${n}を開く">開く</a><button type="button" data-i="${i}" aria-label="${n}の指示文をコピー">コピー</button></div></li>`).join("");
+// ボードを残すため、リンクは別のタブで開く。iPad・iPhone では Claude アプリへの切り替えを妨げないよう、そのままにする
+const ios=/iP(ad|hone|od)/.test(navigator.userAgent)||(/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1),tab=ios?"":' target="_blank" rel="noopener"';
+if(!ios)for(const a of document.querySelectorAll("a")){a.target="_blank";a.rel="noopener"}
+$("list").innerHTML=jobs.map(([n,d,p],i)=>`<li><div><b>${n}</b><span>${d}</span></div><div class="row"><a class="go" href="${url(p)}"${tab} aria-label="${n}を開く">開く</a><button type="button" data-i="${i}" aria-label="${n}の指示文をコピー">コピー</button></div></li>`).join("");
 const sync=()=>{const t=$("ask").value.trim();if(t){$("open").href=url(t);$("open").removeAttribute("aria-disabled")}else{$("open").removeAttribute("href");$("open").setAttribute("aria-disabled","true")}};
 const copy=async t=>{if(!t){$("msg").textContent="先に指示を書いてください";return}try{await navigator.clipboard.writeText(t);$("msg").textContent="コピーしました"}catch{$("ask").value=t;sync();$("ask").select();$("msg").textContent="上の欄に入れました。選択してコピーしてください"}};
 $("ask").addEventListener("input",sync);
@@ -76,7 +79,7 @@ const S=[["working","作業中","Claudeが作業している"],["you","あなた
 const ago=t=>{const m=Math.floor((Date.now()-t)/6e4);return m<1?"たった今":m<60?m+"分前":m<1440?Math.floor(m/60)+"時間前":Math.floor(m/1440)+"日前"};
 const since=()=>{const d=new Date();d.setHours(0,0,0,0);return d-(days-1)*864e5};
 const card=x=>{const n=+x.total||0,c=Math.min(+x.step||0,n),u=/^https:\/\//.test(x.url)?x.url:"";
-return `<article><div class="top"><span>${esc(x.place)}</span><span>${ago(x.t)}</span></div><h3>${esc(x.title)}</h3><p class="${x.state=="working"?"now":"sub"}">${esc(x.now)}</p>${n?`<progress max="${n}" value="${c}" aria-label="進み具合"></progress><div class="sub">${c}/${n}</div>`:""}${x.state=="working"&&Date.now()-x.t>72e5?`<p class="old">2時間以上、記録が更新されていません</p>`:""}<div class="end"><span>${esc(x.model)}</span>${u?`<a class="${x.state=="you"?"go":""}" href="${esc(u)}" aria-label="${esc(x.title)}を開く">開く</a>`:""}</div></article>`};
+return `<article><div class="top"><span>${esc(x.place)}</span><span>${ago(x.t)}</span></div><h3>${esc(x.title)}</h3><p class="${x.state=="working"?"now":"sub"}">${esc(x.now)}</p>${n?`<progress max="${n}" value="${c}" aria-label="進み具合"></progress><div class="sub">${c}/${n}</div>`:""}${x.state=="working"&&Date.now()-x.t>72e5?`<p class="old">2時間以上、記録が更新されていません</p>`:""}<div class="end"><span>${esc(x.model)}</span>${u?`<a class="${x.state=="you"?"go":""}" href="${esc(u)}"${tab} aria-label="${esc(x.title)}を開く">開く</a>`:""}</div></article>`};
 const draw=()=>{for(const b of $("days").children)b.setAttribute("aria-pressed",b.dataset.d==days);
 if(!ready)return;
 const inDays=tasks.filter(x=>x.state!="done"||x.t>=since()),ps=[...new Set(inDays.map(x=>x.place))];if(!ps.includes(place))place="";
