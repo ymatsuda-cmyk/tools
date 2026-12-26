@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8"><title>Claude指示ボード</title>
-<meta name="claude:search" content="Claudeへの指示を入力するか、作業の状態を「作業中」「あなたの番」「一段落」で見て、カードから会話を開けるボード。指示の入力欄とよく使う作業のボタンもある。黒地に青緑の、タスクボード兼ランチャー。">
+<meta name="claude:search" content="Claudeへの指示を入力するか、作業の状態を「返事待ち」「進行中」「完了」で見て、カードから会話を開けるボード。指示の入力欄とよく使う作業のボタンもある。黒地に青緑の、タスクボード兼ランチャー。">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Noto+Sans+JP:wght@400;700&display=swap">
 <style>
@@ -178,7 +178,7 @@ $("list").addEventListener("click",e=>{const b=e.target.closest("button");if(b)c
 const esc=t=>String(t??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt()+";");
 let tasks=[],place="",days=3,view="board",ready=false,warn="";
 // 返事待ちを先頭に置く。押すとその区分だけを表示し、もう一度押すと全部に戻る
-const S=[["you","あなたの番",'<path d="M4 5h16v11H10l-5 4v-4H4z"/><path d="M8.5 10.5h7"/>'],["working","作業中",'<path d="M12 3a9 9 0 1 1-9 9"/><path d="M12 7v5l3 2"/>'],["done","一段落",'<circle cx="12" cy="12" r="9"/><path d="m8 12.5 3 3 5.5-6.5"/>']],icon=p=>`<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
+const S=[["you","返事待ち",'<path d="M4 5h16v11H10l-5 4v-4H4z"/><path d="M8.5 10.5h7"/>'],["working","進行中",'<path d="M12 3a9 9 0 1 1-9 9"/><path d="M12 7v5l3 2"/>'],["done","完了",'<circle cx="12" cy="12" r="9"/><path d="m8 12.5 3 3 5.5-6.5"/>']],icon=p=>`<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
 let only="";
 const ago=t=>{const m=Math.floor((Date.now()-t)/6e4);return m<1?"たった今":m<60?m+"分前":m<1440?Math.floor(m/60)+"時間前":Math.floor(m/1440)+"日前"};
 const since=()=>{const d=new Date();d.setHours(0,0,0,0);return d-(days-1)*864e5};
