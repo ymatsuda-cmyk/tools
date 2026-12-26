@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><title>Claude指示ボード</title>
+<meta name="claude:search" content="Claudeへの指示を入力するか、作業の状態を「作業中」「あなたの番」「一段落」の列で見て、カードから会話を開けるボード。指示の入力欄とよく使う作業のボタンもある。黒地に青緑の、タスクボード兼ランチャー。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Noto+Sans+JP:wght@400;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#111315;--card:#1c1f22;--line:#33383d;--ink:#eef1f2;--sub:#a9b2b7;--teal:#5fc4bd;--on:#0b1f1e;--warn:#f2b84b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,"Noto Sans JP",sans-serif;overflow-x:clip}
+main{max-width:1000px;margin:auto;padding:14px max(14px,2.5vw) 48px}
+[hidden]{display:none!important}
+nav,.seg{display:flex;background:var(--card);border-radius:24px;padding:4px}
+nav button{flex:1}
+nav button,.seg button{border:0;color:var(--sub);border-radius:20px}
+nav [aria-selected=true],.seg [aria-pressed=true]{background:#2c3135;color:var(--teal)}
+h1{font-size:24px;line-height:1.2;margin:20px 0 2px}h2{font-size:17px;margin:0 0 10px}h2 small,.sub{font-size:13px;color:var(--sub);font-weight:400}
+p{margin:8px 0}
+a,button{font:inherit;font-size:15px;font-weight:600;min-height:44px;padding:8px 14px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;cursor:pointer;border:1px solid var(--line);color:var(--ink);background:none}
+.go,.chips [aria-pressed=true]{background:var(--teal);color:var(--on);border-color:var(--teal)}
+.go[aria-disabled]{opacity:.4;pointer-events:none}
+:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.bar{display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between;margin:14px 0 20px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}.chips button{border-radius:22px}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.cols section:last-child{grid-column:1/-1}
+article{background:var(--card);border-radius:16px;padding:14px;margin-bottom:12px}
+article h3{font-size:16px;line-height:1.35;margin:6px 0}
+.top,.end{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;color:var(--sub)}
+.now{color:var(--teal);font-size:14px;overflow-wrap:anywhere}.old{color:var(--warn);font-size:13px}
+progress{width:100%;height:6px;accent-color:var(--teal)}
+textarea{width:100%;min-height:104px;font:inherit;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:inherit;resize:vertical}
+ul{list-style:none;margin:0;padding:0;background:var(--card);border-radius:16px}
+li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:14px}
+li+li{border-top:1px solid var(--line)}li b{display:block}li span{font-size:14px;color:var(--sub)}li .row{margin:0;flex-wrap:nowrap}
+#msg{min-height:24px;color:var(--teal)}
+@media(max-width:430px){li,.cols{grid-template-columns:minmax(0,1fr)}}
+</style></head><body><main>
+<nav role="tablist" aria-label="画面"><button role="tab" id="t1" aria-controls="board" aria-selected="true">AI進行中</button><button role="tab" id="t2" aria-controls="launch" aria-selected="false">ランチャー</button></nav>
+<div id="board" role="tabpanel" aria-labelledby="t1">
+<h1>AI進行中</h1><div class="sub" id="sum" role="status">読み込んでいます</div>
+<div class="bar"><div class="chips" id="places"></div><div class="seg" id="days"><button data-d="1">今日</button><button data-d="3">3日</button><button data-d="7">7日</button></div></div>
+<div class="cols" id="cols"></div>
+<div id="off" hidden><p>作業の状態は本人だけが見られるよう、Claude上のボードに表示します。</p><a class="go" href="https://claude.ai/artifact/2dMHxDvrkbr5u6azQBfYhb">Claude上のボードを開く</a></div>
+<p class="sub" id="note">状態は、Claudeが作業の節目に記録したものです。今の状態は「すべての作業」で確認できます。</p>
+<div class="row"><a href="https://claude.ai/code">すべての作業</a></div>
+</div>
+<div id="launch" role="tabpanel" aria-labelledby="t2" hidden>
+<h1><label for="ask">指示を書く</label></h1>
+<textarea id="ask" placeholder="例: 今週の会議メモから、やることを一覧にして"></textarea>
+<div class="row"><a class="go" id="open" aria-disabled="true">Claudeで開く</a><button id="copy" type="button">コピー</button></div>
+<p id="msg" role="status"></p>
+<h2>よく使う作業</h2>
+<ul id="list"></ul>
+<p class="sub">「開く」は指示文が入った新しい画面を開きます。確認してから送信してください。この方法で始めた作業は「AI進行中」には出ず、「すべての作業」に出ます。ボードに載せたいときは「コピー」してプロジェクトのチャットに貼り付けます。</p>
+</div>
+</main><script>{
+const jobs=[
+["ClipStockの要約","要約待ちの一覧から選んで処理","要約待ちを表示・変換して"],
+["気になる記事の要約","Notionの未処理ページが対象","気になる記事を要約して"],
+["動画の要約","状態が「完了」の動画が対象","完了の動画を処理して"],
+["議事録の要約","Notionの文字起こしが対象","Notionの文字起こしを要約して"],
+["Teamsの状況整理","昨日のやり取りと次の行動","昨日のTeamsを整理して。結果はファイルに保存せず、この画面に表示して"]];
+const $=i=>document.getElementById(i),url=t=>"https://claude.ai/code/new?q="+encodeURIComponent(t);
+$("list").innerHTML=jobs.map(([n,d,p],i)=>`<li><div><b>${n}</b><span>${d}</span></div><div class="row"><a class="go" href="${url(p)}" aria-label="${n}を開く">開く</a><button type="button" data-i="${i}" aria-label="${n}の指示文をコピー">コピー</button></div></li>`).join("");
+const sync=()=>{const t=$("ask").value.trim();if(t){$("open").href=url(t);$("open").removeAttribute("aria-disabled")}else{$("open").removeAttribute("href");$("open").setAttribute("aria-disabled","true")}};
+const copy=async t=>{if(!t){$("msg").textContent="先に指示を書いてください";return}try{await navigator.clipboard.writeText(t);$("msg").textContent="コピーしました"}catch{$("ask").value=t;sync();$("ask").select();$("msg").textContent="上の欄に入れました。選択してコピーしてください"}};
+$("ask").addEventListener("input",sync);
+$("copy").addEventListener("click",()=>copy($("ask").value.trim()));
+$("list").addEventListener("click",e=>{const b=e.target.closest("button");if(b)copy(jobs[b.dataset.i][2])});
+const esc=t=>String(t??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt()+";");
+let tasks=[],place="",days=3,view="board",ready=false;
+const S=[["working","作業中","Claudeが作業している"],["you","あなたの番","返事・確認を待っている"],["done","一段落","終わった作業"]];
+const ago=t=>{const m=Math.floor((Date.now()-t)/6e4);return m<1?"たった今":m<60?m+"分前":m<1440?Math.floor(m/60)+"時間前":Math.floor(m/1440)+"日前"};
+const since=()=>{const d=new Date();d.setHours(0,0,0,0);return d-(days-1)*864e5};
+const card=x=>{const n=+x.total||0,c=Math.min(+x.step||0,n),u=/^https:\/\//.test(x.url)?x.url:"";
+return `<article><div class="top"><span>${esc(x.place)}</span><span>${ago(x.t)}</span></div><h3>${esc(x.title)}</h3><p class="${x.state=="working"?"now":"sub"}">${esc(x.now)}</p>${n?`<progress max="${n}" value="${c}" aria-label="進み具合"></progress><div class="sub">${c}/${n}</div>`:""}${x.state=="working"&&Date.now()-x.t>72e5?`<p class="old">2時間以上、記録が更新されていません</p>`:""}<div class="end"><span>${esc(x.model)}</span>${u?`<a class="${x.state=="you"?"go":""}" href="${esc(u)}" aria-label="${esc(x.title)}を開く">開く</a>`:""}</div></article>`};
+const draw=()=>{for(const b of $("days").children)b.setAttribute("aria-pressed",b.dataset.d==days);
+if(!ready)return;
+const inDays=tasks.filter(x=>x.state!="done"||x.t>=since()),ps=[...new Set(inDays.map(x=>x.place))];if(!ps.includes(place))place="";
+$("places").innerHTML=[["","ぜんぶ"],...ps.map(p=>[p,p])].map(([v,l])=>`<button type="button" data-p="${esc(v)}" aria-pressed="${v==place}">${esc(l)} ${inDays.filter(x=>!v||x.place==v).length}</button>`).join("");
+const a=inDays.filter(x=>!place||x.place==place).sort((p,q)=>q.t-p.t);
+$("sum").textContent=S.map(([k,l])=>l+" "+a.filter(x=>x.state==k).length).join("・");
+$("cols").innerHTML=S.map(([k,l,d])=>{const r=a.filter(x=>x.state==k);return `<section><h2>${l} ${r.length} <small>${d}</small></h2>${r.map(card).join("")||'<p class="sub">ありません</p>'}</section>`}).join("")};
+const load=rows=>{tasks=rows.map(x=>({...x,t:Date.parse(x.at)||0}));ready=true;draw()};
+const show=v=>{view=v;$("board").hidden=v!="board";$("launch").hidden=v=="board";$("t1").setAttribute("aria-selected",v=="board");$("t2").setAttribute("aria-selected",v!="board")};
+$("t1").onclick=()=>show("board");$("t2").onclick=()=>show("launch");
+$("days").onclick=e=>{const b=e.target.closest("button");if(b){days=+b.dataset.d;draw()}};
+$("places").onclick=e=>{const b=e.target.closest("button");if(b){place=b.dataset.p;draw()}};
+draw();setInterval(draw,6e4);
+const fail=()=>{if(!ready)$("sum").textContent="状態を読み込めませんでした。下の「すべての作業」で確認してください"};
+// GitHub Pages には状態のデータを置かない(公開されるため)。ランチャーだけを使う
+const pages=location.hostname.endsWith(".github.io");
+if(pages){$("off").hidden=false;$("note").hidden=true;$("sum").textContent="このページでは状態を表示しません";document.querySelector(".bar").hidden=true;view="launch"}
+const timer=pages?0:setTimeout(fail,10000);
+if(!pages)(async()=>{const db=window.claude?.use?await claude.use("db"):null;if(!db){clearTimeout(timer);fail();return}
+db.collection("tasks").onSnapshot(s=>{clearTimeout(timer);load(s.docs.map(d=>d.data()))},()=>{clearTimeout(timer);fail()})})().catch(fail);
+const h=window.claude?.hot,start=d=>{if(d?.t)$("ask").value=d.t;if(d?.days)days=d.days;place=d?.place||"";show(d?.view||view);sync();draw()};
+h?.snapshot?.(()=>({t:$("ask").value,days,place,view}));
+h?.ready?h.ready(start):start(h?.data);
+}</script></body></html>
