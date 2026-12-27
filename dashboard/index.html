@@ -573,6 +573,11 @@
 </style>
 <script>
   if(new URLSearchParams(location.search).has('sidebar')) document.documentElement.classList.add('is-sidebar');
+  // dashrun:// などのリンクを開く。DashboardBar（Windows版）の中では pywebview 経由で Windows に渡す
+  window.openScheme = function(u){
+    var api = window.pywebview && window.pywebview.api;
+    if(api && api.open_external){ api.open_external(u); } else { window.location.href = u; }
+  };
 </script>
 </head>
 <body>
@@ -1840,7 +1845,7 @@ const LAUNCHERS = {
   scheme: {
     launch(path){
       // ブラウザがWindowsに登録された dashrun ハンドラへ渡すだけなので、起動結果は戻らない
-      window.location.href = 'dashrun://launch?path=' + encodeURIComponent(path);
+      openScheme('dashrun://launch?path=' + encodeURIComponent(path));
       return Promise.resolve({ status:'unknown' });
     }
   },
@@ -1912,8 +1917,8 @@ async function openResource(r){
   }
   const b = findBrowser(r.browser);
   if(r.url && b && /^https:\/\//.test(r.url)){
-    window.location.href = 'dashrun://openurl?exe=' + encodeURIComponent(b.exe) +
-      (b.profile ? '&profile=' + encodeURIComponent(b.profile) : '') + '&url=' + encodeURIComponent(r.url);
+    openScheme('dashrun://openurl?exe=' + encodeURIComponent(b.exe) +
+      (b.profile ? '&profile=' + encodeURIComponent(b.profile) : '') + '&url=' + encodeURIComponent(r.url));
     return;
   }
   if(r.url) window.open(r.url, '_blank');
@@ -4327,10 +4332,10 @@ function wireMail(card){
       if(!url){ toast('このメールには開き先のURLがありません'); return; }
       const b = findBrowser((launcherSettings.mailBrowsers || {})[el.dataset.mailAccount]);
       if(b && /^https:\/\//.test(url)){
-        window.location.href = 'dashrun://openurl?exe=' + encodeURIComponent(b.exe) +
-          (b.profile ? '&profile=' + encodeURIComponent(b.profile) : '') + '&url=' + encodeURIComponent(url);
+        openScheme('dashrun://openurl?exe=' + encodeURIComponent(b.exe) +
+          (b.profile ? '&profile=' + encodeURIComponent(b.profile) : '') + '&url=' + encodeURIComponent(url));
       } else if(el.dataset.mailAccount === 'work2'){
-        window.location.href = 'dashrun://openmail?account=work2&url=' + encodeURIComponent(url);
+        openScheme('dashrun://openmail?account=work2&url=' + encodeURIComponent(url));
       } else {
         window.open(url, '_blank', 'noopener,noreferrer');
       }
