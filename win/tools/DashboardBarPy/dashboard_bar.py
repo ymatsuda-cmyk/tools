@@ -2,6 +2,11 @@
 DashboardBar（Python版）
 ダッシュボードを Edge のアプリモードで開き、画面の端に AppBar（サイドバー）として固定する。
 
+表示方法（設定で切替）:
+  重ねて表示（既定・CopyTank 風）: つまみだけが画面の端に出ていて、クリックでダッシュボードが
+      つまみごと滑り出て他の画面の上に重なる。マウスが離れると引っ込む（固定表示なら出したまま）
+  押しのけて固定: 従来どおり画面の端を予約し、他の画面はその横に並ぶ
+
 操作:
   つまみクリック: 展開/収納   つまみ上下ドラッグ: 位置移動   帯左右ドラッグ: 幅変更
   帯ホバー: 覗き見   Ctrl+Alt+D: 切替   右クリック / タスクトレイ: メニュー
@@ -9,7 +14,7 @@ DashboardBar（Python版）
 
 標準ライブラリのみ（ctypes + tkinter + winreg）。pythonw.exe で起動する想定。
 """
-VERSION = "2.0.1"
+VERSION = "2.1.0"
 
 import collections
 import ctypes
@@ -124,6 +129,10 @@ IsWindow = _fn(user32, "IsWindow", wt.BOOL, wt.HWND)
 SetWindowPos = _fn(user32, "SetWindowPos", wt.BOOL, wt.HWND, wt.HWND,
                    ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, wt.UINT)
 ShowWindow = _fn(user32, "ShowWindow", wt.BOOL, wt.HWND, ctypes.c_int)
+BeginDeferWindowPos = _fn(user32, "BeginDeferWindowPos", wt.HANDLE, ctypes.c_int)
+DeferWindowPos = _fn(user32, "DeferWindowPos", wt.HANDLE, wt.HANDLE, wt.HWND, wt.HWND,
+                     ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, wt.UINT)
+EndDeferWindowPos = _fn(user32, "EndDeferWindowPos", wt.BOOL, wt.HANDLE)
 GetCursorPos = _fn(user32, "GetCursorPos", wt.BOOL, ctypes.POINTER(wt.POINT))
 GetWindowRect = _fn(user32, "GetWindowRect", wt.BOOL, wt.HWND, ctypes.POINTER(RECT))
 GetAncestor = _fn(user32, "GetAncestor", wt.HWND, wt.HWND, wt.UINT)
@@ -151,10 +160,19 @@ try:
 except AttributeError:
     GetDpiForSystem = lambda: 96  # noqa: E731
 
+# 画面の書き換えに合わせてコマを進める（スライドを滑らかにするため）
+DwmFlush = _fn(dwmapi, "DwmFlush", ctypes.c_long)
+try:
+    winmm = ctypes.WinDLL("winmm")
+    timeBeginPeriod = _fn(winmm, "timeBeginPeriod", wt.UINT, wt.UINT)
+    timeEndPeriod = _fn(winmm, "timeEndPeriod", wt.UINT, wt.UINT)
+except (OSError, AttributeError):
+    timeBeginPeriod = timeEndPeriod = lambda ms: 0  # noqa: E731
+
 ABM_NEW, ABM_REMOVE, ABM_QUERYPOS, ABM_SETPOS = 0, 1, 2, 3
 ABE_LEFT, ABE_RIGHT = 0, 2
 ABN_POSCHANGED = 1
-SWP_NOACTIVATE = 0x10
+SWP_NOSIZE, SWP_NOZORDER, SWP_NOACTIVATE = 0x1, 0x4, 0x10
 SW_HIDE, SW_SHOWNOACTIVATE = 0, 4
 HWND_TOPMOST = wt.HWND(-1)
 WM_CLOSE = 0x0010
@@ -195,7 +213,10 @@ DEFAULTS = {
     "StripColor": "#C9C5BC",
     "TabColor": "#D3D1C7",
     "ArrowColor": "#B4B2A9",
-    "AnimationMs": 260,
+    "Mode": "overlay",           # overlay = 重ねて表示（CopyTank 風） / dock = 押しのけて固定
+    "Pinned": False,             # 重ねて表示のとき、マウスが離れても閉じない
+    "SlideInMs": 200,            # 滑り出る時間
+    "SlideOutMs": 160,           # 引っ込む時間
     "HoverPeek": True,
     "HideOnFullscreen": True,    # 全画面アプリ中は隠す
     "AutoRecover": True,         # ダッシュボードが閉じたら開き直す
@@ -220,6 +241,9 @@ def load_settings():
         log.warning("settings.json の読込に失敗: %s", e)
     s.pop("Frameless", None)
     s.pop("TabHoverColor", None)
+    s.pop("AnimationMs", None)   # v2.1 で SlideInMs / SlideOutMs に分けた
+    if s.get("Mode") not in ("overlay", "dock"):
+        s["Mode"] = "overlay"
     s["Width"] = max(s["MinWidth"], min(s["MaxWidth"], int(s["Width"])))
     if s["Side"] not in ("left", "right"):
         s["Side"] = "left"
@@ -482,6 +506,7 @@ class DashboardBar:
         self.tab_drag_pos = 0.5
         self.hover_since = None
         self.out_since = None
+        self.entered = False        # 重ねて表示：開いてからマウスが一度でも中に入ったか
         self.hotkey_prev = False
         self.poll_count = 0
 
@@ -510,6 +535,9 @@ class DashboardBar:
         # ---- メニュー（右クリック・タスクトレイ共通） ----
         self.menu = tk.Menu(self.root, tearoff=0, postcommand=self._update_menu)
         self.menu.add_command(label="収納", command=self.menu_toggle)
+        self.pin_var = tk.BooleanVar(value=bool(self.s["Pinned"]))
+        self.menu.add_checkbutton(label="固定表示（マウスが離れても閉じない）", variable=self.pin_var,
+                                  command=lambda: self.set_pinned(self.pin_var.get()))
         self.menu.add_command(label="再読み込み", command=self.reload)
         self.menu.add_command(label="設定…", command=self.open_settings)
         self.menu.add_command(label="更新を確認", command=lambda: self.check_update(manual=True))
@@ -552,7 +580,7 @@ class DashboardBar:
                                                         ctypes.cast(self._wndproc_ref, ctypes.c_void_p))
             DragAcceptFiles(h, True)
 
-        self.appbar_register()
+        self.appbar_register()          # 重ねて表示では何もしない
         self.tray_add()
         self._shape_tab()
         self._refresh_monitor()
@@ -586,6 +614,10 @@ class DashboardBar:
     @property
     def S(self):
         return int(self.s["StripWidth"])
+
+    @property
+    def overlay(self):
+        return self.s["Mode"] == "overlay"
 
     @property
     def left(self):
@@ -692,6 +724,17 @@ class DashboardBar:
 
     def _update_menu(self):
         self.menu.entryconfigure(0, label="収納" if self.state == EXPANDED else "展開")
+        self.pin_var.set(bool(self.s["Pinned"]))
+        self.menu.entryconfigure(1, state="normal" if self.overlay else "disabled")
+
+    def set_pinned(self, on):
+        self.s["Pinned"] = bool(on)
+        save_settings(self.s)
+        self.pin_var.set(bool(on))
+        self.entered = False
+        self.out_since = None
+        if on and self.state == PEEK:
+            self.goto(EXPANDED)
 
     def show_menu(self, x, y):
         try:
@@ -717,9 +760,19 @@ class DashboardBar:
             self.goto(EXPANDED)
 
     # ================= AppBar（領域の予約） =================
+    def appbar_unregister(self):
+        if self.registered:
+            SHAppBarMessage(ABM_REMOVE, ctypes.byref(self._abd()))
+            self.registered = False
+        self.reserved = None
+
     def appbar_register(self):
         if self.registered:
             SHAppBarMessage(ABM_REMOVE, ctypes.byref(self._abd()))
+            self.registered = False
+        if self.overlay:          # 重ねて表示では画面の端を予約しない
+            self.reserved = None
+            return
         abd = self._abd()
         abd.uCallbackMessage = self.appbar_msg
         SHAppBarMessage(ABM_NEW, ctypes.byref(abd))
@@ -737,6 +790,12 @@ class DashboardBar:
         return target
 
     def reserve(self, dip, force=False):
+        if self.overlay:
+            # 予約はせず、画面の端そのものを基準にする（他の画面の上に重なる）
+            self.appbar_unregister()
+            m = self._refresh_monitor()["rect"]
+            self.anchor = m.left if self.left else m.right
+            return
         if not self.registered or (not force and dip == self.reserved):
             return
         self.reserved = dip
@@ -799,34 +858,78 @@ class DashboardBar:
                 log.info("frame insets: %s", ins)
             self.insets = ins
 
-    def strip_x(self):
+    def strip_w(self):
+        """帯の幅（px）。重ねて表示では閉じているとき帯を出さず、開くにつれて現れる"""
         spx = self.px(self.S)
-        v = self.px(self.visible)
-        return self.anchor + v if self.left else self.anchor - v - spx
+        if not self.overlay:
+            return spx
+        return int(round(spx * max(0.0, min(1.0, self.visible / max(1, self.W)))))
 
-    def layout(self):
-        if self.fullscreen_hidden:
-            return
-        wpx, spx = self.px(self.W), self.px(self.S)
+    def strip_x(self):
+        v = self.px(self.visible)
+        return self.anchor + v if self.left else self.anchor - v - self.strip_w()
+
+    def frame_rects(self):
+        """(Edge, 帯, つまみ) それぞれの (x, y, w, h)"""
+        wpx, spx = self.px(self.W), self.strip_w()
         sx = self.strip_x()
         h = self.bottom - self.top
         tb = self.px(self.s["TitleBarHeight"]) if self.s.get("HideTitleBar") else 0
         il, _, ir, ib = self.insets
         # 中身は幅を保ったまま、帯の外側から出入りする。見えない枠とタイトルバーの分は外へ逃がす
         ex = (sx - wpx - il) if self.left else (sx + spx - il)
-        self.expected = (ex, self.top - tb, wpx + il + ir, h + tb + ib)
-        SetWindowPos(self.edge, HWND_TOPMOST, *self.expected, SWP_NOACTIVATE)
-        self.root.geometry(f"{spx}x{h}+{sx}+{self.top}")
-        self.place_tab()
-
-    def place_tab(self):
-        spx = self.px(self.S)
-        sx = self.strip_x()
-        h = self.bottom - self.top
+        edge = (ex, self.top - tb, wpx + il + ir, h + tb + ib)
+        strip = (sx, self.top, spx, h)
         tw, th = self.px(self.s["TabWidth"]), self.px(self.s["TabHeight"])
         pos = max(0.0, min(1.0, float(self.s["TabPosition"])))
         tx = sx + spx if self.left else sx - tw
-        self.tab.geometry(f"{tw}x{th}+{tx}+{self.top + int((h - th) * pos)}")
+        tab = (tx, self.top + int((h - th) * pos), tw, th)
+        return edge, strip, tab
+
+    def _show_strip(self, on):
+        if bool(IsWindowVisible(self.strip_hwnd)) != on:
+            ShowWindow(self.strip_hwnd, SW_SHOWNOACTIVATE if on else SW_HIDE)
+
+    def layout(self):
+        if self.fullscreen_hidden:
+            return
+        edge, strip, _ = self.frame_rects()
+        self.expected = edge
+        SetWindowPos(self.edge, HWND_TOPMOST, *edge, SWP_NOACTIVATE)
+        sx, sy, sw, sh = strip
+        if sw > 0:
+            self.root.geometry(f"{sw}x{sh}+{sx}+{sy}")
+        self._show_strip(sw > 0)
+        self.place_tab()
+
+    def place_tab(self):
+        tx, ty, tw, th = self.frame_rects()[2]
+        self.tab.geometry(f"{tw}x{th}+{tx}+{ty}")
+
+    def layout_frame(self):
+        """アニメーション中の1コマ：Edge・帯・つまみを同時に動かす（大きさは変えない）"""
+        edge, strip, tab = self.frame_rects()
+        self.expected = edge
+        sw = strip[2]
+        if sw > 0:
+            self._show_strip(True)
+        hdwp = BeginDeferWindowPos(3)
+        if hdwp:
+            hdwp = DeferWindowPos(hdwp, self.edge, None, edge[0], edge[1], 0, 0,
+                                  SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE) or None
+        if hdwp and sw > 0:
+            flags = SWP_NOZORDER | SWP_NOACTIVATE | (SWP_NOSIZE if not self.overlay else 0)
+            hdwp = DeferWindowPos(hdwp, self.strip_hwnd, None, *strip, flags) or None
+        if hdwp:
+            hdwp = DeferWindowPos(hdwp, self.tab_hwnd, None, tab[0], tab[1], 0, 0,
+                                  SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE) or None
+        if hdwp:
+            EndDeferWindowPos(hdwp)
+        else:
+            self.layout()
+            return
+        if sw == 0:
+            self._show_strip(False)
 
     def _shape_tab(self):
         """つまみを角の丸い台形に切り抜く（右配置では左右反転）"""
@@ -849,9 +952,14 @@ class DashboardBar:
     def goto(self, target):
         if target == self.state:
             return
+        if target == PEEK and self.overlay and self.s["Pinned"]:
+            target = EXPANDED
+        prev = self.state
         self.state = target
         self.update_arrow()
         self.out_since = None
+        if target == EXPANDED and prev != PEEK:
+            self.entered = False
         if target in (EXPANDED, COLLAPSED) and self.s["LastState"] != target:
             self.s["LastState"] = target
             save_settings(self.s)
@@ -859,50 +967,64 @@ class DashboardBar:
         if target == EXPANDED:
             self.reserve(self.W + self.S)          # 予約を広げてから
             ShowWindow(self.edge, SW_SHOWNOACTIVATE)
-            self.animate(self.W, None)             # スライドイン
+            self.animate(self.W, None, self.s["SlideInMs"])     # スライドイン
         elif target == COLLAPSED:
             def done():
                 self.reserve(self.S)               # スライドアウト後に予約を縮める
                 ShowWindow(self.edge, SW_HIDE)
-            self.animate(0, done)
+            self.animate(0, done, self.s["SlideOutMs"])
         elif target == PEEK:
             self.reserve(self.S)
             ShowWindow(self.edge, SW_SHOWNOACTIVATE)
-            self.animate(self.W, None)
+            self.animate(self.W, None, self.s["SlideInMs"])
 
     def toggle(self):
         self.goto(COLLAPSED if self.state == EXPANDED else EXPANDED)
 
     def cancel_anim(self):
-        if self.anim_id is not None:
+        if self.anim_id is not None and self.anim_id != "loop":
             self.root.after_cancel(self.anim_id)
-            self.anim_id = None
+        self.anim_id = None
 
-    def animate(self, to, done):
+    def animate(self, to, done, ms):
+        """画面の書き換え（垂直同期）に合わせて 1 コマずつ動かす。
+        tkinter のタイマー（約 15ms 刻み）より細かく、Edge・帯・つまみを同時に動かすので滑らか。
+        200ms 前後で終わるので、その間はこのループで占有する"""
         self.cancel_anim()
         frm = self.visible
-        ms = int(self.s["AnimationMs"])
+        ms = int(ms)
         if ms <= 0 or abs(to - frm) < 1:
             self.visible = to
             self.layout()
             if done:
                 done()
             return
-        t0 = time.perf_counter()
-
-        def step():
-            t = min(1.0, (time.perf_counter() - t0) * 1000.0 / ms)
-            eased = 1 - (1 - t) ** 3
-            self.visible = frm + (to - frm) * eased
-            self.layout()
-            if t < 1.0:
-                self.anim_id = self.root.after(10, step)
-            else:
-                self.anim_id = None
-                if done:
-                    done()
-
-        step()
+        opening = to > frm
+        dur = ms / 1000.0 * min(1.0, abs(to - frm) / max(1, self.W))   # 途中からでも速さを揃える
+        dur = max(dur, 0.06)
+        self.anim_id = "loop"
+        timeBeginPeriod(1)
+        try:
+            t0 = time.perf_counter()
+            while True:
+                t = min(1.0, (time.perf_counter() - t0) / dur)
+                # 出るときは減速（ease-out）、引っ込むときは加速（ease-in）。CopyTank と同じ動き
+                eased = 1 - (1 - t) ** 3 if opening else t ** 2.4
+                self.visible = frm + (to - frm) * eased
+                self.layout_frame()
+                if t >= 1.0:
+                    break
+                if DwmFlush() != 0:          # 合成が無効なときなど
+                    time.sleep(0.008)
+        except Exception:
+            log.exception("animate")
+            self.visible = to
+        finally:
+            timeEndPeriod(1)
+            self.anim_id = None
+        self.layout()                          # tkinter 側の位置情報も揃える
+        if done:
+            done()
 
     # ================= 帯：クリック / 左右ドラッグで幅 =================
     def on_press(self, e):
@@ -1194,10 +1316,13 @@ class DashboardBar:
                 busy = self.down or self.tab_down
                 now = time.time()
 
-                if self.s["HoverPeek"] and self.state == COLLAPSED and not busy and in_strip:
+                # 覗き見の開始：押しのけて固定は帯、重ねて表示はつまみ（帯は閉じると消えるため）
+                hover_in = in_tab if self.overlay else in_strip
+                delay = 0.4 if self.overlay else 0.25
+                if self.s["HoverPeek"] and self.state == COLLAPSED and not busy and hover_in:
                     if self.hover_since is None:
                         self.hover_since = now
-                    elif now - self.hover_since > 0.25:
+                    elif now - self.hover_since > delay:
                         self.hover_since = None
                         self.goto(PEEK)
                 else:
@@ -1209,6 +1334,19 @@ class DashboardBar:
                     elif self.out_since is None:
                         self.out_since = now
                     elif now - self.out_since > 0.4:
+                        self.goto(COLLAPSED)
+
+                # 重ねて表示：一度中に入ったマウスが離れたら引っ込む（固定表示なら出したまま）
+                if (self.overlay and self.state == EXPANDED and not self.s["Pinned"]
+                        and not busy and not self.dragging):
+                    if in_strip or in_tab or inside(p, rect_of(self.edge)):
+                        self.entered = True
+                        self.out_since = None
+                    elif not self.entered:
+                        pass
+                    elif self.out_since is None:
+                        self.out_since = now
+                    elif now - self.out_since > 0.5:
                         self.goto(COLLAPSED)
         except Exception:
             log.exception("fast_poll")
@@ -1353,6 +1491,14 @@ class SettingsWindow:
         cb.bind("<<ComboboxSelected>>", lambda e: self.set_monitor(labels.index(self.mon_var.get())))
         line("モニター", cb)
 
+        mode = ttk.Frame(f)
+        self.mode_var = tk.StringVar(value=s["Mode"])
+        ttk.Radiobutton(mode, text="他の画面に重ねる", value="overlay", variable=self.mode_var,
+                        command=self.set_mode).pack(side="left")
+        ttk.Radiobutton(mode, text="押しのけて固定", value="dock", variable=self.mode_var,
+                        command=self.set_mode).pack(side="left", padx=(12, 0))
+        line("表示方法", mode)
+
         side = ttk.Frame(f)
         self.side_var = tk.StringVar(value=s["Side"])
         ttk.Radiobutton(side, text="左端", value="left", variable=self.side_var,
@@ -1379,7 +1525,10 @@ class SettingsWindow:
 
         # ---- 動作 ----
         section("動作")
-        check("帯にマウスを乗せたら覗き見表示する", "HoverPeek")
+        check("つまみ（固定時は帯）にマウスを乗せたら開く", "HoverPeek")
+        self.pinned_var = tk.BooleanVar(value=bool(s["Pinned"]))
+        check("重ねるとき、マウスが離れても閉じない（固定表示）", var=self.pinned_var,
+              cmd=lambda: bar.set_pinned(self.pinned_var.get()))
         check("全画面アプリの使用中は隠す", "HideOnFullscreen")
         check("ダッシュボードが閉じたら自動で開き直す", "AutoRecover")
 
@@ -1413,6 +1562,11 @@ class SettingsWindow:
 
     def set_monitor(self, i):
         self.bar.s["Monitor"] = self.mons[i]["device"]
+        save_settings(self.bar.s)
+        self.bar.reposition()
+
+    def set_mode(self):
+        self.bar.s["Mode"] = self.mode_var.get()
         save_settings(self.bar.s)
         self.bar.reposition()
 

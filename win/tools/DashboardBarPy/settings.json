@@ -14,7 +14,10 @@
   "StripColor": "#C9C5BC",
   "TabColor": "#D3D1C7",
   "ArrowColor": "#B4B2A9",
-  "AnimationMs": 260,
+  "Mode": "overlay",
+  "Pinned": false,
+  "SlideInMs": 200,
+  "SlideOutMs": 160,
   "HoverPeek": true,
   "HideOnFullscreen": true,
   "AutoRecover": true,
@@ -25,4 +28,4 @@
   "UpdateUrl": "https://raw.githubusercontent.com/ymatsuda-cmyk/tools/main/dashboardbar/dashboard_bar.py",
   "HideTitleBar": true,
   "TitleBarHeight": 32
-}
+}
