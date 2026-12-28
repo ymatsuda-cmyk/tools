@@ -354,6 +354,82 @@ main{display:flex;flex-direction:column;min-height:0;background:var(--panel)}
 #inkBody .igo{flex:none;padding:4px 8px;font-size:12px}
 #inkBody .none{color:var(--muted);font-size:13px;padding:24px;text-align:center}
 @media (max-width:720px){#inkListDlg.wide{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border-radius:0;padding:12px}#inkListDlg form{max-height:calc(100dvh - 24px);height:100%}#inkBody .grid{grid-template-columns:minmax(0,1fr)}#inkListBtn .lb{display:none}#inkBody .ith{width:96px}}
+/* 画像一覧 */
+#galBtn{display:inline-flex;align-items:center;gap:5px;padding:5px 10px}
+#galBtn svg{width:17px;height:17px}
+#galBtn .n{font-size:12px;font-variant-numeric:tabular-nums;color:var(--accent);font-weight:600}
+#galBtn .n:empty{display:none}
+#galDlg.wide{width:min(1180px,96vw);height:92vh}
+#galDlg.wide form{grid-template-rows:auto auto minmax(0,1fr);height:100%}
+#galDlg .tbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#galDlg .tbar input{flex:1 1 160px;width:auto;padding:6px 10px}
+#galSum{font-size:13px;color:var(--muted)}
+#galDlg .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+#galDlg .seg button{border:0;border-radius:0;padding:6px 12px;background:var(--panel);color:var(--muted)}
+#galDlg .seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+#galBody{min-height:0;overflow:auto;overscroll-behavior:contain;margin:0 -18px -16px}
+#galBody .none{color:var(--muted);font-size:13px;padding:24px;text-align:center}
+#galBody .gh{display:flex;align-items:baseline;gap:8px;padding:14px 18px 8px;font-size:15px}
+#galBody .gh h3{margin:0;font-size:15px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;border-radius:4px}
+#galBody .gh h3:hover{color:var(--accent);text-decoration:underline}
+#galBody .gh .sub{flex:none;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+#galBody .gg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));grid-auto-flow:dense;gap:2px}
+#galBody .gc{position:relative;aspect-ratio:1;padding:0;border:0;border-radius:0;background:var(--paper);overflow:hidden;min-width:0;color:var(--muted);font-size:11px}
+#galBody .gc img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+#galBody .gc:focus-visible{outline-offset:-3px}
+#galBody .gc[aria-pressed="true"]::after{content:"";position:absolute;inset:0;border:3px solid #FFD24A;box-shadow:inset 0 0 0 1px rgba(0,0,0,.45);border-radius:inherit}
+#galBody.pick{display:flex;flex-direction:column;overflow:hidden}
+#galBody.pick .gl{flex:0 0 56%;min-height:0;display:flex;flex-direction:column}
+#galBody.pick .gp{position:relative;flex:1 1 0;min-height:0;width:100%;padding:0;border:0;border-radius:0;background:#0C0E10;color:#C9CED3;overflow:hidden;cursor:zoom-in}
+#galBody.pick .gp img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#galBody.pick .gp .fx{position:absolute;right:12px;bottom:12px;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:rgba(12,14,16,.72);color:#fff}
+#galBody.pick .gp .fx svg{width:20px;height:20px}
+#galBody.pick .gm{flex:none;display:flex;align-items:baseline;gap:10px;padding:10px 18px}
+#galBody.pick .gm b{flex:1;min-width:0;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#galBody.pick .gm span{flex:none;font-size:12px;color:var(--muted)}
+#galBody.pick .gw{flex:1 1 0;min-height:0;overflow:auto;overscroll-behavior:contain}
+#galBody.pick .gg{grid-template-columns:repeat(auto-fill,minmax(84px,1fr));align-content:start;gap:6px;padding:2px 10px 16px}
+#galBody.pick .gc{border-radius:6px}
+@media (min-width:821px) and (orientation:landscape){
+  #galBody.pick{flex-direction:row}
+  #galBody.pick .gl{flex:1 1 60%}
+  #galBody.pick .gw{flex:0 0 38%}
+}
+@media (max-width:820px){
+  #galDlg.wide{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border:0;border-radius:0;padding:12px;padding-top:calc(12px + env(safe-area-inset-top,0px));padding-bottom:env(safe-area-inset-bottom,0px)}
+  #galDlg.wide form{max-height:none}
+  #galBody{margin:0 -12px}
+  #galBody .gh{padding:14px 12px 8px}
+  #galBody.pick .gm{padding:10px 12px}
+  #galBtn .lb{display:none}
+  #app>header{overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+  #app>header::-webkit-scrollbar{display:none}
+}
+@media (max-width:600px){#galBody .gc.big{grid-column:span 2;grid-row:span 2}#galBody:not(.pick) .gg{grid-template-columns:repeat(3,minmax(0,1fr))}#galBody.pick .gg{grid-template-columns:repeat(4,minmax(0,1fr))}}
+/* 画像一覧からの全画面表示 */
+#gvDlg{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;padding:0;border:0;border-radius:0;background:#0C0E10;color:#fff;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#gvStage{position:absolute;inset:0;overflow:hidden;touch-action:none;cursor:zoom-in}
+#gvStage.zoomed{cursor:grab}
+#gvTrack{position:absolute;inset:0}
+#gvTrack .sl{position:absolute;top:0;width:100%;height:100%;overflow:hidden}
+#gvTrack .sl img{position:absolute;left:0;top:0;transform-origin:0 0;max-width:none;pointer-events:none;-webkit-user-drag:none}
+#gvTrack .sl .ld{position:absolute;inset:0;display:grid;place-items:center;color:#C9CED3;font-size:14px}
+#gvDlg.anim #gvTrack,#gvDlg.anim #gvTrack img{transition:transform .22s ease-out}
+#gvDlg .gvb{position:absolute;left:0;right:0;display:flex;align-items:center;background:rgba(12,14,16,.92)}
+#gvDlg .gvb.t{top:0;gap:8px;padding:6px 8px;padding-top:calc(6px + env(safe-area-inset-top,0px))}
+#gvDlg .gvb.b{bottom:0;justify-content:center;gap:6px;padding:4px;padding-bottom:calc(4px + env(safe-area-inset-bottom,0px))}
+#gvDlg.bare .gvb{display:none}
+#gvDlg .gvb button{height:44px;min-width:48px;border:0;background:none;color:#fff;font-size:15px;display:inline-flex;align-items:center;justify-content:center;gap:2px;padding:0 8px}
+#gvDlg .gvb button:hover{background:rgba(255,255,255,.12)}
+#gvDlg button:focus-visible{outline-color:#FFD24A}
+#gvDlg .gvb svg{width:22px;height:22px}
+#gvTitle{flex:1;min-width:0;text-align:center;font-size:15px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#gvCount{flex:none;font-size:14px;color:#C9CED3;font-variant-numeric:tabular-nums}
+#gvPct{min-width:72px!important;font-variant-numeric:tabular-nums}
+#gvMap{position:absolute;right:14px;top:calc(70px + env(safe-area-inset-top,0px));overflow:hidden;border-radius:4px;background:#0C0E10;outline:3px solid #0C0E10;pointer-events:none}
+#gvMap img{display:block;width:100%;height:100%;opacity:.7}
+#gvMap i{position:absolute;border:3px solid #FF9D1C}
+@media (prefers-reduced-motion:reduce){#gvDlg.anim #gvTrack,#gvDlg.anim #gvTrack img{transition:none}}
 #retroBtn{display:inline-flex;align-items:center;gap:5px;padding:5px 10px}
 #retroBtn svg{width:17px;height:17px}
 #retroBtn[hidden]{display:none}
@@ -976,6 +1052,7 @@ body.kb #panes .host .cm-content{padding-top:6px;padding-bottom:30vh}
     <button type="button" id="status" aria-live="polite" aria-haspopup="dialog" aria-expanded="false" title="同期の状態（クリックで詳細）"></button>
     <button id="linkBtn" title="リンクを一覧（メモの URL を集めて表示）" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><span class="lb">リンク</span><span class="n" id="linkCnt"></span></button>
     <button id="inkListBtn" title="キャンバスを一覧（メモの手書きボードを集めて表示）" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 15c1.5-3 3-4.5 4-3.5s-1 3 .5 3.5 2.5-3 5-4.5"/></svg><span class="lb">キャンバス</span><span class="n" id="inkCnt"></span></button>
+    <button id="galBtn" title="画像を一覧（メモの画像を集めて表示）" aria-label="画像を一覧" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="m4 18 5.5-5 3.5 3 3-2.5 4.5 4"/></svg><span class="lb">画像</span><span class="n" id="galCnt"></span></button>
     <button id="retroBtn" hidden title="このメモの振り返り（＜フェーズ＞・①課題・→対策）をボードで見る" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="7" height="6" rx="1.5"/><rect x="14" y="4" width="7" height="6" rx="1.5"/><rect x="3" y="14" width="7" height="6" rx="1.5"/><path d="M10 7h4M6.5 10v4"/></svg><span class="lb">振り返り</span></button>
     <button id="taskBtn" title="タスクを一覧（メモの - [ ] を集めて表示）" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4" width="6" height="6" rx="1.5"/><path d="m4.8 16.2 1.6 1.6 2.8-3"/><path d="M13 7h7.5M13 16.5h7.5"/></svg><span class="lb">タスク</span><span class="n" id="taskCnt"></span></button>
     <button id="newBtn" class="primary">新規メモ</button>
@@ -1176,6 +1253,31 @@ body.kb #panes .host .cm-content{padding-top:6px;padding-bottom:30vh}
     </div>
     <div id="inkBody"></div>
   </form>
+</dialog>
+<dialog id="galDlg" class="wide" aria-labelledby="galTitle">
+  <form method="dialog">
+    <div class="dhead"><h2 id="galTitle">画像</h2><button value="close" class="ib" title="閉じる（Esc）" aria-label="閉じる"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="tbar">
+      <span id="galSum"></span>
+      <span class="seg" role="group" aria-label="見せ方"><button type="button" id="gal_grid" aria-pressed="true">一覧</button><button type="button" id="gal_pick" aria-pressed="false">大きく表示</button></span>
+      <input type="search" id="galQ" placeholder="メモ名・見出しで絞り込み" aria-label="画像を絞り込み" autocomplete="off">
+    </div>
+    <div id="galBody"></div>
+  </form>
+</dialog>
+<dialog id="gvDlg" aria-label="画像の全画面表示">
+  <div id="gvStage"><div id="gvTrack"></div></div>
+  <div id="gvMap" class="hidden" aria-hidden="true"><img alt=""><i></i></div>
+  <div class="gvb t">
+    <button type="button" id="gvBack" title="一覧へ戻る（Esc）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>一覧</button>
+    <span id="gvTitle"></span><span id="gvCount" aria-live="polite"></span>
+    <button type="button" id="gvMemo" title="この画像があるメモへ">メモへ</button>
+  </div>
+  <div class="gvb b">
+    <button type="button" id="gvOut" title="縮小（−）" aria-label="縮小"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+    <button type="button" id="gvPct" title="元の大きさに戻す（0）">100%</button>
+    <button type="button" id="gvIn" title="拡大（＋）" aria-label="拡大"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button>
+  </div>
 </dialog>
 <dialog id="retroDlg" aria-labelledby="rtTitle">
   <form method="dialog">
@@ -4245,7 +4347,7 @@ $('#favFilter').onclick = () => { favOnly = !favOnly; renderList(); };
 
 function renderList(){
   if (renamingId && document.activeElement?.classList.contains('rename')) return;  // 名前の入力中は描き直さない
-  updateTaskBtn(); updateLinkBtn(); updateInkListBtn(); updateRetroBtn(); updateKeyTitles();
+  updateTaskBtn(); updateLinkBtn(); updateInkListBtn(); updateGalBtn(); updateRetroBtn(); updateKeyTitles();
   renderTagCloud(); renderFilters(); renderFolders();
   const q = parseQuery($('#q').value);
   const key = JSON.stringify(q.words);
@@ -5246,6 +5348,8 @@ async function lock(){
   closeSyncPop();
   if ($('#taskDlg').open) $('#taskDlg').close();
   if ($('#linkDlg').open) $('#linkDlg').close();
+  if ($('#gvDlg').open) $('#gvDlg').close();
+  if ($('#galDlg').open) $('#galDlg').close();
   if (cfgTimer) await saveSettings().catch(() => {});
   if (hasPending()) await sync();
   await saveLocal();
@@ -5254,7 +5358,7 @@ async function lock(){
   for (const f of fileInfo.values()) URL.revokeObjectURL(f.url);
   fileInfo.clear(); clearTimeout(retryTimer);
   for (const u of imgURLs.values()) URL.revokeObjectURL(u);
-  imgURLs.clear(); pendingImgs = new Set();
+  imgURLs.clear(); galClear(); pendingImgs = new Set();
   resetPanes(); renderPanes();
   clearTimeout(syncTimer); clearTimeout(localTimer);
   viewCfg = { ...VIEW_DEFAULT }; applyView();
@@ -5871,7 +5975,7 @@ function addTask(g, text){
   if (inp) inp.focus();
 }
 function jumpToTask(t){
-  document.getElementById('taskDlg').close(); document.getElementById('linkDlg').close(); document.getElementById('inkListDlg').close(); document.getElementById('retroDlg').close();
+  document.getElementById('taskDlg').close(); document.getElementById('linkDlg').close(); document.getElementById('inkListDlg').close(); document.getElementById('retroDlg').close(); document.getElementById('gvDlg').close(); document.getElementById('galDlg').close();
   openMemo(t.memo.id);
   var v = curView(); if (!v) return;
   var n = Math.min(t.line + 1, v.state.doc.lines), ln = v.state.doc.line(n);
@@ -6778,6 +6882,278 @@ document.getElementById('inkListBtn').onclick = function(){ openInks(); };
 document.getElementById('inkQ').oninput = function(e){ inkState.q = e.target.value; renderInks(); };
 ['group', 'recent'].forEach(function(k){ document.getElementById('iv_' + k).onclick = function(){ inkState.view = k; renderInks(); }; });
 document.getElementById('inkListDlg').addEventListener('close', function(){ if (inkThumbs.size > 60){ inkThumbs.forEach(function(u){ URL.revokeObjectURL(u); }); inkThumbs.clear(); } });
+
+/* ---------- 画像一覧：全メモの画像を集めて表示。タップで全画面、2本指で拡大 ---------- */
+var gal = { view: store.get('memo.galView') === 'pick' ? 'pick' : 'grid', q:'', sel:'', list:[], io:null };
+var galThumbs = new Map(), galReq = new Map(), galQueue = [], galRun = 0, galEpoch = 0;   // 縮小版はこのタブのメモリだけに置く
+function countImgs(body){ if (!body || body.indexOf('](img:') < 0) return 0; var m = body.match(imgRe); return m ? new Set(m.map(function(x){ return /\(img:([\w-]+)/.exec(x)[1]; })).size : 0; }
+function updateGalBtn(){
+  var el = document.getElementById('galCnt'); if (!el) return;
+  var n = 0; for (var i = 0; i < memos.length; i++) n += countImgs(memos[i].body);
+  el.textContent = n ? String(n) : '';
+}
+function collectImgs(){
+  var out = [];
+  memos.slice().sort(function(a, b){ return b.updatedAt - a.updatedAt; }).forEach(function(m){
+    if (m.body.indexOf('](img:') < 0) return;
+    var seen = new Set(), head = '';
+    m.body.split('\n').forEach(function(L, i){
+      var h = /^#{1,6}\s+(.+)$/.exec(L); if (h) head = h[1].replace(imgRe, '').replace(/==/g, '').trim();
+      if (L.indexOf('](img:') < 0) return;
+      for (const x of L.matchAll(imgRe)){
+        if (seen.has(x[2])) continue; seen.add(x[2]);
+        out.push({ key:m.id + '/' + x[2], id:x[2], memo:m, line:i, head:head, title:x[1].trim() || head || nameOf(m) });
+      }
+    });
+  });
+  return out;
+}
+function galLoadEl(url){ return new Promise(function(res, rej){ var im = new Image(); im.onload = function(){ res(im); }; im.onerror = function(){ rej(new Error('画像を読み込めません')); }; im.src = url; }); }
+// 元の画像は最大 2560px と大きいので、一覧には縮小版を作って使う（同時に3枚まで）
+function galThumb(id){
+  if (galThumbs.has(id)) return Promise.resolve(galThumbs.get(id));
+  if (galReq.has(id)) return galReq.get(id);
+  var ep = galEpoch;
+  var p = new Promise(function(res, rej){ galQueue.push({ id:id, res:res, rej:rej }); });
+  galReq.set(id, p); p.finally(function(){ if (galReq.get(id) === p) galReq.delete(id); }).catch(function(){});
+  galPump(); return p;
+  function galPump(){
+    while (galRun < 3 && galQueue.length){
+      var job = galQueue.shift(); galRun++;
+      (function(j){ galMake(j.id, ep).then(j.res, j.rej).finally(function(){ galRun--; galPump(); }); })(job);
+    }
+  }
+}
+async function galMake(id, ep){
+  if (ep !== galEpoch) throw new Error('中止');
+  var url = await loadImage(id), im = await galLoadEl(url), w = im.naturalWidth, h = im.naturalHeight, r = { url:url, own:false };
+  var k = Math.min(1, 480 / Math.min(w, h), 1600 / Math.max(w, h));
+  if (k < 0.8){
+    var c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+    var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, c.width, c.height);
+    var b = await new Promise(function(res){ c.toBlob(res, 'image/jpeg', 0.84); }); c.width = c.height = 0;
+    if (b) r = { url:URL.createObjectURL(b), own:true };
+  }
+  if (ep !== galEpoch){ if (r.own) URL.revokeObjectURL(r.url); throw new Error('中止'); }
+  galThumbs.set(id, r); return r;
+}
+function galClear(){   // ロック時：復号した画像を残さない
+  galEpoch++; galThumbs.forEach(function(t){ if (t.own) URL.revokeObjectURL(t.url); }); galThumbs.clear(); galReq.clear();
+  galQueue.splice(0).forEach(function(j){ j.rej(new Error('中止')); });
+  if (gal.io) gal.io.disconnect();
+  gal.list = []; gal.sel = ''; document.getElementById('galBody').textContent = ''; document.getElementById('gvTrack').textContent = ''; document.querySelector('#gvMap img').removeAttribute('src');
+}
+function galFill(b){
+  if (b.querySelector('img')) return;
+  b.textContent = '';
+  galThumb(b.dataset.img).then(function(t){ if (b.querySelector('img')) return; var im = document.createElement('img'); im.alt = ''; im.draggable = false; im.src = t.url; b.textContent = ''; b.append(im); })
+    .catch(function(){ if (b.isConnected) b.textContent = '表示できません'; });
+}
+function galCell(x, onclick){
+  var b = document.createElement('button'); b.type = 'button'; b.className = 'gc'; b.dataset.img = x.id; b.dataset.key = x.key;
+  b.title = x.title; b.setAttribute('aria-label', x.title);
+  b.onclick = onclick;
+  if (galThumbs.has(x.id)) galFill(b); else gal.io.observe(b);
+  return b;
+}
+function renderGal(){
+  var all = collectImgs(), q = gal.q.trim().toLowerCase(), pick = gal.view === 'pick';
+  var list = gal.list = q ? all.filter(function(x){ return (x.title + ' ' + x.head + ' ' + nameOf(x.memo)).toLowerCase().indexOf(q) >= 0; }) : all;
+  document.getElementById('gal_grid').setAttribute('aria-pressed', !pick); document.getElementById('gal_pick').setAttribute('aria-pressed', pick);
+  document.getElementById('galSum').textContent = q ? `${list.length} / ${all.length} 枚` : `${all.length} 枚`;
+  var body = document.getElementById('galBody'); body.textContent = ''; body.scrollTop = 0; body.classList.toggle('pick', pick && list.length > 0);
+  if (gal.io) gal.io.disconnect();
+  gal.io = new IntersectionObserver(function(es){ es.forEach(function(e){ if (e.isIntersecting){ gal.io.unobserve(e.target); galFill(e.target); } }); }, { root:document.getElementById('galDlg'), rootMargin:'300px' });
+  if (!list.length){ var no = document.createElement('div'); no.className = 'none'; no.textContent = all.length ? '一致する画像はありません' : '画像はまだありません。メモに画像を貼り付けるとここに出ます'; body.append(no); return; }
+  if (pick){ renderGalPick(body, list); return; }
+  var groups = new Map();
+  list.forEach(function(x, i){ if (!groups.has(x.memo.id)) groups.set(x.memo.id, []); groups.get(x.memo.id).push(i); });
+  groups.forEach(function(idx){
+    var m = list[idx[0]].memo, gh = document.createElement('div'); gh.className = 'gh';
+    var h3 = document.createElement('h3'); h3.textContent = nameOf(m); h3.tabIndex = 0; h3.setAttribute('role', 'button'); h3.title = `${nameOf(m)} へ移動`;
+    h3.onclick = function(){ jumpToTask({ memo:m, line:list[idx[0]].line }); };
+    h3.onkeydown = function(e){ if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); h3.onclick(); } };
+    var sub = document.createElement('span'); sub.className = 'sub'; sub.textContent = `${idx.length}枚 · 更新 ${fmt(m.updatedAt)}`;
+    gh.append(h3, sub);
+    var gg = document.createElement('div'); gg.className = 'gg';
+    idx.forEach(function(i, n){ var c = galCell(list[i], function(){ gvOpen(i); }); if (n === 0 && idx.length >= 6 && idx.length % 3 === 0) c.classList.add('big'); gg.append(c); });
+    body.append(gh, gg);
+  });
+}
+function renderGalPick(body, list){
+  var gl = document.createElement('div'); gl.className = 'gl';
+  var gp = document.createElement('button'); gp.type = 'button'; gp.className = 'gp';
+  var gm = document.createElement('div'); gm.className = 'gm'; var t = document.createElement('b'), sub = document.createElement('span'); gm.append(t, sub);
+  var gg = document.createElement('div'); gg.className = 'gg';
+  var gw = document.createElement('div'); gw.className = 'gw'; gw.append(gg);
+  gl.append(gp, gm); body.append(gl, gw);
+  gal.show = function(i, reveal){
+    var x = list[i]; gal.sel = x.key;
+    t.textContent = x.title; sub.textContent = x.title === nameOf(x.memo) ? '' : nameOf(x.memo);
+    gp.setAttribute('aria-label', `${x.title} を全画面で開く`); gp.title = 'タップで全画面';
+    gp.innerHTML = '<img alt="" hidden><span class="fx" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg></span>';
+    var im = gp.querySelector('img'), th = galThumbs.get(x.id);
+    if (th){ im.src = th.url; im.hidden = false; }
+    loadImage(x.id).then(function(u){ if (gal.sel === x.key && im.isConnected){ im.src = u; im.hidden = false; } })
+      .catch(function(){ if (im.isConnected && !th){ var e = document.createElement('span'); e.textContent = '画像を表示できません'; im.replaceWith(e); } });
+    gp.onclick = function(){ gvOpen(i); };
+    [...gg.children].forEach(function(c, n){ c.setAttribute('aria-pressed', n === i); });
+    if (reveal) gg.children[i].scrollIntoView({ block:'nearest' });
+  };
+  list.forEach(function(x, i){ gg.append(galCell(x, function(){ gal.show(i); })); });
+  gal.show(Math.max(0, list.findIndex(function(x){ return x.key === gal.sel; })), true);
+}
+function openGal(){
+  gal.q = ''; document.getElementById('galQ').value = '';
+  var d = document.getElementById('galDlg'); if (!d.open) d.showModal();
+  renderGal();
+}
+document.getElementById('galBtn').onclick = openGal;
+document.getElementById('galQ').oninput = function(e){ gal.q = e.target.value; renderGal(); };
+document.getElementById('galQ').onkeydown = function(e){ if (e.key === 'Enter') e.preventDefault(); };
+['grid', 'pick'].forEach(function(k){ document.getElementById('gal_' + k).onclick = function(){ gal.view = k; store.set('memo.galView', k); renderGal(); }; });
+
+/* 全画面表示：2本指で拡大、ダブルタップで拡大／戻す、左右に払って前後の画像、下に払って一覧へ */
+var gv = { list:[], i:0, s:1, x:0, y:0, dx:0, dy:0, pts:new Map(), g:null, tap:0 };
+var gvDlg = document.getElementById('gvDlg'), gvStage = document.getElementById('gvStage'), gvTrack = document.getElementById('gvTrack');
+function gvSlide(i){ return gvTrack.querySelector(`.sl[data-i="${i}"]`); }
+function gvFit(i){   // 画面に収めたときの大きさ（小さい画像の引き伸ばしは3倍まで）
+  var im = gvSlide(i) && gvSlide(i).querySelector('img'); if (!im || !im.naturalWidth) return null;
+  var W = gvStage.clientWidth, H = gvStage.clientHeight, w = im.naturalWidth, h = im.naturalHeight;
+  var f = im.dataset.full ? Math.min(W / w, H / h, 3) : Math.min(W / w, H / h);
+  return { im:im, W:W, H:H, w:w, h:h, f:f };
+}
+function gvMax(){ var a = gvFit(gv.i); return a ? Math.max(6, 2 / a.f) : 6; }
+function gvClamp(){
+  var a = gvFit(gv.i); if (!a) return;
+  var mx = Math.max(0, (a.w * a.f * gv.s - a.W) / 2), my = Math.max(0, (a.h * a.f * gv.s - a.H) / 2);
+  gv.x = clamp(gv.x, -mx, mx); gv.y = clamp(gv.y, -my, my);
+}
+function gvPaint(anim){
+  gvDlg.classList.toggle('anim', !!anim);
+  gvTrack.style.transform = `translateX(calc(${-gv.i * 100}% + ${gv.dx}px))`;
+  gvTrack.querySelectorAll('.sl').forEach(function(sl){
+    var i = +sl.dataset.i, a = gvFit(i); if (!a) return;
+    var on = i === gv.i, k = a.f * (on ? gv.s : 1);
+    a.im.style.width = a.w + 'px'; a.im.style.height = a.h + 'px';
+    a.im.style.transform = `translate(${(a.W - a.w * k) / 2 + (on ? gv.x : 0)}px, ${(a.H - a.h * k) / 2 + (on ? gv.y + gv.dy : 0)}px) scale(${k})`;
+  });
+  var z = gv.s > 1.02, map = document.getElementById('gvMap'), c = gvFit(gv.i);
+  gvStage.classList.toggle('zoomed', z);
+  document.getElementById('gvPct').textContent = Math.round(gv.s * 100) + '%';
+  map.classList.toggle('hidden', !z || !c);
+  if (z && c){
+    var fw = c.w * c.f * gv.s, fh = c.h * c.f * gv.s, k2 = Math.min(104 / fw, 104 / fh), mi = map.querySelector('img'), r = map.querySelector('i');
+    if (mi.src !== c.im.src) mi.src = c.im.src;
+    map.style.width = fw * k2 + 'px'; map.style.height = fh * k2 + 'px';
+    var vwd = Math.min(1, c.W / fw), vhg = Math.min(1, c.H / fh);
+    r.style.width = vwd * 100 + '%'; r.style.height = vhg * 100 + '%';
+    r.style.left = (0.5 - gv.x / fw - vwd / 2) * 100 + '%'; r.style.top = (0.5 - gv.y / fh - vhg / 2) * 100 + '%';
+  }
+}
+function gvEnsure(){   // 前後1枚ずつだけ用意する
+  for (var i = gv.i - 1; i <= gv.i + 1; i++) if (gv.list[i] && !gvSlide(i)) gvAdd(i);
+  gvTrack.querySelectorAll('.sl').forEach(function(sl){ if (Math.abs(+sl.dataset.i - gv.i) > 2) sl.remove(); });
+}
+function gvAdd(i){
+  var x = gv.list[i], sl = document.createElement('div'); sl.className = 'sl'; sl.dataset.i = i; sl.style.left = i * 100 + '%';
+  var ld = document.createElement('div'); ld.className = 'ld'; ld.textContent = '読み込み中…'; sl.append(ld); gvTrack.append(sl);
+  function put(url, full){
+    return galLoadEl(url).then(function(im){
+      if (!sl.isConnected || (!full && sl.querySelector('img'))) return;
+      im.alt = x.title; im.draggable = false; if (full) im.dataset.full = '1';
+      sl.textContent = ''; sl.append(im); if (i === gv.i) gvClamp(); gvPaint(false);
+    });
+  }
+  var th = galThumbs.get(x.id); if (th) put(th.url, !th.own).catch(function(){});
+  if (!th || th.own) loadImage(x.id).then(function(u){ return put(u, true); }).catch(function(){ if (!sl.querySelector('img')) ld.textContent = '画像を表示できません'; });
+}
+function gvLabel(){ var x = gv.list[gv.i]; document.getElementById('gvTitle').textContent = x.title; document.getElementById('gvCount').textContent = `${gv.i + 1} / ${gv.list.length}`; }
+function gvOpen(i){
+  Object.assign(gv, { list:gal.list.slice(), i:i, s:1, x:0, y:0, dx:0, dy:0, g:null }); gv.pts.clear();
+  gvTrack.textContent = ''; gvDlg.classList.remove('bare');
+  if (!gvDlg.open) gvDlg.showModal();
+  gvEnsure(); gvLabel(); gvPaint(false);
+}
+function gvGo(i){
+  Object.assign(gv, { i:clamp(i, 0, gv.list.length - 1), s:1, x:0, y:0, dx:0, dy:0 });
+  gvEnsure(); gvLabel(); gvPaint(true);
+}
+function gvZoom(s, cx, cy, anim){
+  s = clamp(s, 1, gvMax()); var q = s / gv.s;
+  gv.x = cx - (cx - gv.x) * q; gv.y = cy - (cy - gv.y) * q; gv.s = s; gvClamp(); gvPaint(anim);
+}
+function gvAt(e){ var r = gvStage.getBoundingClientRect(); return { x:e.clientX - r.left - r.width / 2, y:e.clientY - r.top - r.height / 2 }; }
+function gvBegin(){
+  var p = [...gv.pts.values()];
+  if (p.length >= 2) gv.g = { two:true, d:Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) || 1, mx:(p[0].x + p[1].x) / 2, my:(p[0].y + p[1].y) / 2, s:gv.s, x:gv.x, y:gv.y };
+  else gv.g = p.length ? { px:p[0].x, py:p[0].y, x:gv.x, y:gv.y } : null;
+}
+gvStage.addEventListener('pointerdown', function(e){
+  if (e.pointerType === 'mouse' && e.button) return;
+  try{ gvStage.setPointerCapture(e.pointerId); }catch(_){}
+  if (!gv.pts.size){ gv.t0 = Date.now(); gv.multi = false; }
+  gv.pts.set(e.pointerId, gvAt(e));
+  if (gv.pts.size > 1){ gv.multi = true; gv.dx = gv.dy = 0; gvPaint(false); }
+  gvBegin();
+});
+gvStage.addEventListener('pointermove', function(e){
+  if (!gv.pts.has(e.pointerId) || !gv.g) return;
+  gv.pts.set(e.pointerId, gvAt(e));
+  var p = [...gv.pts.values()], g = gv.g;
+  if (g.two){
+    var s = clamp(g.s * Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) / g.d, 1, gvMax()), q = s / g.s;
+    gv.s = s; gv.x = (p[0].x + p[1].x) / 2 - (g.mx - g.x) * q; gv.y = (p[0].y + p[1].y) / 2 - (g.my - g.y) * q; gvClamp(); gvPaint(false); return;
+  }
+  var dx = p[0].x - g.px, dy = p[0].y - g.py;
+  if (gv.s > 1.02){ gv.x = g.x + dx; gv.y = g.y + dy; gvClamp(); }
+  else if (gv.multi) return;
+  else if (Math.abs(dx) >= Math.abs(dy)){ gv.dx = (dx > 0 && !gv.i) || (dx < 0 && gv.i === gv.list.length - 1) ? dx / 3 : dx; gv.dy = 0; }
+  else { gv.dx = 0; gv.dy = Math.max(0, dy); }
+  gvPaint(false);
+});
+function gvUp(e){
+  if (!gv.pts.has(e.pointerId)) return;
+  var c = gvAt(e), g = gv.g; gv.pts.delete(e.pointerId);
+  if (gv.pts.size){ gvBegin(); return; }
+  gv.g = null; gv.dx = gv.dy = 0;
+  if (gv.multi || !g || g.two){ if (gv.s < 1.05) gvZoom(1, 0, 0, true); return; }
+  var dx = c.x - g.px, dy = c.y - g.py;
+  if (e.type === 'pointercancel'){ gvPaint(true); return; }
+  if (Math.hypot(dx, dy) < 10 && Date.now() - gv.t0 < 350){
+    if (gv.tap){ clearTimeout(gv.tap); gv.tap = 0; if (gv.s > 1.02) gvZoom(1, 0, 0, true); else gvZoom(2.5, c.x, c.y, true); }
+    else gv.tap = setTimeout(function(){ gv.tap = 0; gvDlg.classList.toggle('bare'); }, 260);
+    return;
+  }
+  if (gv.s > 1.02) return;
+  if (Math.abs(dx) >= Math.abs(dy) && Math.abs(dx) > 60) gvGo(gv.i + (dx < 0 ? 1 : -1));
+  else if (dy > 90 && dy > Math.abs(dx)) gvDlg.close();
+  else gvPaint(true);
+}
+gvStage.addEventListener('pointerup', gvUp); gvStage.addEventListener('pointercancel', gvUp);
+gvStage.addEventListener('wheel', function(e){ e.preventDefault(); var c = gvAt(e); gvZoom(gv.s * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0025)), c.x, c.y, false); }, { passive:false });
+document.getElementById('gvIn').onclick = function(){ gvZoom(gv.s * 1.5, 0, 0, true); };
+document.getElementById('gvOut').onclick = function(){ gvZoom(gv.s / 1.5, 0, 0, true); };
+document.getElementById('gvPct').onclick = function(){ gvZoom(1, 0, 0, true); };
+document.getElementById('gvBack').onclick = function(){ gvDlg.close(); };
+document.getElementById('gvMemo').onclick = function(){ var x = gv.list[gv.i]; jumpToTask({ memo:x.memo, line:x.line }); };
+gvDlg.addEventListener('keydown', function(e){
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  var k = e.key;
+  if (k === 'ArrowRight') gvGo(gv.i + 1); else if (k === 'ArrowLeft') gvGo(gv.i - 1);
+  else if (k === '+' || k === '=' || k === ';') gvZoom(gv.s * 1.5, 0, 0, true); else if (k === '-') gvZoom(gv.s / 1.5, 0, 0, true); else if (k === '0') gvZoom(1, 0, 0, true);
+  else return;
+  e.preventDefault(); e.stopPropagation();
+});
+gvDlg.addEventListener('close', function(){   // 一覧に戻ったとき、最後に見ていた画像を示す
+  clearTimeout(gv.tap); gv.tap = 0; gv.pts.clear(); gvTrack.textContent = ''; document.querySelector('#gvMap img').removeAttribute('src');
+  var x = gv.list[gv.i]; gv.list = [];
+  if (!x || !document.getElementById('galDlg').open) return;
+  var n = gal.list.findIndex(function(y){ return y.key === x.key; }); if (n < 0) return;
+  if (gal.view === 'pick') gal.show(n, true);
+  else { var c = document.querySelector(`#galBody .gc[data-key="${CSS.escape(x.key)}"]`); if (c){ c.scrollIntoView({ block:'nearest' }); c.focus({ preventScroll:true }); } }
+});
+window.addEventListener('resize', function(){ if (gvDlg.open){ gvClamp(); gvPaint(false); } });
 
 /* ---------- リンク一覧：全メモの URL を集めて、見出し別・サイト別・更新順に表示 ---------- */
 var linkState = { view:'group', q:'' };
