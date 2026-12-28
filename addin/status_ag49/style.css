@@ -143,3 +143,10 @@ input[type=file]{font-size:12px;width:100%}
 .bl-e select{height:32px}.bl-e textarea{resize:vertical;min-height:44px}
 .bl-x{background:var(--panel);color:var(--sub)}
 .bl-d{border-top:1px solid var(--line);padding:4px 10px}
+/* 課題IDで探すときの「ID タイトル」の一覧 */
+.bpick{max-height:112px;overflow-y:auto;border:1px solid var(--line);border-radius:8px;font-size:12px;overscroll-behavior:contain}
+.bpick button{display:flex;gap:8px;align-items:center;width:100%;min-height:27px;padding:0 9px;border:none;border-top:1px solid var(--line);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.bpick button:first-child{border-top:none}.bpick button[aria-pressed=true]{background:light-dark(#e4f2ed,#17352c)}
+.bpick button:focus-visible{outline:2px solid #93c5fd;outline-offset:-2px}
+.bpick b{flex:0 0 auto;min-width:24px}.bpick span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bpick i{font-style:normal;font-size:11px;color:var(--sub)}
+.bpick>div{padding:6px 9px;color:var(--sub)}
