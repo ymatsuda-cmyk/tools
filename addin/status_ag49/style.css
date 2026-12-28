@@ -122,3 +122,22 @@ input[type=file]{font-size:12px;width:100%}
 
 .sheet>div>*{flex-shrink:0}
 .sheet>div{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+
+/* バグ一覧 */
+.bl-top{display:flex;gap:8px;align-items:center;padding:6px 12px;font-size:11px;color:var(--sub);min-height:36px}.bl-top span{flex:1}.bl-top .btn{height:24px;padding:0 8px;font-size:11px;white-space:nowrap}
+.bl-r{display:grid;grid-template-columns:14px 34px minmax(0,1fr) 30px 32px 42px;gap:4px;align-items:center;padding:0 10px;height:28px;border-top:1px solid var(--line);font-size:12px}
+.bl-r .n{text-align:right}
+.bl-h{height:22px;font-size:11px;color:var(--sub);background:var(--panel);position:sticky;top:0;z-index:2}
+.bl-c{height:23px;border-top:none;font-size:11px;color:var(--sub);background:var(--panel)}
+.bl-c .btn{grid-column:5/7;justify-self:end;height:19px;padding:0 7px;font-size:11px}
+.bl-g{cursor:grab;color:var(--sub);text-align:right}
+.bl-a,button.bl-t{border:none;background:none;color:inherit;font:inherit;padding:0;height:26px;text-align:left;cursor:pointer;white-space:nowrap}
+.bl-a{color:var(--sub);font-size:11px}
+.bl-t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}button.bl-t{font-weight:600}
+.bl-a:focus-visible,button.bl-t:focus-visible{outline:2px solid #93c5fd;outline-offset:-2px}
+.bl-s{font-size:11px;border-radius:5px;text-align:center;padding:1px 0}
+.bl-over{background:light-dark(#dbeafe,#1e2f55);box-shadow:inset 0 0 0 2px #60a5fa}
+.bl-e{padding:8px 12px 10px;display:flex;flex-direction:column;gap:6px;background:var(--panel);border-top:1px solid var(--line)}
+.bl-e label{font-size:11px;color:var(--sub);display:block}
+.bl-e select,.bl-e textarea{display:block;width:100%;box-sizing:border-box;margin-top:2px;font:inherit;font-size:13px;color:light-dark(#111827,#e5e7eb);background:light-dark(#fff,#1b2134);border:1px solid var(--line);border-radius:6px;padding:5px 7px}
+.bl-e select{height:32px}.bl-e textarea{resize:vertical;min-height:44px}
