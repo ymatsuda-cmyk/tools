@@ -4,7 +4,7 @@
  * ============================================================ */
 (function(){
 "use strict";
-const APP_VERSION="rev_20261228_d";
+const APP_VERSION="rev_20261228_e";
 const COMMON_BASE="https://ymatsuda-cmyk.github.io/tools/addin/common";
 const {STEPS,SH,str,nowText,dayText}=Store;
 let DOCS=[],OWNERS=[];
@@ -14,7 +14,7 @@ const LS_USER="ag49.user";
 function lsGet(k){try{return localStorage.getItem(k)||"";}catch(e){return "";}}
 function lsSet(k,v){try{localStorage.setItem(k,v);}catch(e){}}
 function fresh(){
-  return {cells:[],view:"progress",cust:"",chips:{},pf:"all",pfng:"all",apick:false,sel:new Set(),acols:new Set(),af:{cust:"",form:"",bug:"",only:"un",text:""},bcols:new Set(),pcols:new Set(),asheet:null,hround:null,hchg:false,hmet:"ng",hstep:"",htab:"round",bsel:new Set(),bug:null,newBug:false,btab:"open",bf:{k:"",q:""},blop:0,bldel:false,blex:{},bld:{},bsum:false,bsumv:"cust",bsumDone:false,bsumOpen:{},toast:"",lastResult:null,
+  return {cells:[],view:"progress",cust:"",chips:{},pf:"all",pfng:"all",apick:false,sel:new Set(),acols:new Set(),af:{k:"",q:"",only:"un"},bcols:new Set(),pcols:new Set(),asheet:null,hround:null,hchg:false,hmet:"ng",hstep:"",htab:"round",bsel:new Set(),bug:null,newBug:false,btab:"open",bf:{k:"",q:""},bdone:false,blop:0,bldel:false,blex:{},bld:{},bsum:false,bsumv:"cust",bsumDone:false,bsumOpen:{},toast:"",lastResult:null,
     rounds:[],imps:[],rmeta:[],acc:{},cmp:true,bugs:[],links:[],orphans:[],imp:null,busy:0,err:"",user:lsGet(LS_USER),pick:false,dirtyBugs:new Set(),dirtyInfo:{},shown:{},pos:{}};
 }
 
@@ -362,7 +362,7 @@ function release(){if(!hold.ime&&!hold.drag&&hold.wait)render();}
 function render(){
   if(hold.ime||hold.drag){hold.wait=true;return;}
   hold.wait=false;
-  const ae=document.activeElement,fid=ae&&ae.id&&pane.contains(ae)&&/^(bq|bl-)/.test(ae.id)?ae.id:"",fs=fid?[ae.selectionStart,ae.selectionEnd,ae.scrollTop]:null;
+  const ae=document.activeElement,fid=ae&&ae.id&&pane.contains(ae)&&/^(aq|bq|bl-)/.test(ae.id)?ae.id:"",fs=fid?[ae.selectionStart,ae.selectionEnd,ae.scrollTop]:null;
   render0();
   if(fid){const el=document.getElementById(fid);if(el&&el!==document.activeElement){el.focus({preventScroll:true});try{if(fs[0]!=null)el.setSelectionRange(fs[0],fs[1]);}catch(_){}el.scrollTop=fs[2];}}
 }
@@ -871,32 +871,21 @@ function vResult(){
 /* 割り当て：進捗と同じ一覧（NGのみ）。セルは常に複数選択（同じ工程だけ）。割り当てボタンで課題を設定 */
 function aMatch(c){
   if(val(c.id)!=="NG")return false;
-  const f=S.af,L=linksOf(c.id).filter(l=>l.st!=="完了"),d=docOf(c);
   if(S.acols.size&&!S.acols.has(c.step))return false;
-  if(f.only==="un"&&L.length)return false;
-  if(f.cust&&d.cust!==f.cust)return false;
-  if(f.form&&d.form!==f.form)return false;
-  if(f.text){const ps=c.item===null?d.items:[d.items[c.item]];if(!ps.some(p=>p.toLowerCase().includes(f.text.toLowerCase())))return false;}
-  if(f.bug==="none"&&L.length)return false;
-  if(f.bug&&f.bug!=="none"&&!L.some(l=>String(l.bug)===f.bug))return false;
-  return true;
+  const L=linksOf(c.id).filter(l=>l.st!=="完了");
+  if(S.af.only==="un"&&L.length)return false;
+  return L.length?L.some(l=>findHit(S.af,c,bugOf(l.bug))):findHit(S.af,c,null);
 }
 function vAssign(){
   const hits=S.cells.filter(aMatch),hitSet=new Set(hits.map(c=>c.id));
   S.sel=new Set([...S.sel].filter(id=>hitSet.has(id)));
   const selStep=S.sel.size?cellBy([...S.sel][0]).step:"";
   const allNg=S.cells.filter(c=>val(c.id)==="NG").length,un=S.cells.filter(c=>stateOf(c.id).k==="un").length;
-  const custs=[...new Set(DOCS.map(d=>d.cust))];
   const cols=STEPS.filter(s=>!S.acols.size||S.acols.has(s.k));
   const f=S.af;
-  const opt=(arr,cur)=>arr.map(([v,l])=>`<option value="${v}"${String(cur)===String(v)?" selected":""}>${esc(l)}</option>`).join("");
   let h=head("課題ID割り当て",`NG ${allNg}件 ・ 未割当 ${un}件 ・ 回次${cur().no}`)+`<div class="body">`+
    `<div class="sec" style="gap:6px;background:light-dark(#fff,#151a2b);border-bottom:1px solid var(--line)">`+
-   `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px">`+
-     `<label style="font-size:11px;color:var(--sub)">顧客名<select data-act="af" data-k="cust">${opt([["","すべて"]].concat(custOpts(custs).map(x=>[x,custText(x)])),f.cust)}</select></label>`+
-     `<label style="font-size:11px;color:var(--sub)">様式ID<select data-act="af" data-k="form">${opt([["","すべて"]].concat([...new Set(DOCS.filter(d=>!f.cust||d.cust===f.cust).map(d=>d.form))].sort((a,b)=>+a-+b).map(x=>[x,x])),f.form)}</select></label>`+
-     `<label style="font-size:11px;color:var(--sub)">課題ID<select data-act="af" data-k="bug">${opt([["","すべて"],["none","課題IDなし"]].concat(S.bugs.filter(b=>b.status!=="完了"&&!isDel(b)).map(b=>[b.id,b.id+" "+b.title])),f.bug)}</select></label>`+
-     `<label style="font-size:11px;color:var(--sub)">名称<input type="text" data-act="af" data-k="text" value="${esc(f.text)}" placeholder="例：ハモン"></label></div>`+
+   findBox("a",S.af,()=>S.links.filter(l=>liveLink(l)&&l.st!=="完了"&&val(l.cell)==="NG"&&(!S.acols.size||S.acols.has(cellBy(l.cell).step))))+
    `<div style="font-size:11px;color:var(--sub);margin-top:2px">対象（1つ選ぶ）</div><div style="display:flex;flex-wrap:wrap;gap:4px">${[["un","未割当のNGだけ"],["all","NGすべて"]].map(([k,l])=>`<button class="chip" data-act="afonly" data-k="${k}" aria-pressed="${f.only===k}">${l}</button>`).join("")}</div>`+
    stepChips(S.acols)+
    `<div style="display:flex;gap:6px;align-items:center;margin-top:2px"><span style="flex:1;font-size:11px;color:var(--sub)">条件に合うNG ${hits.length}件${selStep?` ・ 選択中の工程：<b style="color:var(--rtm)">${stepOf(selStep).l}</b>`:""}</span><button class="btn" data-act="aall"${hits.length?"":" disabled"}>すべて選択</button></div>`+
@@ -905,7 +894,7 @@ function vAssign(){
     if(!hitSet.has(id))return `<td><span class="cell" style="opacity:.35;display:block;padding:4px 0;cursor:default">${val(id)==="NG"?st.t:val(id)||"未"}</span></td>`;
     const on=S.sel.has(id),other=selStep&&c.step!==selStep;
     return `<td><button class="cell ${CLS[st.k]}" data-act="acell" data-id="${id}" aria-pressed="${on}"${other?` aria-disabled="true" title="列をまたいだ選択はできません"`:""} style="${on?"outline:3px solid var(--rtm);outline-offset:-1px":""}${other?"opacity:.4;cursor:not-allowed":""}" aria-label="${esc(stepOf(c.step).l)} ${esc(st.t)}">${on?"✓":""}${st.t}</button></td>`;};
-  const body=grid({cols,hit:id=>hitSet.has(id),td:tdA,cust:f.cust,form:f.form});
+  const body=grid({cols,hit:id=>hitSet.has(id),td:tdA,cust:"",form:""});
   h+=body+
      `<div class="legend"><span><i class="c-un">NG</i>未割当</span><span><i class="c-ng">NG3</i>割当済み</span><span style="grid-column:1/-1">セルを押すたびに選択／解除。選べるのは1つの工程（列）だけ。選んだら「割り当て」で課題を選んで設定。</span></div></div>`;
   if(S.sel.size){const eb=editBugs([...S.sel]);
@@ -947,22 +936,30 @@ function bTab(l){if(!liveLink(l))return false;const v=val(l.cell),t=S.btab;
 /* 検索：上のボタンで選んだ項目だけを探す（選ばなければまとめて探す）。様式ID・課題IDは同じ番号、ほかは一部が合えば出す */
 const BFK=[["cust","顧客名"],["form","様式ID"],["doc","帳票ID"],["bug","課題ID"],["owner","担当者"],["reg","起票者"]];
 const nrm=x=>String(x==null?"":x).normalize("NFKC").toLowerCase().trim();
-function bMatch(l){if(!bTab(l))return false;const q=nrm(S.bf.q);if(!q)return true;
-  const c=cellBy(l.cell),d=docOf(c),b=bugOf(l.bug),has=x=>nrm(x).includes(q),k=S.bf.k;
+/* F＝{k:項目,q:文字}、c＝セル、b＝課題（未割当なら null）。割り当てと課題対応で共通 */
+function findHit(F,c,b){const q=nrm(F.q);if(!q)return true;
+  const d=docOf(c),has=x=>nrm(x).includes(q),k=F.k;
   if(k==="cust")return has(d.cust);
   if(k==="form")return nrm(d.form)===q;
   if(k==="doc")return has(d.doc);
-  if(k==="bug")return nrm(b.id)===q||(!!b.rep&&(nrm(b.rep)===q||nrm(bugLab(b.id))===q))||(!/^[\d()]+$/.test(q)&&has(b.title));
-  if(k==="owner")return has(b.owner);
-  if(k==="reg")return has(b.reg);
-  return [d.cust,d.doc,b.id,b.title,b.desc,b.cause,b.owner,b.reg].concat(c.item===null?d.items:[d.items[c.item]]).some(has);}
-/* 課題IDで探すとき：このタブにセルがある課題を「ID タイトル」で並べる。押すとその課題で検索 */
-function vBugPick(){
-  const q=nrm(S.bf.q),n=new Map();S.links.filter(bTab).forEach(l=>n.set(l.bug,(n.get(l.bug)||0)+1));
+  if(k==="bug")return !!b&&(nrm(b.id)===q||(!!b.rep&&(nrm(b.rep)===q||nrm(bugLab(b.id))===q))||(!/^[\d()]+$/.test(q)&&has(b.title)));
+  if(k==="owner")return !!b&&has(b.owner);
+  if(k==="reg")return !!b&&has(b.reg);
+  return [d.cust,d.doc].concat(b?[b.id,b.title,b.desc,b.cause,b.owner,b.reg]:[],c.item===null?d.items:[d.items[c.item]]).some(has);}
+/* 検索欄：項目のボタン＋入力。w＝"a"（割り当て）／"b"（課題対応） */
+function findBox(w,F,links){
+  return `<div style="display:flex;flex-wrap:wrap;gap:4px" role="group" aria-label="検索する項目">${BFK.map(([k,l])=>`<button class="chip" data-act="bfk" data-w="${w}" data-k="${k}" aria-pressed="${F.k===k}" style="height:26px;padding:0 9px;font-size:11px">${l}</button>`).join("")}</div>`+
+   `<input type="search" id="${w}q" data-act="bq" data-w="${w}" value="${esc(F.q)}" placeholder="${F.k?`${BFK.find(x=>x[0]===F.k)[1]}で検索`:"検索（顧客名・帳票ID・課題・商品名・事象など）"}" aria-label="検索" style="width:100%">`+(F.k==="bug"?vBugPick(w,F,links()):"");}
+/* 課題対応：「課題対応済のみ」＝未対応のセルのうち、課題の状態が完了のもの */
+const bBase=l=>bTab(l)&&(S.btab!=="open"||!S.bdone||bugOf(l.bug).status==="完了");
+const bMatch=l=>bBase(l)&&findHit(S.bf,cellBy(l.cell),bugOf(l.bug));
+/* 課題IDで探すとき：対象のセルがある課題を「ID タイトル」で並べる。押すとその課題で検索 */
+function vBugPick(w,F,links){
+  const q=nrm(F.q),n=new Map();links.forEach(l=>n.set(l.bug,(n.get(l.bug)||0)+1));
   const ids=new Set(n.keys());n.forEach((_,id)=>ids.add(repOf(bugOf(id)).id));
   const hit=b=>!q||nrm(b.id).startsWith(q)||nrm(b.rep||"").startsWith(q)&&!!b.rep||nrm(bugLab(b.id)).startsWith(q)||(!/^[\d()]+$/.test(q)&&nrm(b.title).includes(q));
   const L=[...ids].map(bugOf).filter(hit).sort((a,b)=>(a.rep||a.id)-(b.rep||b.id)||(a.rep?1:0)-(b.rep?1:0)||a.id-b.id);
-  return `<div class="bpick" role="group" aria-label="課題を選ぶ">${L.length?L.map(b=>`<button data-act="bpick" data-k="${esc(bugLab(b.id))}" aria-pressed="${q===nrm(bugLab(b.id))}" title="${esc(b.title)}"><b>${esc(bugLab(b.id))}</b><span>${esc(b.title)}</span><i>${n.get(b.id)||0}件</i></button>`).join(""):`<div>合う課題がありません</div>`}</div>`;}
+  return `<div class="bpick" role="group" aria-label="課題を選ぶ">${L.length?L.map(b=>`<button data-act="bpick" data-w="${w}" data-k="${esc(bugLab(b.id))}" aria-pressed="${q===nrm(bugLab(b.id))}" title="${esc(b.title)}"><b>${esc(bugLab(b.id))}</b><span>${esc(b.title)}</span><i>${n.get(b.id)||0}件</i></button>`).join(""):`<div>合う課題がありません</div>`}</div>`;}
 function bHitLinks(id){return linksOf(id).filter(bMatch);}
 
 /* 課題対応のサマリ：顧客別・プレフィックス別（課題名の先頭【】）に、課題×セルの件数 */
@@ -1081,9 +1078,8 @@ function vBugs(){
     return `<td><button class="cell ${allDone?"c-done":recur?"c-recur":CLS_T[t]}" data-act="bcell" data-id="${id}" data-tip="${esc(dtip)}" aria-label="${esc(tip+(ACT[t]?`。押すと${ACT[t].to}`:""))}"${t==="done"?" disabled":""}>${lab}</button></td>`;};
   let h=head("課題対応","課題（1事象）ごとに、該当セルを横並びで対応")+`<div class="rtabs" role="tablist">${tb("open","未対応")}${tb("recur","再発")}${tb("fixed","対応済み")}${tb("left","要確認")}${tb("done","完了")}</div><div class="body">`+
    `<div class="sec" style="gap:6px;background:light-dark(#fff,#151a2b);border-bottom:1px solid var(--line)">`+
-   `<div style="display:flex;flex-wrap:wrap;gap:4px" role="group" aria-label="検索する項目">${BFK.map(([k,l])=>`<button class="chip" data-act="bfk" data-k="${k}" aria-pressed="${S.bf.k===k}" style="height:26px;padding:0 9px;font-size:11px">${l}</button>`).join("")}</div>`+
-   `<input type="search" id="bq" data-act="bq" value="${esc(S.bf.q)}" placeholder="${S.bf.k?`${BFK.find(x=>x[0]===S.bf.k)[1]}で検索`:"検索（顧客名・帳票ID・課題・商品名・事象など）"}" aria-label="検索" style="width:100%">`+(S.bf.k==="bug"?vBugPick():"")+
-   `<div style="display:flex;gap:6px;align-items:center"><span style="flex:1;font-size:11px;color:var(--sub)">該当 ${hits.length}セル（課題×セル ${nLinks}件）</span><button class="btn" data-act="bsumopen">サマリ</button></div></div>`;
+   findBox("b",S.bf,()=>S.links.filter(bBase))+
+   `<div style="display:flex;gap:6px;align-items:center"><span style="flex:1;font-size:11px;color:var(--sub)">該当 ${hits.length}セル（課題×セル ${nLinks}件）</span>${t==="open"?`<button class="btn" data-act="bdone" aria-pressed="${S.bdone}" data-tip="課題の状態が完了で、まだ未対応のセルだけを表示"${S.bdone?` style="border-color:var(--rtm);color:var(--rtm);font-weight:700;background:light-dark(#e4f2ed,#17352c)"`:""}>課題対応済のみ</button>`:""}<button class="btn" data-act="bsumopen">サマリ</button></div></div>`;
   h+=`${grid({cols,hit:id=>hitSet.has(id),td,cust:"",form:""})}<div class="legend"><span style="grid-column:1/-1">セルの数字＝課題ID。2(5) は代表課題2にまとめた課題5、緑の✓は課題が完了。押すとすぐに「${ACT[t]?ACT[t].to:"—"}」になります（トーストの「元に戻す」で取り消し）。</span></div></div>`;
   return h;
 }
@@ -1185,7 +1181,8 @@ pane.addEventListener("click",e=>{
     const txt=a==="memodel"?"":(document.getElementById("memo-text").value||"").trim();if((S.memo[g]||"")===txt){S.memoEdit=null;render();return;}
     if(txt)S.memo[g]=txt;else delete S.memo[g];S.memoEdit=null;
     commit({screen:"メモ",op:txt?(S.memoOld?"メモを直す":"メモを書く"):"メモを消す",count:1,note:`${d.cust} 文書${d.doc}：${txt.slice(0,60)}`},ctx=>{const c=ctx.workbook.worksheets.getItem(SH.prog).getCell(d.firstRow,11);c.numberFormat=[["@"]];c.values=[[txt]];});return;}
-  if(a==="afonly"){S.af.only=t.dataset.k;render();return;}
+  if(a==="afonly"){S.af.only=t.dataset.k;if(S.af.only==="un"&&["bug","owner","reg"].includes(S.af.k)){S.af.k="";S.af.q="";}render();return;}
+  if(a==="bdone"){S.bdone=!S.bdone;render();return;}
   if(a==="gorow"){const r=+t.dataset.r;if(!(r>=0))return;
     Excel.run(async ctx=>{const ws=ctx.workbook.worksheets.getItem(SH.prog);ws.activate();const rg=ws.getRange(`${r+1}:${r+1}`);rg.select();await ctx.sync();}).catch(e=>toast("Excelの行に移動できませんでした："+(e&&e.message||e)));return;}
   if(a==="stepbar"){S.stepbar=true;render();return;}
@@ -1204,8 +1201,11 @@ pane.addEventListener("click",e=>{
   if(a==="blcancel"){delete S.bld[t.dataset.k];S.blop=0;render();return;}
   if(a==="blsave"){bugSave(+t.dataset.k);return;}
   if(a==="blout"){bugJoin(+t.dataset.k,0);return;}
-  if(a==="bpick"){S.bf.q=nrm(S.bf.q)===nrm(t.dataset.k)?"":t.dataset.k;render();return;}
-  if(a==="bfk"){S.bf.k=S.bf.k===t.dataset.k?"":t.dataset.k;render();const el=document.getElementById("bq");if(el){el.focus();el.select();}return;}
+  if(a==="bpick"){const F=t.dataset.w==="a"?S.af:S.bf;F.q=nrm(F.q)===nrm(t.dataset.k)?"":t.dataset.k;render();return;}
+  if(a==="bfk"){const w=t.dataset.w,F=w==="a"?S.af:S.bf;F.k=F.k===t.dataset.k?"":t.dataset.k;
+    // 課題の項目で探すときは、未割当だけだと何も出ないので「NGすべて」にする
+    if(w==="a"&&["bug","owner","reg"].includes(F.k))F.only="all";
+    render();const el=document.getElementById(w+"q");if(el){el.focus();el.select();}return;}
   if(a==="sumopen"){S.sum=true;render();return;}
   if(a==="sumclose"){S.sum=false;render();return;}
   if(a==="topn"){const n=Math.max(1,Math.min(S.cust2.list.length||30,S.cust2.topN+(+t.dataset.k)));if(n===S.cust2.topN)return;S.cust2.topN=n;S.cust2.list.forEach(c=>{c.on=c.rank>0&&c.rank<=n;});render();
@@ -1267,7 +1267,6 @@ pane.addEventListener("change",e=>{
   else if(a==="addnew"){if(S.imp){S.imp.addNew=t.checked;render();}}
   else if(a==="impfile"){readImportFile(t.files&&t.files[0]);}
   else if(a==="updfile"){quickUpdate(t.files&&t.files[0]);}
-  else if(a==="af"){S.af[t.dataset.k]=t.value;if(t.dataset.k==="cust")S.af.form="";render();}
 });
 pane.addEventListener("compositionstart",()=>{hold.ime=true;});
 pane.addEventListener("compositionend",()=>{hold.ime=false;setTimeout(release,0);});
@@ -1278,7 +1277,7 @@ pane.addEventListener("dragstart",e=>{const r=blRow(e);if(!r)return;hold.drag=+r
 pane.addEventListener("dragover",e=>{const r=blRow(e);blClear();if(!r||!hold.drag||+r.dataset.bug===hold.drag)return;e.preventDefault();r.classList.add("bl-over");});
 pane.addEventListener("drop",e=>{const r=blRow(e),id=hold.drag;if(!r||!id)return;e.preventDefault();blClear();hold.drag=0;bugJoin(id,+r.dataset.bug);});
 document.addEventListener("dragend",()=>{hold.drag=0;blClear();release();});
-pane.addEventListener("input",e=>{const t=e.target;if(t.dataset.act==="bled"){(S.bld[S.blop]=S.bld[S.blop]||{})[t.dataset.k]=t.value;return;}if(t.dataset.act!=="bq")return;const pos=t.selectionStart;S.bf.q=t.value;S.bsel.clear();render();const el=document.getElementById("bq");if(el){el.focus();try{el.setSelectionRange(pos,pos);}catch(_){}}});
+pane.addEventListener("input",e=>{const t=e.target;if(t.dataset.act==="bled"){(S.bld[S.blop]=S.bld[S.blop]||{})[t.dataset.k]=t.value;return;}if(t.dataset.act!=="bq")return;(t.dataset.w==="a"?S.af:S.bf).q=t.value;render();});
 /* JSONファイルのドラッグ＆ドロップ */
 function readImportFile(f){if(!f)return;const rd=new FileReader();
   rd.onload=()=>{S.imp={name:f.name,text:String(rd.result),p:Store.parseImport(String(rd.result),S.model)};render();};
