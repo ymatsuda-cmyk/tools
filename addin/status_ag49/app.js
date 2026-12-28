@@ -4,7 +4,7 @@
  * ============================================================ */
 (function(){
 "use strict";
-const APP_VERSION="rev_20261228_g";
+const APP_VERSION="rev_20261228_h";
 const COMMON_BASE="https://ymatsuda-cmyk.github.io/tools/addin/common";
 const {STEPS,SH,str,nowText,dayText}=Store;
 let DOCS=[],OWNERS=[];
@@ -1096,8 +1096,8 @@ function vBugList(){
     h+=`<div class="bl-r"${del?"":` draggable="true" data-bug="${b.id}"`}>${del?"<span></span>":grip}${k.length?`<button class="bl-a" data-act="blex" data-k="${b.id}" aria-expanded="${ex}" aria-label="課題${b.id}の類似課題 ${k.length}件">${ex?"▾":"▸"} ${k.length}</button>`:"<span></span>"}<button class="bl-t" data-act="blop" data-k="${b.id}" aria-expanded="${op}" title="${esc(b.title)}">${b.id} ${esc(b.title)}${S.bld[b.id]?`<small>（未保存）</small>`:""}</button><span class="n">${n}</span><span class="n"><b>${sum}</b></span><span class="bl-s ${cls(b.status)}">${esc(b.status||"—")}</span></div>`;
     if(op){const d=S.bld[b.id]||{},v=f=>d[f]!==undefined?d[f]:b[f]||"",sts=BST.includes(v("status"))?BST:[v("status")].concat(BST);
       h+=`<div class="bl-e"><label>状態<select id="bl-status" data-act="bled" data-k="status">${sts.map(x=>`<option value="${esc(x)}"${x===v("status")?" selected":""}>${esc(x||"—")}</option>`).join("")}</select></label>`+
+       `<div class="bl-l">事象内容<div class="bl-desc">${b.desc?esc(b.desc):`<span>（記入なし）</span>`}</div></div>`+
        BLF.map(([f,l])=>`<label>${l}<textarea id="bl-${f}" rows="2" data-act="bled" data-k="${f}">${esc(v(f))}</textarea></label>`).join("")+
-       (del?"":`<label>類似課題を割り当てる<select id="bl-add" data-act="bladd" data-k="${b.id}"><option value="">選ぶ</option>${S.bugs.filter(x=>!isDel(x)&&x.id!==b.id&&x.rep!==b.id).map(x=>`<option value="${x.id}">${x.id} ${esc(x.title)}</option>`).join("")}</select></label>`)+
        `<div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" data-act="blcancel" data-k="${b.id}">やめる</button><button class="btn p" data-act="blsave" data-k="${b.id}">保存</button></div></div>`;}
     if(ex)k.forEach(x=>{h+=`<div class="bl-r bl-c"${del?"":` draggable="true" data-bug="${x.id}"`}><span></span>${del?"<span></span>":grip}<span class="bl-t" title="${esc(x.title)}">${x.id} ${esc(x.title)}</span><span class="n">${bugCells(x.id)}</span><button class="btn" data-act="blout" data-k="${x.id}" aria-label="課題${x.id}を代表課題から外す">外す</button></div>`;});
   };
@@ -1258,8 +1258,7 @@ pane.addEventListener("click",e=>{
 });
 pane.addEventListener("change",e=>{
   const t=e.target,a=t.dataset.act;
-  if(a==="bladd"){if(t.value)bugJoin(+t.value,+t.dataset.k);}
-  else if(a==="cust"){S.cust=t.value;render();}
+  if(a==="cust"){S.cust=t.value;render();}
   else if(a==="tgt"){if(S.imp){const el=document.getElementById("rn-new");if(el)S.imp.rname=el.value;S.imp.target=t.value;render();}}
   else if(a==="tgtname"){if(S.add)S.add.rname=t.value.trim();if(S.imp)S.imp.rname=t.value.trim();}
   else if(a==="amode"){const el=document.getElementById("rn-new");if(el&&S.add)S.add.rname=el.value.trim();if(S.add)S.add.mode=t.value;render();}
