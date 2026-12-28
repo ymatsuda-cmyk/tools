@@ -4,7 +4,7 @@
  * ============================================================ */
 (function(){
 "use strict";
-const APP_VERSION="rev_20261228_c";
+const APP_VERSION="rev_20261228_d";
 const COMMON_BASE="https://ymatsuda-cmyk.github.io/tools/addin/common";
 const {STEPS,SH,str,nowText,dayText}=Store;
 let DOCS=[],OWNERS=[];
@@ -375,12 +375,12 @@ function render0(){
   const tab=(k,l,n)=>`<button data-act="tab" data-v="${k}" aria-current="${(v===k)||(k==="history"&&(v==="import"||v==="result"))}">${l}${n?`<span class="cnt">${n}</span>`:""}</button>`;
   // 同じ画面の再描画ではスクロール位置を保つ（画面やタブが変わったときだけ先頭へ）
   const key=v+"|"+(v==="bugs"?S.btab:v==="history"?S.htab:""),same=key===render.key;
-  const keep=same?[...pane.querySelectorAll(".body,.blist,.bpick,.sheet>div")].map(el=>el.scrollTop):[];
+  const keep=same?[...pane.querySelectorAll(".body,.bl-fix,.blist,.bpick,.sheet>div")].map(el=>el.scrollTop):[];
   render.key=key;
   const err=S.err?`<div class="msg err" role="alert" style="margin:6px 12px">${esc(S.err)} <button class="btn" data-act="errclose" style="height:26px;margin-left:6px">閉じる</button></div>`:"";
   pane.innerHTML=(S.busy?`<div class="busy" aria-label="保存中"></div>`:"")+h+err+`<nav class="tabbar">${tab("history","履歴")}${tab("progress","進捗")}${tab("assign","割り当て",un)}${tab("bugs","課題対応",open)}${tab("blist","課題一覧")}</nav>`+(S.asheet?vAsheet():"")+(S.pick?vPick():"")+(S.sum?vSummary():"")+(S.bsum?vBugSum():"")+(S.stepbar?vStepBar():"")+(S.memoEdit!=null?vMemo():"")+(S.confirm?vConfirm():"")+(S.toast?`<div class="toast" role="status" style="display:flex;gap:8px;align-items:center"><span style="flex:1">${esc(S.toast)}</span>${S.toastUndo&&S.undo?`<button data-act="undo" style="background:none;border:1px solid #fff6;color:#fff;border-radius:6px;padding:4px 10px;font:inherit;cursor:pointer">元に戻す</button>`:""}</div>`:"");
   stickyTops();
-  if(same)pane.querySelectorAll(".body,.blist,.bpick,.sheet>div").forEach((el,i)=>{if(keep[i]!=null)el.scrollTop=keep[i];});
+  if(same)pane.querySelectorAll(".body,.bl-fix,.blist,.bpick,.sheet>div").forEach((el,i)=>{if(keep[i]!=null)el.scrollTop=keep[i];});
 }
 /* 一覧の固定行の位置：見出し・顧客・様式の行の高さを測る */
 function stickyTops(){pane.querySelectorAll("table.t").forEach(t=>{
@@ -1094,9 +1094,9 @@ function vBugList(){
   const all=S.bugs.filter(b=>!b.rep),reps=all.filter(b=>!isDel(b)),dels=all.filter(isDel),withSim=reps.filter(b=>simOf(b.id).length),allOpen=withSim.length>0&&withSim.every(b=>S.blex[b.id]);
   const cls=x=>x==="削除"?"bl-x":x==="完了"?"c-done":x==="新規"?"c-ng":"c-wait";
   const grip=`<span class="bl-g" aria-hidden="true">⠿</span>`;
-  let h=head("課題一覧","類似課題を代表課題にまとめ、原因・処置・確認を記録")+`<div class="body"><div class="bl-top"><span>⠿ をつかんで代表課題に重ねるとまとまります。名前を押すと編集</span>${withSim.length?`<button class="btn" data-act="blall">${allOpen?"すべて閉じる":"すべて開く"}</button>`:""}</div>`;
-  if(!all.length)return h+`<div class="empty">課題はまだありません</div></div>`;
-  h+=`<div class="bl-r bl-h"><span></span><span>類似</span><span>課題</span><span class="n">件数</span><span class="n">累計</span><span style="text-align:center">状態</span></div>`;
+  let h=head("課題一覧","類似課題を代表課題にまとめ、原因・処置・確認を記録")+`<div class="bl-top"><span>⠿ をつかんで代表課題に重ねるとまとまります。名前を押すと編集</span>${withSim.length?`<button class="btn" data-act="blall">${allOpen?"すべて閉じる":"すべて開く"}</button>`:""}</div>`;
+  if(!all.length)return h+`<div class="body"><div class="empty">課題はまだありません</div></div>`;
+  const solo=reps.filter(b=>!simOf(b.id).length),colH=`<div class="bl-r bl-h"><span></span><span>類似</span><span>課題</span><span class="n">件数</span><span class="n">累計</span><span style="text-align:center">状態</span></div>`;
   const line=b=>{const del=isDel(b),k=simOf(b.id),n=bugCells(b.id),sum=k.reduce((a,x)=>a+bugCells(x.id),n),op=S.blop===b.id,ex=!!S.blex[b.id];
     h+=`<div class="bl-r"${del?"":` draggable="true" data-bug="${b.id}"`}>${del?"<span></span>":grip}${k.length?`<button class="bl-a" data-act="blex" data-k="${b.id}" aria-expanded="${ex}" aria-label="課題${b.id}の類似課題 ${k.length}件">${ex?"▾":"▸"} ${k.length}</button>`:"<span></span>"}<button class="bl-t" data-act="blop" data-k="${b.id}" aria-expanded="${op}" title="${esc(b.title)}">${b.id} ${esc(b.title)}${S.bld[b.id]?`<small>（未保存）</small>`:""}</button><span class="n">${n}</span><span class="n"><b>${sum}</b></span><span class="bl-s ${cls(b.status)}">${esc(b.status||"—")}</span></div>`;
     if(op){const d=S.bld[b.id]||{},v=f=>d[f]!==undefined?d[f]:b[f]||"",sts=BST.includes(v("status"))?BST:[v("status")].concat(BST);
@@ -1106,7 +1106,10 @@ function vBugList(){
        `<div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" data-act="blcancel" data-k="${b.id}">やめる</button><button class="btn p" data-act="blsave" data-k="${b.id}">保存</button></div></div>`;}
     if(ex)k.forEach(x=>{h+=`<div class="bl-r bl-c"${del?"":` draggable="true" data-bug="${x.id}"`}><span></span>${del?"<span></span>":grip}<span class="bl-t" title="${esc(x.title)}">${x.id} ${esc(x.title)}</span><span class="n">${bugCells(x.id)}</span><button class="btn" data-act="blout" data-k="${x.id}" aria-label="課題${x.id}を代表課題から外す">外す</button></div>`;});
   };
-  reps.forEach(line);
+  // 代表課題（類似課題を持つもの）は上に固定。下の一覧だけがスクロールする
+  if(withSim.length){h+=`<div class="bl-fix${withSim.some(b=>b.id===S.blop)?" ed":""}" role="region" aria-label="代表課題">${colH}<div class="bl-sec">代表課題 ${withSim.length}</div>`;withSim.forEach(line);h+=`</div>`;}
+  h+=`<div class="body">${withSim.length?`<div class="bl-sec bl-st">まとめていない課題 ${solo.length}</div>`:colH}`;
+  solo.forEach(line);
   if(dels.length){h+=`<div class="bl-d"><button class="bl-a" data-act="bldel" aria-expanded="${S.bldel}">${S.bldel?"▾":"▸"} 削除した課題 ${dels.length}</button></div>`;if(S.bldel)dels.forEach(line);}
   return h+`<div class="legend"><span style="grid-column:1/-1">件数＝その課題が付いたセルの数（完了を含む）。累計＝類似課題の分を足した数。類似課題の状態は代表課題に合わせます。</span></div></div>`;
 }
