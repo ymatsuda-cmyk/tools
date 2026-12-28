@@ -4,7 +4,7 @@
  * ============================================================ */
 (function(){
 "use strict";
-const APP_VERSION="rev_20261228_f";
+const APP_VERSION="rev_20261228_g";
 const COMMON_BASE="https://ymatsuda-cmyk.github.io/tools/addin/common";
 const {STEPS,SH,str,nowText,dayText}=Store;
 let DOCS=[],OWNERS=[];
@@ -14,7 +14,7 @@ const LS_USER="ag49.user";
 function lsGet(k){try{return localStorage.getItem(k)||"";}catch(e){return "";}}
 function lsSet(k,v){try{localStorage.setItem(k,v);}catch(e){}}
 function fresh(){
-  return {cells:[],view:"progress",cust:"",chips:{},pf:"all",pfng:"all",apick:false,sel:new Set(),acols:new Set(),af:{k:"",q:"",only:"un",ids:new Set()},bcols:new Set(),pcols:new Set(),asheet:null,hround:null,hchg:false,hmet:"ng",hstep:"",htab:"round",bsel:new Set(),bug:null,newBug:false,btab:"open",bf:{k:"",q:"",ids:new Set()},bdone:false,blop:0,bldel:false,blex:{},bld:{},bsum:false,bsumv:"cust",bsumDone:false,bsumOpen:{},toast:"",lastResult:null,
+  return {cells:[],view:"progress",cust:"",chips:{},pf:"all",pfng:"all",sel:new Set(),af:{k:"",q:"",only:"un",ids:new Set()},pcols:new Set(),asheet:null,hround:null,hchg:false,hmet:"ng",hstep:"",htab:"round",bsel:new Set(),bug:null,newBug:false,btab:"open",bf:{k:"",q:"",ids:new Set()},bdone:false,blop:0,bldel:false,blex:{},bld:{},bsum:false,bsumv:"cust",bsumDone:false,bsumOpen:{},toast:"",lastResult:null,
     rounds:[],imps:[],rmeta:[],acc:{},cmp:true,bugs:[],links:[],orphans:[],imp:null,busy:0,err:"",user:lsGet(LS_USER),pick:false,dirtyBugs:new Set(),dirtyInfo:{},shown:{},pos:{}};
 }
 
@@ -871,7 +871,6 @@ function vResult(){
 /* 割り当て：進捗と同じ一覧（NGのみ）。セルは常に複数選択（同じ工程だけ）。割り当てボタンで課題を設定 */
 function aMatch(c){
   if(val(c.id)!=="NG")return false;
-  if(S.acols.size&&!S.acols.has(c.step))return false;
   const L=linksOf(c.id).filter(l=>l.st!=="完了");
   if(S.af.only==="un"&&L.length)return false;
   return L.length?L.some(l=>findHit(S.af,c,bugOf(l.bug))):findHit(S.af,c,null);
@@ -881,15 +880,13 @@ function vAssign(){
   S.sel=new Set([...S.sel].filter(id=>hitSet.has(id)));
   const selStep=S.sel.size?cellBy([...S.sel][0]).step:"";
   const allNg=S.cells.filter(c=>val(c.id)==="NG").length,un=S.cells.filter(c=>stateOf(c.id).k==="un").length;
-  const cols=STEPS.filter(s=>!S.acols.size||S.acols.has(s.k));
+  const cols=STEPS;
   const f=S.af;
   let h=head("課題ID割り当て",`NG ${allNg}件 ・ 未割当 ${un}件 ・ 回次${cur().no}`)+`<div class="body">`+
    `<div class="sec" style="gap:6px;background:light-dark(#fff,#151a2b);border-bottom:1px solid var(--line)">`+
-   findBox("a",S.af,()=>S.links.filter(l=>liveLink(l)&&l.st!=="完了"&&val(l.cell)==="NG"&&(!S.acols.size||S.acols.has(cellBy(l.cell).step))))+
+   findBox("a",S.af,()=>S.links.filter(l=>liveLink(l)&&l.st!=="完了"&&val(l.cell)==="NG"))+
    `<div style="font-size:11px;color:var(--sub);margin-top:2px">対象（1つ選ぶ）</div><div style="display:flex;flex-wrap:wrap;gap:4px">${[["un","未割当のNGだけ"],["all","NGすべて"]].map(([k,l])=>`<button class="chip" data-act="afonly" data-k="${k}" aria-pressed="${f.only===k}">${l}</button>`).join("")}</div>`+
-   stepChips(S.acols)+
-   `<div style="display:flex;gap:6px;align-items:center;margin-top:2px"><span style="flex:1;font-size:11px;color:var(--sub)">条件に合うNG ${hits.length}件${selStep?` ・ 選択中の工程：<b style="color:var(--rtm)">${stepOf(selStep).l}</b>`:""}</span><button class="btn" data-act="aall"${hits.length?"":" disabled"}>すべて選択</button></div>`+
-   (S.apick?`<div class="card" style="margin-top:4px;border-color:var(--rtm)"><h3><span>どの工程を選びますか</span><button class="ib" data-act="apickclose" aria-label="閉じる">✕</button></h3><div style="padding:8px 10px;display:flex;flex-wrap:wrap;gap:6px">${STEPS.map(st=>{const n=hits.filter(c=>c.step===st.k).length;return `<button class="chip" data-act="apick" data-k="${st.k}"${n?"":" disabled"}>${st.l} ${n}</button>`;}).join("")}</div><div style="padding:0 10px 8px;font-size:11px;color:var(--sub)">表示しているその工程のNGをすべて選びます（列をまたいだ選択はできません）。</div></div>`:"")+`</div>`;
+   `<div style="display:flex;gap:6px;align-items:center;margin-top:2px"><span style="flex:1;font-size:11px;color:var(--sub)">条件に合うNG ${hits.length}件${selStep?` ・ 選択中の工程：<b style="color:var(--rtm)">${stepOf(selStep).l}</b>`:""}</span></div>`+`</div>`;
   const tdA=id=>{const c=cellBy(id);const st=stateOf(id);
     if(!hitSet.has(id))return `<td><span class="cell" style="opacity:.35;display:block;padding:4px 0;cursor:default">${val(id)==="NG"?st.t:val(id)||"未"}</span></td>`;
     const on=S.sel.has(id),other=selStep&&c.step!==selStep;
@@ -1165,15 +1162,12 @@ pane.addEventListener("click",e=>{
   if(a==="pf"){S.pf=t.dataset.k;if(S.pf!=="ng")S.pfng="all";render();return;}
   if(a==="pfng"){S.pfng=t.dataset.k;render();return;}
   if(a==="closeas"){if(e.target.closest("[data-stop]")&&t.classList.contains("sheet"))return;S.asheet=null;S.newBug=false;render();return;}
-  if(a==="scol"){const set=S.view==="bugs"?S.bcols:S.view==="progress"?S.pcols:S.acols,k=t.dataset.k,was=set.has(k);set.clear();if(k&&!was)set.add(k);if(S.view==="bugs")S.bsel.clear();render();return;}
+  if(a==="scol"){const set=S.pcols,k=t.dataset.k,was=set.has(k);set.clear();if(k&&!was)set.add(k);render();return;}
   if(a==="aclear"){S.sel.clear();render();return;}
   if(a==="acell"){const id=t.dataset.id,st=cellBy(id).step;
     if(S.sel.size&&cellBy([...S.sel][0]).step!==st){toast(`列をまたいだ選択はできません（${stepOf(cellBy([...S.sel][0]).step).l}を選択中）`);return;}
-    S.sel.has(id)?S.sel.delete(id):S.sel.add(id);S.apick=false;render();return;}
+    S.sel.has(id)?S.sel.delete(id):S.sel.add(id);render();return;}
   if(a==="aopen"){if(!S.sel.size)return;S.asheet={ids:[...S.sel],kind:S.sel.size===1?"one":"sel"};S.bug=null;S.newBug=false;render();return;}
-  if(a==="aall"){if(S.acols.size===1){const k=[...S.acols][0];S.sel=new Set(S.cells.filter(c=>aMatch(c)&&c.step===k).map(c=>c.id));S.apick=false;}else S.apick=!S.apick;render();return;}
-  if(a==="apick"){const k=t.dataset.k;S.sel=new Set(S.cells.filter(c=>aMatch(c)&&c.step===k).map(c=>c.id));S.apick=false;render();return;}
-  if(a==="apickclose"){S.apick=false;render();return;}
   if(a==="unlink"){if(needUser())return;const [b,c]=t.dataset.k.split(":");S.links=S.links.filter(l=>!(String(l.bug)===b&&l.cell===c));
     commit({screen:"割り当て",op:"外す",bug:+b,cells:[c]});toast(`課題${b}を外しました`);return;}
   if(a==="doimport"){const el=document.getElementById("rn-new");if(el&&S.imp){S.imp.rname=el.value.trim();if(S.add)S.add.rname=S.imp.rname;}doImport();return;}
