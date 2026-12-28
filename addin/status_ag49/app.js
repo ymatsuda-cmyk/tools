@@ -4,7 +4,7 @@
  * ============================================================ */
 (function(){
 "use strict";
-const APP_VERSION="rev_20261228_h";
+const APP_VERSION="rev_20261228_j";
 const COMMON_BASE="https://ymatsuda-cmyk.github.io/tools/addin/common";
 const {STEPS,SH,str,nowText,dayText}=Store;
 let DOCS=[],OWNERS=[];
@@ -14,7 +14,7 @@ const LS_USER="ag49.user";
 function lsGet(k){try{return localStorage.getItem(k)||"";}catch(e){return "";}}
 function lsSet(k,v){try{localStorage.setItem(k,v);}catch(e){}}
 function fresh(){
-  return {cells:[],view:"progress",cust:"",chips:{},pf:"all",pfng:"all",sel:new Set(),af:{k:"",q:"",only:"un",ids:new Set()},pcols:new Set(),asheet:null,hround:null,hchg:false,hmet:"ng",hstep:"",htab:"round",bsel:new Set(),bug:null,newBug:false,btab:"open",bf:{k:"",q:"",ids:new Set()},bdone:false,blop:0,bldel:false,blex:{},bld:{},bsum:false,bsumv:"cust",bsumDone:false,bsumOpen:{},toast:"",lastResult:null,
+  return {cells:[],view:"progress",cust:"",chips:{},pf:"all",pfng:"all",sel:new Set(),af:{k:"",q:"",only:"un",ids:new Set()},pcols:new Set(),asheet:null,hround:null,hchg:false,hmet:"ng",hstep:"",htab:"round",bsel:new Set(),bug:null,newBug:false,btab:"open",bf:{k:"",q:"",ids:new Set()},bdone:false,blop:0,blq:"",blo:"",bldel:false,blex:{},bld:{},bsum:false,bsumv:"cust",bsumDone:false,bsumOpen:{},toast:"",lastResult:null,
     rounds:[],imps:[],rmeta:[],acc:{},cmp:true,bugs:[],links:[],orphans:[],imp:null,busy:0,err:"",user:lsGet(LS_USER),pick:false,dirtyBugs:new Set(),dirtyInfo:{},shown:{},pos:{}};
 }
 
@@ -333,6 +333,7 @@ async function writeCommon(ctx,m,allProg){
     // 原因 N・対応内容 R・確認内容 V・代表課題ID：変えた項目だけ書く
     const di=S.dirtyInfo[b.id];if(!di)return;
     const put=(c,v)=>{bws.getCell(b.row,c).values=[[/^[=+\-@']/.test(v)?"'"+v:v]];};
+    if(di.owner)put(4,b.owner||"");
     if(di.why)put(13,b.why||"");if(di.fix)put(17,b.fix||"");if(di.chk)put(21,b.chk||"");
     if(di.rep){if(!S.pos.repHead){bws.getCell(1,S.pos.repCol).values=[["代表課題ID"]];S.pos.repHead=true;}bws.getCell(b.row,S.pos.repCol).values=[[b.rep||""]];}
     bws.getCell(b.row,3).values=[[today]];
@@ -1090,22 +1091,29 @@ function vBugList(){
   const cls=x=>x==="削除"?"bl-x":x==="完了"?"c-done":x==="新規"?"c-ng":"c-wait";
   const grip=`<span class="bl-g" aria-hidden="true">⠿</span>`;
   let h=head("課題一覧","類似課題を代表課題にまとめ、原因・処置・確認を記録")+`<div class="bl-top"><span>⠿ をつかんで代表課題に重ねるとまとまります。名前を押すと編集</span>${withSim.length?`<button class="btn" data-act="blall">${allOpen?"すべて閉じる":"すべて開く"}</button>`:""}</div>`;
+  // 検索：番号の先頭か、文字の一部。代表課題は類似課題が合っても出す。編集中の課題は隠さない
+  const qt=nrm(S.blq),q=qt||S.blo,hitB=b=>(!S.blo||(S.blo==="-"?!b.owner:b.owner===S.blo))&&(!qt||nrm(b.id).startsWith(qt)||[b.title,b.desc,b.owner,b.reg,b.status,b.cause,b.why,b.fix,b.chk].some(x=>nrm(x).includes(qt)));
+  const hitG=b=>!q||hitB(b)||simOf(b.id).some(hitB),show=L=>q?L.filter(b=>hitG(b)||b.id===S.blop):L,cntL=L=>q?`${L.filter(hitG).length}／${L.length}`:L.length;
+  if(all.length)h+=`<div class="bl-find"><input type="search" id="bl-q" data-act="blq" value="${esc(S.blq)}" placeholder="検索（課題ID・タイトル・事象・原因・担当者など）" aria-label="課題を検索"><select id="bl-who" data-act="blo" aria-label="担当者で絞る"><option value="">担当者：すべて</option>${[...new Set(OWNERS.concat(S.bugs.map(b=>b.owner).filter(Boolean)))].map(o=>`<option value="${esc(o)}"${o===S.blo?" selected":""}>${esc(o)}</option>`).join("")}<option value="-"${S.blo==="-"?" selected":""}>（担当者なし）</option></select></div>`;
   if(!all.length)return h+`<div class="body"><div class="empty">課題はまだありません</div></div>`;
-  const solo=reps.filter(b=>!simOf(b.id).length),colH=`<div class="bl-r bl-h"><span></span><span>類似</span><span>課題</span><span class="n">件数</span><span class="n">累計</span><span style="text-align:center">状態</span></div>`;
-  const line=b=>{const del=isDel(b),k=simOf(b.id),n=bugCells(b.id),sum=k.reduce((a,x)=>a+bugCells(x.id),n),op=S.blop===b.id,ex=!!S.blex[b.id];
-    h+=`<div class="bl-r"${del?"":` draggable="true" data-bug="${b.id}"`}>${del?"<span></span>":grip}${k.length?`<button class="bl-a" data-act="blex" data-k="${b.id}" aria-expanded="${ex}" aria-label="課題${b.id}の類似課題 ${k.length}件">${ex?"▾":"▸"} ${k.length}</button>`:"<span></span>"}<button class="bl-t" data-act="blop" data-k="${b.id}" aria-expanded="${op}" title="${esc(b.title)}">${b.id} ${esc(b.title)}${S.bld[b.id]?`<small>（未保存）</small>`:""}</button><span class="n">${n}</span><span class="n"><b>${sum}</b></span><span class="bl-s ${cls(b.status)}">${esc(b.status||"—")}</span></div>`;
-    if(op){const d=S.bld[b.id]||{},v=f=>d[f]!==undefined?d[f]:b[f]||"",sts=BST.includes(v("status"))?BST:[v("status")].concat(BST);
-      h+=`<div class="bl-e"><label>状態<select id="bl-status" data-act="bled" data-k="status">${sts.map(x=>`<option value="${esc(x)}"${x===v("status")?" selected":""}>${esc(x||"—")}</option>`).join("")}</select></label>`+
+  const solo=reps.filter(b=>!simOf(b.id).length),colH=`<div class="bl-r bl-h"><span></span><span>類似</span><span>課題</span><span class="n">件数</span><span class="n">累計</span><span style="text-align:center">状態</span><span>担当者</span></div>`;
+  const line=b=>{const del=isDel(b),k=simOf(b.id),n=bugCells(b.id),sum=k.reduce((a,x)=>a+bugCells(x.id),n),op=S.blop===b.id,ex=!!S.blex[b.id]||(!!q&&k.some(hitB));
+    h+=`<div class="bl-r${q&&hitB(b)&&k.length?" bl-hit":""}"${del?"":` draggable="true" data-bug="${b.id}"`}>${del?"<span></span>":grip}${k.length?`<button class="bl-a" data-act="blex" data-k="${b.id}" aria-expanded="${ex}" aria-label="課題${b.id}の類似課題 ${k.length}件">${ex?"▾":"▸"} ${k.length}</button>`:"<span></span>"}<button class="bl-t" data-act="blop" data-k="${b.id}" aria-expanded="${op}" title="${esc(b.title)}">${b.id} ${esc(b.title)}${S.bld[b.id]?`<small>（未保存）</small>`:""}</button><span class="n">${n}</span><span class="n"><b>${sum}</b></span><span class="bl-s ${cls(b.status)}">${esc(b.status||"—")}</span><span class="bl-o" title="${esc(b.owner)}">${esc(b.owner||"—")}</span></div>`;
+    if(op){const d=S.bld[b.id]||{},v=f=>d[f]!==undefined?d[f]:b[f]||"",sts=BST.includes(v("status"))?BST:[v("status")].concat(BST),ow=v("owner"),ows=[""].concat(OWNERS.includes(ow)||!ow?OWNERS:[ow].concat(OWNERS));
+      h+=`<div class="bl-e"><div class="bl-2"><label>状態<select id="bl-status" data-act="bled" data-k="status">${sts.map(x=>`<option value="${esc(x)}"${x===v("status")?" selected":""}>${esc(x||"—")}</option>`).join("")}</select></label><label>担当者<select id="bl-owner" data-act="bled" data-k="owner">${ows.map(x=>`<option value="${esc(x)}"${x===ow?" selected":""}>${esc(x||"（なし）")}</option>`).join("")}</select></label></div>`+
        `<div class="bl-l">事象内容<div class="bl-desc">${b.desc?esc(b.desc):`<span>（記入なし）</span>`}</div></div>`+
        BLF.map(([f,l])=>`<label>${l}<textarea id="bl-${f}" rows="2" data-act="bled" data-k="${f}">${esc(v(f))}</textarea></label>`).join("")+
        `<div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" data-act="blcancel" data-k="${b.id}">やめる</button><button class="btn p" data-act="blsave" data-k="${b.id}">保存</button></div></div>`;}
-    if(ex)k.forEach(x=>{h+=`<div class="bl-r bl-c"${del?"":` draggable="true" data-bug="${x.id}"`}><span></span>${del?"<span></span>":grip}<span class="bl-t" title="${esc(x.title)}">${x.id} ${esc(x.title)}</span><span class="n">${bugCells(x.id)}</span><button class="btn" data-act="blout" data-k="${x.id}" aria-label="課題${x.id}を代表課題から外す">外す</button></div>`;});
+    if(ex)k.forEach(x=>{h+=`<div class="bl-r bl-c${q&&hitB(x)?" bl-hit":""}"${del?"":` draggable="true" data-bug="${x.id}"`}><span></span>${del?"<span></span>":grip}<span class="bl-t" title="${esc(x.title)}">${x.id} ${esc(x.title)}</span><span class="n">${bugCells(x.id)}</span><button class="btn" data-act="blout" data-k="${x.id}" aria-label="課題${x.id}を代表課題から外す">外す</button><span class="bl-o" title="${esc(x.owner)}">${esc(x.owner||"—")}</span></div>`;});
   };
   // 代表課題（類似課題を持つもの）は上に固定。下の一覧だけがスクロールする
-  if(withSim.length){h+=`<div class="bl-fix${withSim.some(b=>b.id===S.blop)?" ed":""}" role="region" aria-label="代表課題">${colH}<div class="bl-sec">代表課題 ${withSim.length}</div>`;withSim.forEach(line);h+=`</div>`;}
-  h+=`<div class="body">${withSim.length?`<div class="bl-sec bl-st">まとめていない課題 ${solo.length}</div>`:colH}`;
-  solo.forEach(line);
-  if(dels.length){h+=`<div class="bl-d"><button class="bl-a" data-act="bldel" aria-expanded="${S.bldel}">${S.bldel?"▾":"▸"} 削除した課題 ${dels.length}</button></div>`;if(S.bldel)dels.forEach(line);}
+  // 検索しても代表課題は隠さず、合うものを先頭に出す（下で見つけた課題をドラッグして重ねられるように）
+  const pins=q?withSim.filter(hitG).concat(withSim.filter(b=>!hitG(b))):withSim;
+  if(withSim.length){h+=`<div class="bl-fix${withSim.some(b=>b.id===S.blop)?" ed":""}" role="region" aria-label="代表課題">${colH}<div class="bl-sec">代表課題 ${withSim.length}${q?`（合うもの ${withSim.filter(hitG).length}）`:""}</div>`;pins.forEach(line);h+=`</div>`;}
+  h+=`<div class="body">${withSim.length?`<div class="bl-sec bl-st">まとめていない課題 ${cntL(solo)}</div>`:colH}`;
+  show(solo).forEach(line);
+  if(q&&solo.length&&!show(solo).length)h+=`<div class="empty">合う課題がありません</div>`;
+  if(dels.length){h+=`<div class="bl-d"><button class="bl-a" data-act="bldel" aria-expanded="${S.bldel}">${S.bldel?"▾":"▸"} 削除した課題 ${cntL(dels)}</button></div>`;if(S.bldel)show(dels).forEach(line);}
   return h+`<div class="legend"><span style="grid-column:1/-1">件数＝その課題が付いたセルの数（完了を含む）。累計＝類似課題の分を足した数。類似課題の状態は代表課題に合わせます。</span></div></div>`;
 }
 /* 類似課題を代表課題にまとめる（p=0 で外す）。類似課題を持つ代表を重ねたときは、その類似課題も一緒に移す */
@@ -1125,6 +1133,7 @@ function bugSave(id){
   if(needUser())return;
   const ch=[],was=b.status;
   BLF.forEach(([f,l])=>{if(d[f]===undefined)return;const v=d[f].trim();if(v===(b[f]||""))return;b[f]=v;markInfo(id,f);ch.push(l);});
+  if(d.owner!==undefined&&d.owner!==(b.owner||"")){b.owner=d.owner;markInfo(id,"owner");ch.unshift("担当者");}
   if(d.status!==undefined&&d.status!==was){setGroup(id,d.status);ch.unshift("状態");}
   delete S.bld[id];S.blop=0;
   if(!ch.length){render();return;}
@@ -1258,7 +1267,8 @@ pane.addEventListener("click",e=>{
 });
 pane.addEventListener("change",e=>{
   const t=e.target,a=t.dataset.act;
-  if(a==="cust"){S.cust=t.value;render();}
+  if(a==="blo"){S.blo=t.value;render();}
+  else if(a==="cust"){S.cust=t.value;render();}
   else if(a==="tgt"){if(S.imp){const el=document.getElementById("rn-new");if(el)S.imp.rname=el.value;S.imp.target=t.value;render();}}
   else if(a==="tgtname"){if(S.add)S.add.rname=t.value.trim();if(S.imp)S.imp.rname=t.value.trim();}
   else if(a==="amode"){const el=document.getElementById("rn-new");if(el&&S.add)S.add.rname=el.value.trim();if(S.add)S.add.mode=t.value;render();}
@@ -1275,7 +1285,7 @@ pane.addEventListener("dragstart",e=>{const r=blRow(e);if(!r)return;hold.drag=+r
 pane.addEventListener("dragover",e=>{const r=blRow(e);blClear();if(!r||!hold.drag||+r.dataset.bug===hold.drag)return;e.preventDefault();r.classList.add("bl-over");});
 pane.addEventListener("drop",e=>{const r=blRow(e),id=hold.drag;if(!r||!id)return;e.preventDefault();blClear();hold.drag=0;bugJoin(id,+r.dataset.bug);});
 document.addEventListener("dragend",()=>{hold.drag=0;blClear();release();});
-pane.addEventListener("input",e=>{const t=e.target;if(t.dataset.act==="bled"){(S.bld[S.blop]=S.bld[S.blop]||{})[t.dataset.k]=t.value;return;}if(t.dataset.act!=="bq")return;(t.dataset.w==="a"?S.af:S.bf).q=t.value;render();});
+pane.addEventListener("input",e=>{const t=e.target;if(t.dataset.act==="bled"){(S.bld[S.blop]=S.bld[S.blop]||{})[t.dataset.k]=t.value;return;}if(t.dataset.act==="blq"){S.blq=t.value;render();return;}if(t.dataset.act!=="bq")return;(t.dataset.w==="a"?S.af:S.bf).q=t.value;render();});
 /* JSONファイルのドラッグ＆ドロップ */
 function readImportFile(f){if(!f)return;const rd=new FileReader();
   rd.onload=()=>{S.imp={name:f.name,text:String(rd.result),p:Store.parseImport(String(rd.result),S.model)};render();};
