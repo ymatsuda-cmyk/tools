@@ -141,3 +141,5 @@ input[type=file]{font-size:12px;width:100%}
 .bl-e label{font-size:11px;color:var(--sub);display:block}
 .bl-e select,.bl-e textarea{display:block;width:100%;box-sizing:border-box;margin-top:2px;font:inherit;font-size:13px;color:light-dark(#111827,#e5e7eb);background:light-dark(#fff,#1b2134);border:1px solid var(--line);border-radius:6px;padding:5px 7px}
 .bl-e select{height:32px}.bl-e textarea{resize:vertical;min-height:44px}
+.bl-x{background:var(--panel);color:var(--sub)}
+.bl-d{border-top:1px solid var(--line);padding:4px 10px}
