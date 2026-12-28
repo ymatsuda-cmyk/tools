@@ -4,7 +4,7 @@
  * ============================================================ */
 (function(){
 "use strict";
-const APP_VERSION="rev_20261228_i";
+const APP_VERSION="rev_20261228_j";
 const COMMON_BASE="https://ymatsuda-cmyk.github.io/tools/addin/common";
 const {STEPS,SH,str,nowText,dayText}=Store;
 let DOCS=[],OWNERS=[];
@@ -14,7 +14,7 @@ const LS_USER="ag49.user";
 function lsGet(k){try{return localStorage.getItem(k)||"";}catch(e){return "";}}
 function lsSet(k,v){try{localStorage.setItem(k,v);}catch(e){}}
 function fresh(){
-  return {cells:[],view:"progress",cust:"",chips:{},pf:"all",pfng:"all",sel:new Set(),af:{k:"",q:"",only:"un",ids:new Set()},pcols:new Set(),asheet:null,hround:null,hchg:false,hmet:"ng",hstep:"",htab:"round",bsel:new Set(),bug:null,newBug:false,btab:"open",bf:{k:"",q:"",ids:new Set()},bdone:false,blop:0,blq:"",bldel:false,blex:{},bld:{},bsum:false,bsumv:"cust",bsumDone:false,bsumOpen:{},toast:"",lastResult:null,
+  return {cells:[],view:"progress",cust:"",chips:{},pf:"all",pfng:"all",sel:new Set(),af:{k:"",q:"",only:"un",ids:new Set()},pcols:new Set(),asheet:null,hround:null,hchg:false,hmet:"ng",hstep:"",htab:"round",bsel:new Set(),bug:null,newBug:false,btab:"open",bf:{k:"",q:"",ids:new Set()},bdone:false,blop:0,blq:"",blo:"",bldel:false,blex:{},bld:{},bsum:false,bsumv:"cust",bsumDone:false,bsumOpen:{},toast:"",lastResult:null,
     rounds:[],imps:[],rmeta:[],acc:{},cmp:true,bugs:[],links:[],orphans:[],imp:null,busy:0,err:"",user:lsGet(LS_USER),pick:false,dirtyBugs:new Set(),dirtyInfo:{},shown:{},pos:{}};
 }
 
@@ -1092,9 +1092,9 @@ function vBugList(){
   const grip=`<span class="bl-g" aria-hidden="true">⠿</span>`;
   let h=head("課題一覧","類似課題を代表課題にまとめ、原因・処置・確認を記録")+`<div class="bl-top"><span>⠿ をつかんで代表課題に重ねるとまとまります。名前を押すと編集</span>${withSim.length?`<button class="btn" data-act="blall">${allOpen?"すべて閉じる":"すべて開く"}</button>`:""}</div>`;
   // 検索：番号の先頭か、文字の一部。代表課題は類似課題が合っても出す。編集中の課題は隠さない
-  const q=nrm(S.blq),hitB=b=>nrm(b.id).startsWith(q)||[b.title,b.desc,b.owner,b.reg,b.status,b.cause,b.why,b.fix,b.chk].some(x=>nrm(x).includes(q));
+  const qt=nrm(S.blq),q=qt||S.blo,hitB=b=>(!S.blo||(S.blo==="-"?!b.owner:b.owner===S.blo))&&(!qt||nrm(b.id).startsWith(qt)||[b.title,b.desc,b.owner,b.reg,b.status,b.cause,b.why,b.fix,b.chk].some(x=>nrm(x).includes(qt)));
   const hitG=b=>!q||hitB(b)||simOf(b.id).some(hitB),show=L=>q?L.filter(b=>hitG(b)||b.id===S.blop):L,cntL=L=>q?`${L.filter(hitG).length}／${L.length}`:L.length;
-  if(all.length)h+=`<div class="bl-find"><input type="search" id="bl-q" data-act="blq" value="${esc(S.blq)}" placeholder="検索（課題ID・タイトル・事象・原因・担当者など）" aria-label="課題を検索"></div>`;
+  if(all.length)h+=`<div class="bl-find"><input type="search" id="bl-q" data-act="blq" value="${esc(S.blq)}" placeholder="検索（課題ID・タイトル・事象・原因・担当者など）" aria-label="課題を検索"><select id="bl-who" data-act="blo" aria-label="担当者で絞る"><option value="">担当者：すべて</option>${[...new Set(OWNERS.concat(S.bugs.map(b=>b.owner).filter(Boolean)))].map(o=>`<option value="${esc(o)}"${o===S.blo?" selected":""}>${esc(o)}</option>`).join("")}<option value="-"${S.blo==="-"?" selected":""}>（担当者なし）</option></select></div>`;
   if(!all.length)return h+`<div class="body"><div class="empty">課題はまだありません</div></div>`;
   const solo=reps.filter(b=>!simOf(b.id).length),colH=`<div class="bl-r bl-h"><span></span><span>類似</span><span>課題</span><span class="n">件数</span><span class="n">累計</span><span style="text-align:center">状態</span><span>担当者</span></div>`;
   const line=b=>{const del=isDel(b),k=simOf(b.id),n=bugCells(b.id),sum=k.reduce((a,x)=>a+bugCells(x.id),n),op=S.blop===b.id,ex=!!S.blex[b.id]||(!!q&&k.some(hitB));
@@ -1267,7 +1267,8 @@ pane.addEventListener("click",e=>{
 });
 pane.addEventListener("change",e=>{
   const t=e.target,a=t.dataset.act;
-  if(a==="cust"){S.cust=t.value;render();}
+  if(a==="blo"){S.blo=t.value;render();}
+  else if(a==="cust"){S.cust=t.value;render();}
   else if(a==="tgt"){if(S.imp){const el=document.getElementById("rn-new");if(el)S.imp.rname=el.value;S.imp.target=t.value;render();}}
   else if(a==="tgtname"){if(S.add)S.add.rname=t.value.trim();if(S.imp)S.imp.rname=t.value.trim();}
   else if(a==="amode"){const el=document.getElementById("rn-new");if(el&&S.add)S.add.rname=el.value.trim();if(S.add)S.add.mode=t.value;render();}
