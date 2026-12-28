@@ -616,6 +616,21 @@ html:has(#gate:not([hidden])),html:has(#gate:not([hidden])) body{background:var(
 .pdfparts legend,.outfmt legend{width:100%;padding:0;margin-bottom:4px}
 .pdfparts .chk,.outfmt .chk{display:inline-flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap}
 .dlg .outfmt .chk input[type="radio"]{width:18px;height:18px;min-width:0;flex:none;margin:0;padding:0}
+/* ---------- 要約の種類（会議・商談） ---------- */
+.dtabs{column-gap:13px;row-gap:0}
+.kindseg{align-self:center;flex:none;margin:6px 0}
+.kindseg button{padding:4px 12px;white-space:nowrap;color:var(--ink)}
+.kindseg button.on{color:#fff}
+.kdot{display:inline-block;width:6px;height:6px;margin-left:5px;border-radius:50%;background:var(--foil);vertical-align:2px}
+.ssec .dsteps{margin:0;padding-left:1.6em;display:flex;flex-direction:column;gap:6px}
+.ssec h3.sub:not(:first-of-type){margin-top:22px}
+.insights{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-direction:column;gap:14px}
+.insights li{border:1px solid var(--line);border-radius:10px;padding:12px 16px;background:var(--paper)}
+.insights blockquote{margin:0 0 8px;padding-left:12px;border-left:3px solid var(--foil);color:var(--muted)}
+.insights p{margin:0}
+.ksel{border:1px solid var(--line);border-radius:8px;background:var(--sheet);color:var(--ink);padding:5px 8px;font-size:13px}
+.editor .erow.insight{flex-wrap:wrap}
+.editor .erow.insight .ein[data-f="quote"]{flex:1 1 100%}
 #printArea{display:none}
 @media print{
   @page{size:A4;margin:16mm 14mm}

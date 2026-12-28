@@ -7,12 +7,14 @@
 //   decisions: [{ text, t }],
 //   todos: [{ text, owner, due }],
 //   topics: ["未解決の論点"],
+//   deal: { … },                 // 要約の種類「商談」を選んだときだけ（形は deal.js）
 //   model: "要約したAI", at: 要約した時刻(ms)
 // }
 // t は文字起こしの時刻（"m:ss" か "h:mm:ss"）。分からなければ ""。
 import { streamChat } from './llm-client.js'
 import { loadSettings, connectionOf } from './llm-settings.js'
 import { newTodoKey } from './todos.js'
+import { DEAL_PROMPT, normalizeDeal } from './deal.js'
 
 export const SUMMARY_PROMPT = `あなたは会議の文字起こしを要約するアシスタントです。
 文字起こしの各行の先頭にある [m:ss] は、その発言の時刻です。
@@ -91,6 +93,7 @@ export function normalizeSummary(raw, model) {
     ...(str(a?.outcomeLabel) ? { outcomeLabel: str(a.outcomeLabel) } : {}),
     points: (Array.isArray(a?.points) ? a.points : []).map(item).filter((p) => p.text),
   }))
+  const deal = r.deal ? normalizeDeal(r.deal, model || r.model) : null
   return {
     cardSummary: str(r.cardSummary),
     summary: str(r.summary) || str(r.cardSummary),
@@ -100,6 +103,7 @@ export function normalizeSummary(raw, model) {
       ? { id: newTodoKey(), text: str(t), owner: '', due: '' }
       : { id: str(t?.id) || newTodoKey(), text: str(t?.text), ...(str(t?.label) ? { label: str(t.label) } : {}), owner: str(t?.owner), due: str(t?.due) })).filter((t) => t.text),
     topics: (Array.isArray(r.topics) ? r.topics : []).map(str).filter(Boolean),
+    ...(deal ? { deal } : {}),
     model: str(model || r.model) || '—',
     at: Number(r.at) || Date.now(),
   }
@@ -112,19 +116,42 @@ export function extractJson(text) {
   return JSON.parse(t.slice(a, b + 1))
 }
 
-/** URL で指定した AI で要約する */
-export async function summarizeWithAI(segments, onProgress, signal) {
+/** AI に1回聞いて、JSON を受け取る */
+async function askJson(system, user, onProgress, signal) {
   const conn = connectionOf(loadSettings())
   if (!conn) throw new Error('AI の接続先が未設定です。設定で URL とモデルを登録してください。')
   const messages = [
-    { role: 'system', content: SUMMARY_PROMPT },
-    { role: 'user', content: transcriptText(segments).slice(0, 30000) },
+    { role: 'system', content: system },
+    { role: 'user', content: user },
   ]
   let full = ''
   for await (const chunk of streamChat(conn, messages, signal)) {
     if (chunk.delta) { full += chunk.delta; onProgress?.(full.length) }
   }
-  const s = normalizeSummary(extractJson(full), conn.model)
+  return { raw: extractJson(full), model: conn.model }
+}
+
+const AI_MAX = 30000
+/** 商談は終わりの話（次回の約束・条件）が大事なので、長いときは頭と終わりを残して途中を省く */
+export function dealTranscript(segments) {
+  const x = transcriptText(segments)
+  if (x.length <= AI_MAX) return { text: x, cut: false }
+  return { text: x.slice(0, 12000) + '\n（長いため、途中を省略）\n' + x.slice(-(AI_MAX - 12000)), cut: true }
+}
+
+/** URL で指定した AI で、商談を整理する */
+export async function dealWithAI(segments, onProgress, signal) {
+  const { text, cut } = dealTranscript(segments)
+  const { raw, model } = await askJson(DEAL_PROMPT, text, onProgress, signal)
+  const d = normalizeDeal(raw, model)
+  if (!d) throw new Error('商談の整理が空でした。別のモデルで試してください。')
+  return cut ? { ...d, cut: 1 } : d
+}
+
+/** URL で指定した AI で要約する */
+export async function summarizeWithAI(segments, onProgress, signal) {
+  const { raw, model } = await askJson(SUMMARY_PROMPT, transcriptText(segments).slice(0, AI_MAX), onProgress, signal)
+  const s = normalizeSummary(raw, model)
   if (!s.agenda.length && !s.summary) throw new Error('要約が空でした。別のモデルで試してください。')
   return s
 }

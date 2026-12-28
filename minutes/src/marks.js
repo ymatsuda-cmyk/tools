@@ -3,24 +3,27 @@
 // マーカーは、文章そのものには手を入れず、n.json の marks[] に位置で持つ：
 //   { id, loc, s, e, c, q, tt?, m?, o?, at }
 //   loc … 文章の場所。'summary' / 'decision:2' / 'agenda:1:topic' / 'agenda:1:point:3' / 'agenda:1:outcome'
+//         / 'deal:policy' / 'deal:issues:0' / 'deal:insights:1:quote'（商談）
 //         / 'topic:0' / 'todo:<ToDo の key>' / 'tr:12'（文字起こしの12行目）
 //   s,e … その文章の中の [s, e) 番目の文字    c … 色 1〜3    q … 選んだ文字（位置がずれたときの探し直し・ノート表示用）
 //   tt  … 文字起こしの時刻（秒）  m … ノートに書いたメモ  o … 元の文章が変わって、位置が分からなくなった
 import { todoKey } from './todos.js'
+import { dealTexts, dealLocLabel, dealOrder } from './deal.js'
 
 export const kindOf = (loc) => String(loc).split(':')[0]
-const KIND_ORDER = { summary: 0, decision: 1, agenda: 2, topic: 3, todo: 4, tr: 5 }
-export const KIND_LABEL = { summary: 'サマリ', decision: '決定事項', agenda: '論点別', topic: '未解決の論点', todo: 'ToDo', tr: '文字起こし' }
+const KIND_ORDER = { summary: 0, decision: 1, agenda: 2, topic: 3, todo: 4, deal: 5, tr: 6 }
+export const KIND_LABEL = { summary: 'サマリ', decision: '決定事項', agenda: '論点別', topic: '未解決の論点', todo: 'ToDo', deal: '商談', tr: '文字起こし' }
 const SUB = { topic: 0, point: 1, outcome: 2 }
 const SUB_LABEL = { topic: '議題', outcome: '結論' }
 
-export const SUMMARY_KINDS = ['summary', 'decision', 'agenda', 'topic', 'todo']
+export const SUMMARY_KINDS = ['summary', 'decision', 'agenda', 'topic', 'todo', 'deal']
 
 /** 見る場所（詳細の表示）：文字起こしだけ別の表示（tr）、ほかは要約の本文（sum）の中 */
 export const locTab = (loc) => (kindOf(loc) === 'tr' ? 'tr' : 'sum')
 
 export function locLabel(loc) {
   const p = String(loc).split(':')
+  if (p[0] === 'deal') return dealLocLabel(loc)
   const base = KIND_LABEL[p[0]] || p[0]
   if (p[0] === 'agenda' && p[2] && SUB_LABEL[p[2]]) return `${base}（${SUB_LABEL[p[2]]}）`
   return base
@@ -30,6 +33,7 @@ export function locCompare(a, b) {
   const pa = String(a).split(':'), pb = String(b).split(':')
   const ka = KIND_ORDER[pa[0]] ?? 9, kb = KIND_ORDER[pb[0]] ?? 9
   if (ka !== kb) return ka - kb
+  if (pa[0] === 'deal' && pa[1] !== pb[1]) return dealOrder(a) - dealOrder(b)
   for (let i = 1; i < Math.max(pa.length, pb.length); i++) {
     const x = pa[i] ?? '', y = pb[i] ?? ''
     if (x === y) continue
@@ -143,7 +147,7 @@ export function summaryTexts(s) {
   })
   ;(s.topics || []).forEach((t, i) => { o['topic:' + i] = t })
   ;(s.todos || []).forEach((t, i) => { o['todo:' + todoKey(t, i)] = t.text })
-  return o
+  return Object.assign(o, dealTexts(s.deal))
 }
 
 export const trTexts = (segments) => Object.fromEntries((segments || []).map((x, i) => ['tr:' + i, x.s]))

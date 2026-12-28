@@ -105,6 +105,7 @@ ol#log li.err{color:var(--danger)}
   #bar .btn.primary{margin-left:0; flex:1 1 100%}
 }
 
+.kind{font-size:12.5px; color:var(--muted); border:1px solid var(--line); background:var(--paper); border-radius:6px; min-height:30px; padding:0 6px}
 .tag.cut{color:var(--warn); border-color:var(--warn)}
 .tag.dup{color:var(--danger); border-color:var(--danger)}
 .pre{font-size:12.5px; color:var(--muted)}
@@ -113,7 +114,7 @@ ol#log li.err{color:var(--danger)}
 </head>
 <body>
 <header class="top"><div class="top-in">
-  <div class="grow"><h1>要約待ちを要約する</h1><p>Notion の「議事録 要約作業」で「要約待ち」の議事録を選び、Claude が議事録アプリの形式（サマリ・議題・決定事項・ToDo）に要約して、Notion に書き込みます。Mac が5分以内に回収して、議事録アプリに反映します。</p></div>
+  <div class="grow"><h1>要約待ちを要約する</h1><p>Notion の「議事録 要約作業」で「要約待ち」の議事録を選び、Claude が議事録アプリの形式（サマリ・議題・決定事項・ToDo。「会議＋商談」なら、先方の課題・本音・次回の進め方も）に要約して、Notion に書き込みます。Mac が5分以内に回収して、議事録アプリに反映します。</p></div>
   <button class="ghost" id="reload" type="button">↻ 再取得</button>
 </div></header>
 <main>
@@ -232,6 +233,7 @@ ol#log li.err{color:var(--danger)}
       S.items = rows.filter(r => r["状態"] === "要約待ち").map(r => Object.assign({
         url: r.url, id: idOf(r.url), mid: unescapeMd(r["userDefined:ID"] || ""), title: unescapeMd(r["名前"] || "") || "（題名なし）",
         memo: unescapeMd(r["メモ"] || ""), d: "", dur: "", chars: 0, cut: false, st: "idle", stage: "", result: null, loadErr: "",
+        kind: (old.get(r.url) && old.get(r.url).kind) || "std",      // 要約の種類：std＝会議、deal＝会議＋商談
       }, (old.get(r.url) && old.get(r.url).st === "ok") ? { st: "ok", result: old.get(r.url).result } : {}));
       markDups(S.items, doneIds);
       S.sel = new Set(S.items.filter(x => !x.dup && x.st !== "ok").map(x => x.id));     // 開いたときは、重複でないものをすべて選んでおく
@@ -314,7 +316,7 @@ ol#log li.err{color:var(--danger)}
   const CHIP = { idle: ["待機中", ""], run: ["要約中", "run"], ok: ["要約済み", "ok"], ng: ["失敗", "ng"] };
   function resultHtml(r) {
     const ag = (r.agenda || []).map(a => `・${a.topic}${a.outcome ? "（" + a.outcome + "）" : ""}`).join("\n");
-    return `${esc(r.cardSummary)}\n\n${esc(r.summary)}${ag ? "\n\n議題\n" + esc(ag) : ""}${(r.todos || []).length ? `\n\nToDo ${r.todos.length} 件` : ""}`;
+    return `${esc(r.cardSummary)}\n\n${esc(r.summary)}${ag ? "\n\n議題\n" + esc(ag) : ""}${(r.todos || []).length ? `\n\nToDo ${r.todos.length} 件` : ""}${r.deal ? "\n\n商談\n" + esc(r.deal.overview) + (r.deal.policy ? "\n次回の方針：" + esc(r.deal.policy) : "") : ""}`;
   }
   function rowHtml(x) {
     const [lab, cls] = x.dup ? ["重複", "ng"] : CHIP[x.st];
@@ -327,7 +329,7 @@ ol#log li.err{color:var(--danger)}
         ${x.dup ? `<div class="m">${esc(x.dup)}</div>` : ""}${x.memo && !x.dup ? `<div class="m">前回のメモ：${esc(x.memo)}</div>` : ""}
         <div class="stage${x.st === "ng" ? " ng" : ""}" role="status">${esc(x.stage)}</div>
         ${x.result ? `<details class="res"><summary>要約の内容を見る</summary><div class="resbody">${resultHtml(x.result)}</div></details>` : ""}</div>
-      <div class="side"><span class="chip ${cls}">${lab}</span>${S.demo ? "" : `<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">Notion</a>`}</div></li>`;
+      <div class="side"><span class="chip ${cls}">${lab}</span>${x.dup ? "" : `<select class="kind" data-kind="${esc(x.id)}" aria-label="${esc(x.title)} の要約の種類" ${x.st === "ok" || S.running ? "disabled" : ""}><option value="std">会議</option><option value="deal"${x.kind === "deal" ? " selected" : ""}>会議＋商談</option></select>`}${S.demo ? "" : `<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">Notion</a>`}</div></li>`;
   }
   function render() {
     const rows = shown();
@@ -383,19 +385,53 @@ t は文字起こしの行頭にある時刻のうち、実在するものだけ
 decisions / todos / topics は該当が無ければ空配列で構いません。
 label・outcomeLabel・facts はマインドマップに出す短い言葉です。体言止めにし、数値と固有名詞は残し、text や outcome に書いたことだけを縮めてください（新しいことを書き足さない。担当者名は入れない）。
 音声認識の誤変換は、文脈から直してよい。文字起こしに無いことを書き足さないこと。人名・数値は文字起こしの表記のまま。日本語で出力してください。`;
+  // 要約の種類「商談」の分（src/deal.js の DEAL_ADDON と同じ文。直すときは両方）
+  const DEAL_SPEC = `この会議は商談です。上の JSON の最上位に、次の "deal" も加えてください（cardSummary・agenda などと同じ1つの JSON に入れる）。
+
+  "deal": {
+    "overview": "商談の概要。相手・目的・話した内容・着地を3〜5文で",
+    "situation": [{ "text": "先方の現状（体制・使っている仕組み・進め方など）", "t": "その発言の時刻 m:ss" }],
+    "issues": [{ "text": "先方の悩み・課題", "t": "m:ss" }],
+    "wants": [{ "text": "先方が求めていること・期待していること", "t": "m:ss" }],
+    "insights": [{ "quote": "根拠にした先方の発言（文字起こしから短く抜き出す）", "text": "そこから読み取れる本音。「〜と考えている可能性がある」のように推測と分かる書き方で", "t": "m:ss" }],
+    "policy": "次回商談の方針。何を決める場にするか、何を中心に話すかを1〜3文で",
+    "steps": [{ "text": "次回の進め方・準備を、行う順に1件1文で", "t": "" }],
+    "asks": [{ "text": "次回、先方に確認すること", "t": "" }],
+    "good": [{ "text": "今回の商談で、自社側の良かった点", "t": "m:ss" }],
+    "improve": [{ "text": "今回の反省点と、次にどうするか", "t": "m:ss" }]
+  }
+
+deal は、自社の営業担当が次の商談に備えるための、社内用の整理です。
+- 文字起こしに話者名は付いていません。話の内容から自社側と先方を見分け、どちらの発言か判断できないものは、先方の発言として扱わないでください。
+- situation・issues・wants は、先方が実際に話したことだけを書いてください。推測は insights だけに書きます。
+- insights は、言いよどみ・繰り返し・質問の仕方・条件の付け方などから読み取れるものを2〜5件。必ず根拠の発言を quote に入れ、根拠が無いものは書かないでください。
+- policy・steps・asks は、先方の課題と本音を踏まえた提案として、具体的に書いてください。
+- good・improve は、発言に基づいて率直に書いてください。
+- t は文字起こしにある時刻をそのまま使い、分からなければ "" にしてください。該当が無い項目は空配列で構いません。`;
   function cutLines(lines) {
     let used = 0; const keep = [];
     for (const l of lines) { const b = enc.encode(l).length + 1; if (used + b > MAX_BYTES) break; keep.push(l); used += b; }
     return { keep, cut: keep.length < lines.length };
   }
-  function validate(o) {
+  function validate(o, kind) {
     if (!o || typeof o !== "object" || Array.isArray(o)) return "JSON ではありません";
     if (typeof o.summary !== "string" || o.summary.trim().length < 20) return "summary が短すぎます";
     if (!Array.isArray(o.agenda) || !o.agenda.length) return "agenda が空です";
     if (o.agenda.some(a => !a || typeof a.topic !== "string" || !a.topic.trim())) return "agenda の題が空です";
+    if (kind === "deal" && !tidyDeal(o.deal, null)) return "deal がありません";
     return "";
   }
-  function tidy(o, allowed, note) {      // 議事録アプリが読む形に整える。実在しない時刻は消す
+  function tidyDeal(v, allowed) {      // 商談の整理。中身が無ければ null（形は src/deal.js の normalizeDeal と同じ）
+    if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+    const list = (k, quote) => (Array.isArray(v[k]) ? v[k] : []).map(x => {
+      const y = x && typeof x === "object" ? x : { text: x }, t = str(y.t);
+      return { ...(quote ? { quote: str(y.quote) } : {}), text: str(y.text), t: !allowed || allowed.has(t) ? t : "" };
+    }).filter(x => x.text || x.quote);
+    const d = { overview: str(v.overview), situation: list("situation"), issues: list("issues"), wants: list("wants"), insights: list("insights", true),
+      policy: str(v.policy), steps: list("steps"), asks: list("asks"), good: list("good"), improve: list("improve") };
+    return Object.values(d).some(x => x.length) ? { ...d, model: "Claude.ai" } : null;
+  }
+  function tidy(o, allowed, note, kind) {      // 議事録アプリが読む形に整える。実在しない時刻は消す
     const t = v => (allowed.has(str(v)) ? str(v) : "");
     const arr = v => (Array.isArray(v) ? v : []);
     const opt = (k, v) => (str(v) ? { [k]: str(v) } : {});                       // マインドマップ用の短い言葉。無ければ付けない
@@ -409,12 +445,14 @@ label・outcomeLabel・facts はマインドマップに出す短い言葉です
       model: "Claude.ai",
     };
     if (note) out.topics.push(note);
+    if (kind === "deal") out.deal = tidyDeal(o.deal, allowed);
     return out;
   }
   async function summarize(x, p) {
     const { keep, cut } = cutLines(p.lines);
     const allowed = new Set(p.lines.map(l => (l.match(TC) || [])[1]).filter(Boolean));
-    const prompt = `${SPEC}\n\n# 会議\n題名：${x.title}${p.d ? "\n会議日時：" + p.d : ""}\n\n# 文字起こし${cut ? `（長いため、先頭の ${keep.length}/${p.lines.length} 行）` : ""}\n${keep.join("\n")}`;
+    const kind = x.kind;
+    const prompt = `${SPEC}${kind === "deal" ? "\n\n" + DEAL_SPEC : ""}\n\n# 会議\n題名：${x.title}${p.d ? "\n会議日時：" + p.d : ""}\n\n# 文字起こし${cut ? `（長いため、先頭の ${keep.length}/${p.lines.length} 行）` : ""}\n${keep.join("\n")}`;
     let lastErr = "";
     for (let attempt = 0; attempt < 2; attempt++) {
       S.abort = new AbortController();
@@ -425,8 +463,8 @@ label・outcomeLabel・facts はマインドマップに出す短い言葉です
           onText: ({ text }) => setStage(x, `Claude が要約しています…（${num(p.chars)}字を読んで、${num(text.length)}字を書きました）`),
         });
       } finally { S.abort = null; }
-      lastErr = validate(o);
-      if (!lastErr) return tidy(o, allowed, (cut || p.trunc) ? "文字起こしが長い（または一部しか読めなかった）ため、後半の一部は要約に含まれていません。" : "");
+      lastErr = validate(o, kind);
+      if (!lastErr) return tidy(o, allowed, (cut || p.trunc) ? "文字起こしが長い（または一部しか読めなかった）ため、後半の一部は要約に含まれていません。" : "", kind);
     }
     throw Object.assign(new Error("要約の形が整いませんでした（" + lastErr + "）"), { code: "bad_format" });
   }
@@ -438,10 +476,10 @@ label・outcomeLabel・facts はマインドマップに出す短い言葉です
     for (let k = 0; k < 2; k++) {
       if (k) await sleep(1500);                       // 保存の反映を、少しだけ待つ
       const p = parsePage(dataOf(await call(T.f, { id: x.url }, { cache: false })));
-      if (p.blocks.length === 1) { const w = jsonOfBlock(p.blocks[0]); if (w && w.summary === o.summary && w.agenda.length === o.agenda.length) return true; }
+      if (p.blocks.length === 1) { const w = jsonOfBlock(p.blocks[0]); if (w && w.summary === o.summary && w.agenda.length === o.agenda.length && !!w.deal === !!o.deal) return true; }
       if (!p.blocks.length) {              // Notion がコードブロックを別の形で見せているとき：本文の末尾が入っているかで確かめる
         const back = normV(p.raw), last = o.agenda[o.agenda.length - 1];
-        if (back.includes(normV(o.summary).slice(-24)) && back.includes(normV(last.topic).slice(-12))) return true;
+        if (back.includes(normV(o.summary).slice(-24)) && back.includes(normV(last.topic).slice(-12)) && (!o.deal || /"deal\\?"/.test(p.raw))) return true;
       }
     }
     return false;
@@ -501,12 +539,14 @@ label・outcomeLabel・facts はマインドマップに出す短い言葉です
     render();
   }
 
-  /* ---------- 議事録アプリから開かれたとき：#run＝要約待ちをすべて、#m-xxxx＝その会議だけ。すぐに始める ---------- */
+  /* ---------- 議事録アプリから開かれたとき：#run＝要約待ちをすべて、#m-xxxx＝その会議だけ。すぐに始める（商談も作る会議は -deal を付ける） ---------- */
   function wanted() {
     const h = location.hash;
-    if (h === "#run") return { all: true };
-    const m = h.match(/^#m-([a-z0-9]{1,40})$/);
-    return m ? { mid: "m_" + m[1] } : null;
+    if (h === "#run") return { all: true, deals: new Set() };
+    const r = h.match(/^#run-deal-([a-z0-9]{1,40}(?:\.[a-z0-9]{1,40})*)$/);          // 要約待ちをすべて。並べた会議は、商談も作る
+    if (r) return { all: true, deals: new Set(r[1].split(".").map(x => "m_" + x)) };
+    const m = h.match(/^#m-([a-z0-9]{1,40})(-deal)?$/);
+    return m ? { mid: "m_" + m[1], deals: new Set(m[2] ? ["m_" + m[1]] : []) } : null;
   }
   function clearHash() { try { history.replaceState(null, "", location.pathname + location.search); } catch { try { location.hash = ""; } catch { /* 消せなくても、2回は始めない */ } } }
   function autoStart() {
@@ -521,6 +561,7 @@ label・outcomeLabel・facts はマインドマップに出す短い言葉です
     }
     clearHash();
     if (!pick.length) return;
+    pick.forEach(x => { x.kind = w.deals.has(x.mid) ? "deal" : "std"; });
     S.sel = new Set(pick.map(x => x.id)); render();
     log(`議事録アプリから開かれたので、${pick.length} 件の要約をすぐに始めます。`);
     run();
@@ -544,6 +585,7 @@ label・outcomeLabel・facts はマインドマップに出す短い言葉です
 
   /* ---------- 操作 ---------- */
   $("#list").addEventListener("change", e => {
+    const k = e.target.closest("select[data-kind]"); if (k) { const x = S.items.find(y => y.id === k.dataset.kind); if (x) x.kind = k.value; return; }
     const c = e.target.closest("input[type=checkbox][data-id]"); if (!c) return;
     c.checked ? S.sel.add(c.dataset.id) : S.sel.delete(c.dataset.id); c.closest(".row").classList.toggle("sel", c.checked); renderBar();
   });

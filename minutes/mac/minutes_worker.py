@@ -297,6 +297,31 @@ def fmt_t(sec):
     return f"{h}:{m:02d}:{r:02d}" if h else f"{m}:{r:02d}"
 
 
+def normalize_deal(raw):
+    """要約の種類「商談」の整理をそろえる（src/deal.js の normalizeDeal と同じ形）。中身が無ければ None"""
+    if not isinstance(raw, dict):
+        return None
+
+    def text(v):
+        return "" if v is None or isinstance(v, (dict, list)) else str(v).strip()
+
+    def rows(key, quote=False):
+        out = []
+        for x in raw.get(key) if isinstance(raw.get(key), list) else []:
+            x = x if isinstance(x, dict) else {"text": x}
+            r = {**({"quote": text(x.get("quote"))} if quote else {}), "text": text(x.get("text")), "t": text(x.get("t"))}
+            if r["text"] or r.get("quote"):
+                out.append(r)
+        return out
+
+    d = {"overview": text(raw.get("overview")), "situation": rows("situation"), "issues": rows("issues"), "wants": rows("wants"),
+         "insights": rows("insights", quote=True), "policy": text(raw.get("policy")), "steps": rows("steps"), "asks": rows("asks"),
+         "good": rows("good"), "improve": rows("improve")}
+    if not any(d.values()):
+        return None
+    return {**d, "model": text(raw.get("model")) or "Claude.ai", "at": int(time.time() * 1000)}
+
+
 def normalize(raw: dict) -> dict:
     """Claude.ai の要約 JSON を、アプリの形にそろえる（web/src/summary.js の normalizeSummary と同じ考え方）"""
     if not isinstance(raw, dict):
@@ -349,6 +374,9 @@ def normalize(raw: dict) -> dict:
         "model": str(raw.get("model") or "Claude.ai"),
         "at": int(time.time() * 1000),
     }
+    deal = normalize_deal(raw.get("deal"))
+    if deal:
+        s["deal"] = deal
     if not s["agenda"] and not s["summary"]:
         raise ValueError("要約が空です")
     return s

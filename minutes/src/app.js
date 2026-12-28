@@ -5,7 +5,8 @@ import { gas, repo } from './store.js'
 import { bioOk, bioRegistered, bioRegister, bioUnlock, bioForget } from './bio.js'
 import { autoSaved, autoLoad, autoForget } from './autoopen.js'   // 以前の版の控えを、パスコード方式へ引っ越すためだけに使う
 import { vaultExists, vaultOpened, vaultData, vaultPass, vaultCreate, vaultOpen, vaultUpdate, vaultRepass, vaultLock, vaultWipe, failsLeft, MAX_FAIL, MIN_PASS } from './vault.js'
-import { fmtT, parseT, normalizeSummary, segmentsFromText, summarizeWithAI, transcriptText, SUMMARY_PROMPT, extractJson } from './summary.js'
+import { fmtT, parseT, normalizeSummary, segmentsFromText, summarizeWithAI, transcriptText, SUMMARY_PROMPT, extractJson, dealWithAI } from './summary.js'
+import { DEAL_SECS, DEAL_PROMPT, DEAL_ADDON, normalizeDeal, dealHTML, dealBlocks, dealEditorHTML, readDealDraft, dealFromDraft, blankDealRow } from './deal.js'
 import { parseSummaryText, summaryTypeLabel } from './summary-text.js'
 import { pasteAsMarkdown } from './paste-md.js'
 import { buildDocx } from './docx.js'
@@ -56,9 +57,22 @@ const S = {
   cfilter: 'all', stOpen: null, checked: new Set(), busy: {}, chat: {}, trq: '', seek: null, cnote: '',
   range: ls.get('m2.range', '3m'), tfilter: 'open', towner: '', nfilter: 0, nq: '', logOpen: null, mkMemo: null,
   edit: null, jump: null, wq: {}, sec: 'summary', secJump: null, spyLock: 0,
+  kinds: ls.get('m2.kinds', {}), vk: null,
   files: {}, fav: new Set(ls.get('m2.fav', [])), seen: ls.get('m2.seen', {}), timer: 0, prefsReady: false, todoOpen: ls.get('m2.todoOpen', {}), noteOpen: ls.get('m2.noteOpen', {}), inl: null, ghosts: [],
 }
 const DEK = new Map()
+
+/* ---------- 要約の種類：会議（通常の要約）・商談（会議の要約に重ねて持つ s.deal） ----------
+   会議ごとに選んだ種類を、この端末に覚える（要約待ちなら「何で要約するか」、要約済みなら「どちらを表示するか」） */
+const kindSel = (id) => (S.kinds[id] === 'deal' ? 'deal' : 'std')
+/** いま表示する種類。ノートや ToDo から飛んできたときだけ、選んだ種類より優先する（vk） */
+const viewKind = (id) => (S.vk && S.vk.id === id ? S.vk.k : kindSel(id))
+function setKind(id, k) {
+  S.vk = null
+  if (k === 'deal') S.kinds[id] = 'deal'; else delete S.kinds[id]
+  ls.set('m2.kinds', S.kinds)
+}
+const firstSec = (id) => (viewKind(id) === 'deal' ? DEAL_SECS[0].k : 'summary')
 const META = new Map()
 
 /* ---------- 文字の大きさ（この端末に保存。次回も同じ大きさで開く） ---------- */
@@ -785,7 +799,7 @@ function filtered() {
     if (q) {
       if (x.locked) return false
       const s = cached(x, 's')
-      const hay = [x.title, ...(x.tags || []), s?.cardSummary || '', s?.summary || ''].join(' ').toLowerCase()
+      const hay = [x.title, ...(x.tags || []), s?.cardSummary || '', s?.summary || '', s?.deal?.overview || ''].join(' ').toLowerCase()
       if (!hay.includes(q)) return false
     }
     return true
@@ -1096,18 +1110,23 @@ function detailHTML(it) {
   const canEdit = S.admin || it.by === S.gid
   const canDel = S.admin || (it.by === S.gid && ['tw', 'err'].includes(it.st))
   const hasT = ['sw', 'ok'].includes(it.st)
+  const kind = viewKind(it.id), deal = kind === 'deal'
+  const again = deal ? !!cached(it, 's')?.deal : it.st === 'ok'
+  const kl = deal ? '商談を' : ''
   const acts = [
     `<button class="btn sm" data-act="fav" data-id="${it.id}" aria-pressed="${S.fav.has(it.id)}">${S.fav.has(it.id) ? '★ お気に入り' : '☆ お気に入り'}</button>`,
-    hasT ? `<button class="btn sm" data-act="summarize" data-id="${it.id}" ${S.busy[it.id] ? 'disabled' : ''}>${it.st === 'ok' ? '再要約' : '要約する'}</button>` : '',
-    hasT ? `<button class="btn sm" data-act="claude" data-id="${it.id}">Claude.ai で${it.st === 'ok' ? '再要約' : '要約'}</button>` : '',
-    hasT && canEditBody(it) ? `<button class="btn sm" data-act="sum-text" data-id="${it.id}" title="ほかで作った要約テキストを貼り付けて、要約だけを入れ替えます">要約テキストで${it.st === 'ok' ? '入れ替え' : '登録'}</button>` : '',
+    hasT ? `<button class="btn sm" data-act="summarize" data-id="${it.id}" ${S.busy[it.id] ? 'disabled' : ''}>${kl}${again ? '再要約' : '要約する'}</button>` : '',
+    hasT ? `<button class="btn sm" data-act="claude" data-id="${it.id}">Claude.ai で${kl}${again ? '再要約' : '要約'}</button>` : '',
+    hasT && !deal && canEditBody(it) ? `<button class="btn sm" data-act="sum-text" data-id="${it.id}" title="ほかで作った要約テキストを貼り付けて、要約だけを入れ替えます">要約テキストで${it.st === 'ok' ? '入れ替え' : '登録'}</button>` : '',
     hasT ? `<button class="btn sm" data-act="export" data-id="${it.id}" title="PDF・Word・Markdown に出力します">⬇ 出力</button>` : '',
     S.admin ? `<button class="btn sm" data-act="groups" data-id="${it.id}">閲覧グループ</button>` : '',
     canDel ? `<button class="btn sm danger" data-act="delete" data-id="${it.id}">削除</button>` : '',
   ].join('')
   const nT = cached(it, 's')?.todos?.length
   const onSum = S.dtab === 'sum'
-  const secs = [['summary', 'サマリ'], ['agenda', '論点別'], ['decisions', '決定事項'], ['todo', 'ToDo'], ['memo', 'メモ']]
+  const secs = deal ? [...DEAL_SECS.map((x) => [x.k, x.tab]), ['memo', 'メモ']]
+    : [['summary', 'サマリ'], ['agenda', '論点別'], ['decisions', '決定事項'], ['todo', 'ToDo'], ['memo', 'メモ']]
+  const kinds = `<span class="seg kindseg" role="group" aria-label="要約の種類">${[['std', '会議'], ['deal', '商談']].map(([k, l]) => `<button data-act="sum-kind" data-id="${it.id}" data-v="${k}" class="${kind === k ? 'on' : ''}" aria-pressed="${kind === k}">${l}${k === 'deal' && cached(it, 's')?.deal ? '<span class="kdot" title="整理済み"></span>' : ''}</button>`).join('')}</span>`
   const views = [['tr', '文字起こし'], ['chat', 'チャット'], ['map', 'マインドマップ']]
   const tabs = secs.map(([k, l]) => `<button class="dtab ${onSum && S.sec === k ? 'on' : ''}" data-act="sec" data-v="${k}" aria-pressed="${onSum && S.sec === k}">${l}${k === 'todo' && nT ? ' ' + nT : ''}</button>`).join('')
     + '<span class="dtab-sep" aria-hidden="true"></span>'
@@ -1120,7 +1139,7 @@ function detailHTML(it) {
       <div class="dacts">${acts}</div>
     </div>
     ${canEdit && S.tagOpen === it.id ? tagPanelHTML(it) : ''}
-    <nav class="dtabs" aria-label="詳細の切り替え">${backTab}${tabs}</nav>
+    <nav class="dtabs" aria-label="詳細の切り替え">${backTab}${kinds}${tabs}</nav>
     <div class="sheet-scroll"><div class="sheet">${tabBody(it)}</div></div>`
 }
 
@@ -1150,11 +1169,13 @@ function bodyAll(it) {
   const s = cached(it, 's'), n = cached(it, 'n')
   if (s === undefined || n === undefined) return loadingHTML
   const memo = memoSection(it, n)
+  const deal = viewKind(it.id) === 'deal'
+  if (s && deal) return dealBody(it, s, memo)
   if (!s) {
     let wait
     if (['tw', 'tr'].includes(it.st)) wait = '<p class="muted">Mac の文字起こしが終わると、要約できるようになります。</p>'
     else if (it.st === 'err') wait = `<p class="muted">処理に失敗しました${it.err ? `（${esc(it.err)}）` : ''}。変換管理から再実行できます。</p>`
-    else wait = `<div class="sumwait"><p>まだ要約されていません。</p><div class="acts"><button class="btn main" data-act="summarize" data-id="${it.id}" ${S.busy[it.id] ? 'disabled' : ''}>${S.busy[it.id] ? esc(S.busy[it.id]) : '要約する（' + esc(activeModelName(loadSettings()) || 'AI未設定') + '）'}</button><button class="btn" data-act="claude" data-id="${it.id}">Claude.ai で要約</button><button class="btn" data-act="sum-text" data-id="${it.id}">要約テキストを貼り付け</button></div></div>`
+    else wait = `<div class="sumwait"><p>まだ要約されていません。</p>${deal ? '<p class="muted sm">会議の要約と商談の整理を、あわせて作ります。</p>' : ''}<div class="acts"><button class="btn main" data-act="summarize" data-id="${it.id}" ${S.busy[it.id] ? 'disabled' : ''}>${S.busy[it.id] ? esc(S.busy[it.id]) : '要約する（' + esc(activeModelName(loadSettings()) || 'AI未設定') + '）'}</button><button class="btn" data-act="claude" data-id="${it.id}">Claude.ai で要約</button>${deal ? '' : `<button class="btn" data-act="sum-text" data-id="${it.id}">要約テキストを貼り付け</button>`}</div></div>`
     return `<div class="read body">${wait}${memo}</div>`
   }
   if (S.edit && S.edit.id === it.id && S.edit.kind === 'sum') return `<div class="read body">${editorHTML(S.edit.draft)}${memo}</div>`
@@ -1177,6 +1198,23 @@ function bodyAll(it) {
     ${sec('todo', 'ToDo', todos.length ? `<p class="muted sm">残り ${open} / ${todos.length} 件 ・ 経過は追記だけできます（消せません）</p><ul class="todos">${todos.map((t, i) => todoItem(it, t, i, n, m)).join('')}</ul>` : none('この会議の ToDo はありません。「本文を編集」で追加することもできます。'))}
     ${memo}
     <p class="foot">要約：${esc(s.model || '—')}${s.edited ? ' ・ 手直し済み' : ''} ・ 時刻を押すと、その発言を文字起こしで表示します</p>
+  </div>`
+}
+
+/** 要約の種類「商談」の本文 */
+function dealBody(it, s, memo) {
+  const d = s.deal
+  if (!d) {
+    return `<div class="read body"><div class="sumwait"><p>商談の整理は、まだありません。</p><p class="muted sm">先方の現状と課題・本音・次回の進め方・振り返りをまとめます。会議の要約はそのまま残ります。</p>
+      <div class="acts"><button class="btn main" data-act="summarize" data-id="${it.id}" ${S.busy[it.id] ? 'disabled' : ''}>${S.busy[it.id] ? esc(S.busy[it.id]) : '商談を要約する（' + esc(activeModelName(loadSettings()) || 'AI未設定') + '）'}</button><button class="btn" data-act="claude" data-id="${it.id}">Claude.ai で要約</button></div></div>${memo}</div>`
+  }
+  if (S.edit && S.edit.id === it.id && S.edit.kind === 'deal') return `<div class="read body">${dealEditorHTML(S.edit.draft)}${memo}</div>`
+  return `<div class="read body">
+    <div class="sumbar"><span class="hint">文字を選ぶとマーカーを付けられます。付けた箇所は「ノート」に集まります。</span>${fsCtl()}${canEditBody(it) ? `<button class="btn sm" data-act="edit-deal" data-id="${it.id}">本文を編集</button>` : ''}</div>
+    ${d.cut ? '<p class="muted sm">文字起こしが長いため、途中を省いて整理しています。全部を読ませるときは「Claude.ai で商談を再要約」を使ってください。</p>' : ''}
+    ${dealHTML(d, markerFn(it), tchip)}
+    ${memo}
+    <p class="foot">商談の整理：${esc(d.model || '—')}${d.edited ? ' ・ 手直し済み' : ''} ・ 時刻を押すと、その発言を文字起こしで表示します</p>
   </div>`
 }
 
@@ -1605,7 +1643,7 @@ function convertHTML() {
     <p class="muted sm cauto">「Claude.ai で要約待ちを変換」を押すと、Claude.ai が開いて、要約待ちの要約をすぐに始めます。終わるまで、開いたページを閉じないでください。</p>
     <p class="cnote" id="cnote" role="status" ${S.cnote ? '' : 'hidden'}>${esc(S.cnote)}</p>
     <div class="tablebox"><table class="ctable">
-      <thead><tr><th><span class="sr">選択</span></th><th>日時</th><th>タイトル</th><th>長さ</th><th>登録</th><th>状態</th><th></th></tr></thead>
+      <thead><tr><th><span class="sr">選択</span></th><th>日時</th><th>タイトル</th><th>長さ</th><th>登録</th><th>要約の種類</th><th>状態</th><th></th></tr></thead>
       <tbody>${rows.length ? rows.map((it) => {
         const own = it.by === S.gid
         let act = ''
@@ -1620,9 +1658,10 @@ function convertHTML() {
           <td class="strong">${esc(it.title)}${it.locked ? LOCK_SVG : ''}</td>
           <td>${fmtDur(it.dur)}</td>
           <td>${SRC[it.src] || '音声'}</td>
+          <td>${!it.locked && ['tw', 'tr', 'sw'].includes(it.st) ? `<select class="ksel" data-kind-id="${it.id}" aria-label="${esc(it.title)} の要約の種類"><option value="std">会議</option><option value="deal" ${kindSel(it.id) === 'deal' ? 'selected' : ''}>会議＋商談</option></select>` : ''}</td>
           <td>${stChip(it)}${it.st === 'err' && it.err && !it.locked ? `<div class="muted sm">${esc(it.err)}</div>` : ''}</td>
           <td class="nw r">${act}</td></tr>`
-      }).join('') : '<tr><td colspan="7" class="muted c">該当する議事録はありません。</td></tr>'}</tbody>
+      }).join('') : '<tr><td colspan="8" class="muted c">該当する議事録はありません。</td></tr>'}</tbody>
     </table></div>
   </div>`
 }
@@ -1639,22 +1678,35 @@ async function saveFile(it, name, obj, patch) {
 /** 要約を保存する（AI でも Claude.ai でも同じ）。再要約なら前の ToDo の完了と経過を引き継ぎ、マーカーも合わせる */
 async function storeSummary(id, s, prevS, prevN) {
   if (prevS?.todos?.length) s = { ...s, todos: mergeTodos(prevS.todos, s.todos, prevN) }
+  if (prevS?.deal && !s.deal) s = { ...s, deal: prevS.deal }   // 会議だけを要約し直しても、商談の整理は残す
   if (prevS?.mindmap) s = { ...s, mindmap: prevS.mindmap }   // 手で直したマインドマップは残す（作り直しは画面から）
   await saveFile(S.byId.get(id), 's', s, { st: 'ok' })
+  if (marksOf(prevN).length) await mutateNotes(S.byId.get(id), (n) => { n.marks = reconcile(n.marks, summaryTexts(s), SUMMARY_KINDS) })
+}
+
+/** 商談の整理だけを保存する（会議の要約・ToDo・マインドマップはそのまま） */
+async function storeDeal(id, d) {
+  const it = S.byId.get(id)
+  const [prevS, prevN] = await Promise.all([file(it, 's'), file(it, 'n')])   // 要約している間の手直しを消さないよう、保存の直前の内容に重ねる
+  if (!prevS) throw new Error('会議の要約がありません。')
+  const s = { ...prevS, deal: d }
+  await saveFile(it, 's', s)
   if (marksOf(prevN).length) await mutateNotes(S.byId.get(id), (n) => { n.marks = reconcile(n.marks, summaryTexts(s), SUMMARY_KINDS) })
 }
 
 /* ---------- Claude.ai で要約（文字起こしを渡して、返ってきた要約を貼り付ける。Mac・Notion は使わない） ---------- */
 const CLAUDE_NEW = 'https://claude.ai/new'
 const claudeChatUrl = () => { const u = ls.get('m2.claudeUrl', ''); return /^https:\/\/claude\.ai\/(project|new)/.test(u) ? u : CLAUDE_NEW }
-let claudeReq = null   // { id, text } 依頼文（文字起こし込み）。開いたときに作っておき、押した瞬間にコピーする
+let claudeReq = null   // { id, text, deal, only } 依頼文（文字起こし込み）。開いたときに作っておき、押した瞬間にコピーする
 
 async function openClaudePaste(id) {
   const it = S.byId.get(id)
   if (!it || it.locked) return
   const ns = notionState()
   const viaNotion = ns && ns.ok && (ns.ids || []).includes(id)
-  modal('Claude.ai で要約', `
+  const deal = viewKind(id) === 'deal', only = deal && it.st === 'ok'   // only：会議の要約は済んでいるので、商談だけを頼む
+  const keepNote = only ? '商談の整理だけを保存します（会議の要約・ToDo はそのままです）' : '今の要約を置き換えます（ToDo の完了・経過は引き継ぎます）'
+  modal(deal ? 'Claude.ai で商談を要約' : 'Claude.ai で要約', `
     <ol class="csteps">
       <li><p class="strong">依頼文をコピーして Claude.ai を開く</p>
         <p class="muted sm">要約の依頼と「${esc(it.title)}」の文字起こしをまとめてコピーします。開いた Claude.ai に貼り付けて送ってください（長い文字起こしは、貼り付けると添付ファイルになります）。</p>
@@ -1662,8 +1714,8 @@ async function openClaudePaste(id) {
         <textarea id="ccManual" class="ccbox" rows="4" readonly hidden aria-label="依頼文（手でコピーする）"></textarea></li>
       <li><p class="strong">Claude.ai の返事を貼り付けて取り込む</p>
         <p class="muted sm">返ってきた JSON（{ で始まる部分）をそのまま貼り付けます。前後に文章が付いていても構いません。</p>
-        <textarea id="ccPaste" class="ccbox" rows="6" placeholder='{"cardSummary": "…", "summary": "…", …}'></textarea>
-        <div class="acts"><button class="btn main" data-act="claude-take" data-id="${id}">取り込んで保存</button>${it.st === 'ok' ? '<span class="muted sm">今の要約を置き換えます（ToDo の完了・経過は引き継ぎます）</span>' : ''}</div>
+        <textarea id="ccPaste" class="ccbox" rows="6" placeholder='${only ? '{"deal": {"overview": "…", …}}' : '{"cardSummary": "…", "summary": "…", …}'}'></textarea>
+        <div class="acts"><button class="btn main" data-act="claude-take" data-id="${id}">取り込んで保存</button>${it.st === 'ok' ? `<span class="muted sm">${keepNote}</span>` : ''}</div>
         <p class="msg" id="ccMsg" role="alert"></p></li>
     </ol>
     ${viaNotion ? `<p class="muted sm">Mac が Notion の作業DBに書き出し済みなので、<button class="link" data-act="claude-notion" data-id="${id}">Notion 経由で要約する</button>こともできます（貼り付け不要。Mac の次の確認で反映）。</p>` : ''}`, { wide: true })
@@ -1672,7 +1724,8 @@ async function openClaudePaste(id) {
     const t = await file(it, 't')
     if (!t?.segments?.length) throw new Error('文字起こしがありません。')
     const body = transcriptText(t.segments)
-    claudeReq = { id, text: `${SUMMARY_PROMPT}\n\n会議：${it.title}（${md(it.date)} ${hm(it.date)}）\n\n文字起こし：\n${body}` }
+    const ask = only ? DEAL_PROMPT : deal ? `${SUMMARY_PROMPT}\n\n${DEAL_ADDON}` : SUMMARY_PROMPT
+    claudeReq = { id, deal, only, text: `${ask}\n\n会議：${it.title}（${md(it.date)} ${hm(it.date)}）\n\n文字起こし：\n${body}` }
     const b = $('#ccCopy'); if (b) { b.disabled = false; b.textContent = '依頼文をコピーして Claude.ai を開く' }
     const info = $('#ccInfo'); if (info) info.textContent = `文字起こし ${body.length.toLocaleString()}字`
   } catch (e) {
@@ -1701,16 +1754,25 @@ async function claudeTake(id) {
   const m = $('#ccMsg')
   const txt = $('#ccPaste')?.value || ''
   if (!txt.trim()) { m.textContent = 'Claude.ai の返事を貼り付けてください。'; return }
-  let s
+  const { deal, only } = claudeReq?.id === id ? claudeReq : {}
+  let s, d
   try {
-    s = normalizeSummary(extractJson(txt), 'Claude.ai')
-    if (!s.summary && !s.agenda.length) throw new Error('要約の中身が空です。返事全体を貼り付けてください。')
+    const raw = extractJson(txt)
+    if (deal) {
+      d = raw.deal || only ? normalizeDeal(raw, 'Claude.ai') : null
+      if (!d) throw new Error('商談の整理（deal）が見つかりません。返事全体を貼り付けてください。')
+    }
+    if (!only) s = normalizeSummary(raw, 'Claude.ai')
+    if (s && !s.summary && !s.agenda.length) throw new Error('要約の中身が空です。返事全体を貼り付けてください。')
   } catch (e) { m.textContent = e instanceof SyntaxError ? 'JSON として読み取れませんでした。返事の { から } までを、欠けずに貼り付けてください。' : e.message; return }
   m.textContent = '保存しています…'
   $$('.csteps button').forEach((b) => { b.disabled = true })
   try {
-    const [prevS, prevN] = await Promise.all([file(it, 's'), file(it, 'n')])
-    await storeSummary(id, s, prevS, prevN)
+    if (only) await storeDeal(id, d)
+    else {
+      const [prevS, prevN] = await Promise.all([file(it, 's'), file(it, 'n')])
+      await storeSummary(id, s, prevS, prevN)
+    }
     closeModal()
     toast(`「${it.title}」を Claude.ai の要約で保存しました。`)
   } catch (e) {
@@ -1788,6 +1850,7 @@ function openExport(id) {
   const saved = ls.get('m2.pdfParts', null)
   const on = (k, def) => (Array.isArray(saved) ? saved.includes(k) : def)
   const saved0 = ls.get('m2.outFmt', 'pdf')
+  const hasDeal = !!cached(it, 's')?.deal
   const fmt = OUT_HINT[saved0] ? saved0 : 'pdf'
   modal('出力', `
     <p class="muted sm">「${esc(it.title)}」の、選んだ項目をファイルにします。</p>
@@ -1799,6 +1862,7 @@ function openExport(id) {
     <p class="muted sm" id="outHint"></p>
     <fieldset class="pdfparts"><legend class="strong sm">入れる項目</legend>
       ${OUT_PARTS.map(([k, l, d]) => `<label class="chk"><input type="checkbox" name="outPart" value="${k}" ${on(k, d) ? 'checked' : ''}> ${l}</label>`).join('')}
+      ${hasDeal ? `<label class="chk"><input type="checkbox" name="outPart" value="deal" ${viewKind(id) === 'deal' ? 'checked' : ''}> 商談（社内用：本音・振り返りを含む）</label>` : ''}
     </fieldset>
     <div class="dlg-foot"><span class="grow"></span><button class="btn" data-act="close">キャンセル</button><button class="btn main" data-act="export-go" data-id="${id}" id="outGo">出力する</button></div>
     <p class="msg" id="outMsg" role="alert"></p>`)
@@ -1815,7 +1879,7 @@ async function runExport(id) {
   const fmt = $('input[name="outFmt"]:checked')?.value || 'pdf'
   const msg = $('#outMsg')
   if (!parts.length) { msg.textContent = '入れる項目を1つ以上選んでください。'; return }
-  ls.set('m2.pdfParts', parts)
+  ls.set('m2.pdfParts', parts.filter((k) => k !== 'deal'))   // 商談は社内用なので、選んだことを次回に持ち越さない
   ls.set('m2.outFmt', fmt)
   $('#outGo').disabled = true
   msg.textContent = '読み込んでいます…'
@@ -1892,6 +1956,7 @@ function exportBlocks(it, s, n, t, want) {
   } else if (['summary', 'agenda', 'decisions', 'todo'].some((k) => want.has(k))) {
     B.push({ k: 'h2', text: '要約' }); none('まだ要約されていません。')
   }
+  if (want.has('deal') && s?.deal) B.push(...dealBlocks(s.deal))
   if (want.has('memo') && n?.memo?.trim()) { B.push({ k: 'h2', text: 'メモ' }); B.push({ k: 'p', cls: 'pre', text: n.memo }) }
   if (want.has('tr')) {
     B.push({ k: 'h2', text: '文字起こし' })
@@ -1975,13 +2040,22 @@ async function runSummary(id) {
     const t = await file(it, 't')
     if (!t?.segments?.length) throw new Error('文字起こしがありません。')
     const [prevS, prevN] = await Promise.all([file(it, 's'), file(it, 'n')])
-    let s = await summarizeWithAI(t.segments, (n) => {
-      S.busy[id] = `要約中…（${n}字）`
+    const deal = viewKind(id) === 'deal'
+    const progress = (label) => (n) => {
+      S.busy[id] = `${label}（${n}字）`
       $$(`[data-busy="${id}"]`).forEach((el) => { el.textContent = S.busy[id] })
-    })
-    delete S.busy[id]
-    await storeSummary(id, s, prevS, prevN)
-    toast(`「${it.title}」を要約しました。`)
+    }
+    if (!deal || !prevS) {   // 商談でも、会議の要約がまだなら先に作る（一覧・ToDo に要るため）
+      const s = await summarizeWithAI(t.segments, progress('要約中…'))
+      if (!deal) delete S.busy[id]
+      await storeSummary(id, s, prevS, prevN)
+    }
+    if (deal) {
+      const d = await dealWithAI(t.segments, progress('商談を整理中…'))
+      delete S.busy[id]
+      await storeDeal(id, d)
+    }
+    toast(deal ? `「${it.title}」の商談を整理しました。` : `「${it.title}」を要約しました。`)
   } catch (e) {
     delete S.busy[id]
     render()
@@ -2001,7 +2075,10 @@ function claudeUrl(id = '') {
   const saved = ls.get('m2.claudeUrl', '')
   if (saved) return saved
   // 標準のページは、開いたらすぐに要約を始める：#run＝要約待ちをすべて、#m-xxxx＝その会議だけ
-  return CLAUDE_DEFAULT_URL + (id ? '#' + id.replace(/_/g, '-') : '#run')
+  // 商談も作る会議は、後ろに付ける：#m-xxxx-deal（その会議）、#run-deal-xxxx.yyyy（要約待ちのうち、その会議だけ商談も）
+  if (id) return CLAUDE_DEFAULT_URL + '#' + id.replace(/_/g, '-') + (viewKind(id) === 'deal' ? '-deal' : '')
+  const deals = S.items.filter((x) => x.st === 'sw' && !x.locked && kindSel(x.id) === 'deal').map((x) => x.id.replace(/^m_/, ''))
+  return CLAUDE_DEFAULT_URL + '#run' + (deals.length ? '-deal-' + deals.join('.') : '')
 }
 const claudeAuto = () => !ls.get('m2.claudeUrl', '')   // 自分で決めたリンク（プロジェクトなど）のときは、自動では始まらない
 
@@ -2047,7 +2124,7 @@ async function sendChat(id, text) {
   msgs.push({ role: 'user', content: text })
   if (!conn) { msgs.push({ role: 'assistant', content: 'AI の接続先が未設定です。設定で URL とモデルを登録してください。' }); paintDetail(); return }
   const [s, t] = await Promise.all([file(it, 's'), file(it, 't')])
-  const sys = `あなたは会議の議事録について答えるアシスタントです。次の要約と文字起こしだけを根拠に、日本語で簡潔に答えてください。根拠になった発言の時刻を [m:ss] で添えてください。分からないことは分からないと答えてください。\n\n# 会議\n${it.title}（${it.date}）\n\n# 要約\n${s ? JSON.stringify({ summary: s.summary, decisions: s.decisions, agenda: s.agenda, todos: s.todos }) : 'なし'}\n\n# 文字起こし\n${transcriptText(t?.segments).slice(0, 24000)}`
+  const sys = `あなたは会議の議事録について答えるアシスタントです。次の要約と文字起こしだけを根拠に、日本語で簡潔に答えてください。根拠になった発言の時刻を [m:ss] で添えてください。分からないことは分からないと答えてください。\n\n# 会議\n${it.title}（${it.date}）\n\n# 要約\n${s ? JSON.stringify({ summary: s.summary, decisions: s.decisions, agenda: s.agenda, todos: s.todos, ...(s.deal ? { deal: s.deal } : {}) }) : 'なし'}\n\n# 文字起こし\n${transcriptText(t?.segments).slice(0, 24000)}`
   const out = { role: 'assistant', content: '' }
   msgs.push(out)
   paintDetail()
@@ -2260,6 +2337,7 @@ document.addEventListener('scroll', (e) => {
 function captureEdit() {
   if (!S.edit) return
   if (S.edit.kind === 'sum' && $('#editor')) S.edit.draft = readDraft($('#editor'))
+  if (S.edit.kind === 'deal' && $('#editor')) S.edit.draft = readDealDraft($('#editor'))
   if (S.edit.kind === 'tr' && $('#trEdit')) S.edit.text = $('#trEdit').value
 }
 function leaveEdit() {
@@ -2272,6 +2350,12 @@ function leaveEdit() {
 
 function eAdd(a) {
   const root = $('#editor'); if (!root || !S.edit) return
+  if (S.edit.kind === 'deal') {
+    const f = a.dataset.list, dd = readDealDraft(root)
+    dd[f].push(blankDealRow(f))
+    S.edit.draft = dd; S.edit.focus = `.erow[data-list="${f}"][data-i="${dd[f].length - 1}"] textarea`
+    paintDetail(); return
+  }
   const d = readDraft(root)
   const list = a.dataset.list
   let focus = ''
@@ -2284,6 +2368,12 @@ function eAdd(a) {
 }
 function eDel(a) {
   const root = $('#editor'); if (!root || !S.edit) return
+  if (S.edit.kind === 'deal') {
+    const dd = readDealDraft(root)
+    dd[a.dataset.list].splice(Number(a.dataset.i), 1)
+    S.edit.draft = dd
+    paintDetail(); return
+  }
   const d = readDraft(root)
   const list = a.dataset.list, i = Number(a.dataset.i)
   if (list === 'points') d.agenda[Number(a.dataset.ai)].points.splice(i, 1)
@@ -2311,6 +2401,28 @@ async function saveEditSum() {
   try {
     await saveFile(it, 's', r.s)
     if (marksOf(n).length) await mutateNotes(S.byId.get(ed.id), (nn) => { nn.marks = reconcile(nn.marks, summaryTexts(r.s), SUMMARY_KINDS) })
+    S.edit = null
+    paintDetail()
+    toast('本文を保存しました。')
+  } catch (e) {
+    const m2 = $('#edMsg'); if (m2) m2.textContent = e.message
+    $$('#editor button').forEach((b) => { b.disabled = false })
+  }
+}
+
+async function saveEditDeal() {
+  const ed = S.edit
+  const it = ed && S.byId.get(ed.id)
+  const root = $('#editor')
+  if (!it || !root) return
+  ed.draft = readDealDraft(root)
+  const r = dealFromDraft(ed.draft, cached(it, 's')?.deal, parseT)
+  const msg = $('#edMsg')
+  if (r.err) { msg.textContent = r.err; return }
+  msg.textContent = '保存しています…'
+  $$('#editor button').forEach((b) => { b.disabled = true })
+  try {
+    await storeDeal(ed.id, r.d)
     S.edit = null
     paintDetail()
     toast('本文を保存しました。')
@@ -2808,7 +2920,8 @@ const ACT = {
     S.seek = null
     S.jump = null
     S.tab = 'list'
-    S.sec = 'summary'
+    S.vk = a.dataset.go === 'todo' ? { id: it.id, k: 'std' } : a.dataset.kind ? { id: it.id, k: a.dataset.kind } : null
+    S.sec = firstSec(it.id)
     if (a.dataset.go === 'todo') { S.dtab = 'sum'; S.sec = 'todo'; S.secJump = 'todo' }
     else if (a.dataset.go) S.dtab = a.dataset.go
     if (!it.locked && S.seen[it.id] !== it.upd) { S.seen[it.id] = it.upd; ls.set('m2.seen', S.seen) }
@@ -2821,6 +2934,15 @@ const ACT = {
   'close-detail': () => { if (!leaveEdit()) return; S.sel = null; hideBar(); scrollHide.reset(); renderMain() },
   dtab: (a) => { captureEdit(); S.dtab = a.dataset.v; S.seek = null; hideBar(); paintDetail(true) },
   sec: (a) => goSection(a.dataset.v),
+  'sum-kind': (a) => {
+    const id = a.dataset.id
+    if (viewKind(id) === a.dataset.v && S.dtab === 'sum') return
+    if (S.edit && !leaveEdit()) return
+    setKind(id, a.dataset.v)
+    S.dtab = 'sum'; S.sec = firstSec(id); S.secJump = null; S.seek = null
+    hideBar()
+    paintDetail(true)
+  },
   fs: (a) => setFs(S.fs + Number(a.dataset.d)),
   'fs-set': (a) => setFs(Number(a.dataset.v)),
   fav: (a) => {
@@ -2906,10 +3028,18 @@ Object.assign(ACT, {
     S.edit = { id: it.id, kind: 'tr', text: trToText(t.segments), focus: '#trEdit' }
     hideBar(); paintDetail()
   },
+  'edit-deal': (a) => {
+    const it = S.byId.get(a.dataset.id)
+    const d = it && cached(it, 's')?.deal
+    if (!d) return
+    S.edit = { id: it.id, kind: 'deal', draft: structuredClone(d), focus: '[data-k="overview"]' }
+    hideBar()
+    paintDetail()
+  },
   'e-cancel': () => { S.edit = null; paintDetail() },
   'e-add': eAdd,
   'e-del': eDel,
-  'e-save': () => (S.edit && S.edit.kind === 'tr' ? saveEditTr() : saveEditSum()),
+  'e-save': () => (S.edit && S.edit.kind === 'tr' ? saveEditTr() : S.edit && S.edit.kind === 'deal' ? saveEditDeal() : saveEditSum()),
   'log-open': (a) => { S.logOpen = `${a.dataset.id}|${a.dataset.k}`; repaintBodies(); const i = $('#logIn'); if (i) i.focus() },
   'log-close': () => { S.logOpen = null; repaintBodies() },
   mk: (a) => applyMarker(Number(a.dataset.c)),
@@ -2920,7 +3050,7 @@ Object.assign(ACT, {
     const it = S.byId.get(a.dataset.id)
     const mk = it && marksOf(cached(it, 'n')).find((x) => x.id === a.dataset.mid)
     if (!mk) return
-    ACT.open({ dataset: { id: it.id, go: locTab(mk.loc) } })
+    ACT.open({ dataset: { id: it.id, go: locTab(mk.loc), kind: kindOf(mk.loc) === 'deal' ? 'deal' : kindOf(mk.loc) === 'tr' ? '' : 'std' } })
     S.jump = { id: mk.id }
     paintDetail()
   },
@@ -2988,6 +3118,7 @@ document.addEventListener('input', (e) => {
 })
 
 document.addEventListener('change', (e) => {
+  if (e.target.dataset?.kindId) { setKind(e.target.dataset.kindId, e.target.value); return }
   const t = e.target
   if (t.dataset.chk) { if (t.checked) S.checked.add(t.dataset.chk); else S.checked.delete(t.dataset.chk); renderMain() }
   if (t.dataset.todo) { toggleTodo(t.dataset.todo, t.dataset.k, t.checked); t.closest('li')?.classList.toggle('done', t.checked) }
