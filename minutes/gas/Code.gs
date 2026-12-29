@@ -6,6 +6,7 @@
  *   ・initUpload / putChunk : 音声を Drive の受付フォルダへ 3MB ずつ中継（今の minutes と同じ方式）
  *   ・put       : 暗号化済みの議事録を GitHub private リポジトリへ書く（書き込みトークンは GAS だけが持つ）
  *   ・putSettings : 暗号化済みの設定を settings/<個人の名前>.json に書く（人ごとに1ファイル。グループでは共有しない）
+ *   ・run       : 「今すぐ実行」の依頼を run/req.json に書く（管理者だけ。Mac の run_watch.py が読む）
  *   ・setup     : Mac の setup_keys.py から、下のスクリプトプロパティをまとめて登録する
  *
  * GAS は中身を復号できない。権限の確認は「どのグループ鍵で包まれているか（index.json の k）」で行う。
@@ -40,6 +41,7 @@ function doPost(e) {
       case 'putChunk': session_(body.session); data = putChunk_(body); break;
       case 'put': data = put_(session_(body.session), body); break;
       case 'putSettings': data = putSettings_(session_(body.session), body); break;
+      case 'run': data = run_(session_(body.session), body); break;
       case 'setup': data = setup_(body); break;
       default: throw new Error('unknown action');
     }
@@ -403,4 +405,21 @@ function putSettings_(sess, body) {
     lock.releaseLock();
   }
   return { upd: f.upd };
+}
+
+// ============ 今すぐ実行（run.html → Mac の run_watch.py） ============
+
+/** body: { cmd: 'check'（待ちを調べる） | 'run'（処理する） }。依頼の中身はこの2つだけで、任意の命令は渡せない */
+function run_(sess, body) {
+  if (!sess.admin) throw new Error('実行できるのは管理者だけです');
+  if (body.cmd !== 'check' && body.cmd !== 'run') throw new Error('依頼の種類が不正です');
+  var req = { id: Utilities.getUuid(), cmd: body.cmd, at: Date.now() };
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    ghWrite_('run/req.json', JSON.stringify(req));
+  } finally {
+    lock.releaseLock();
+  }
+  return req;
 }

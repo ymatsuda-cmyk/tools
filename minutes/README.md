@@ -216,6 +216,21 @@ Notion には要約待ちの文字起こしが一時的に（平文で）置か�
 - ログに「GitHub に書けませんでした（404）」「GitHub のリポジトリ …/… が見つかりません」が出るとき：Mac が見ているリポジトリの持ち主（`GH_OWNER`）かリポジトリ名が違うか、`GH_TOKEN`（fine-grained）が、そのリポジトリの持ち主（Resource owner）で作られていない・Repository access に入っていない。この間、ワーカーは何も処理できず、`worker.json` も書けないので、「Mac から応答がありません」になる。`grep -E '^GH_(OWNER|REPO)=' ~/.minutes2/.env` と `env | grep -E '^GH_(OWNER|REPO)='` で確かめる（環境変数は `.env` より優先される。違う値で上書きしているときは、ログに「注意：環境変数 … が .env より優先されています」と出る）。直るまでは、`setup_keys.py push` と `rebuild` は流さない（`.env` の値を GAS と鍵束に書き込むため）。
 - ログに「作業DBが見つかりません … 404 object_not_found」が出るとき：Notion で「議事録 要約作業」のDBを開き、右上の「…」→「接続」から、`NOTION_TOKEN` のインテグレーションを追加する（トークンを作ったワークスペースと、DBのワークスペースが同じことも確かめる）。
 
+## 今すぐ取り込む（run.html）
+
+PLAUD の同期待ちと、文字起こし待ちを、画面から今すぐ処理する。管理者だけ。変換管理の「今すぐ取り込む」か `…/tools/minutes/run.html` で開く。
+
+| 流れ | 置き場所 |
+|---|---|
+| 画面の依頼（待ちを確認／実行）→ GAS の `run` → `run/req.json` | minutes-data |
+| Mac に常駐する `mac/run_watch.py` が約10秒おきに依頼を見て、`plaud_transcribe_notion.py`・`retranscribe.py`・`minutes_worker.py` を順に呼ぶ | Mac |
+| 進み具合 → `run/state.json`（会議名などは管理者の鍵で暗号化）→ 画面 | minutes-data |
+
+- 対象：PLAUD にあって Notion に未登録の録音、アプリから登録した音声（`tw`）、Notion で状態が「再取得」のページ。
+- 毎日の cron はそのまま。cron で動いている間は二重に始めず、その進み具合を画面に出す。
+- 準備：`Code.gs` を入れ替えて GAS をデプロイし直す（既存のデプロイを編集して新しいバージョンにする。URL は変えない）→ Mac で `~/.minutes2/venv/bin/python ~/scripts/minutes2/run_watch.py install`。
+- 確かめる：`run_watch.py check`（待ちを表示するだけで、処理しない）。やめる：`run_watch.py uninstall`。ログ：`~/scripts/logs/run_watch.log`（見張り）・`run_watch_jobs.log`（処理の中身）。
+
 ## 一覧の絞り込み行（スマホ）
 
 - 権限・タグ・状態・お気に入りの絞り込みは、折り返さず1行にして、入りきらないときは、この行だけを横に動かします（画面の端から端まで。選んだあとも、動かした位置は変わりません）。

@@ -1,0 +1,30 @@
+/* 取り込み（run.html）。色・ボタン・状態の札は app.css のものを使う */
+.top .rback{background:none;border-color:var(--cloth-mute);color:var(--cloth-ink);text-decoration:none}
+.top .ib{color:var(--cloth-ink)}
+a.btn{text-decoration:none;color:inherit}
+.gate a.btn.main{background:var(--gold);color:#26335a}
+.rmain{flex:1;min-height:0;overflow:auto;padding:16px 16px calc(24px + env(safe-area-inset-bottom))}
+.rbox{width:100%;max-width:680px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.rbox .stchip{cursor:default}
+.rnums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.rnum{background:var(--sheet);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.rnum span{display:block;font-size:12.5px;color:var(--muted)}
+.rnum b{font-size:28px;line-height:1.2;font-variant-numeric:tabular-nums}
+.rnum.on{border-color:var(--foil);background:var(--foil-soft)}
+.rgo{min-height:54px;font-size:17px}
+.rerr{margin:0;padding:10px 14px;border:1px solid var(--danger);border-radius:10px;color:var(--danger);font-size:14px}
+.rlist{list-style:none;margin:0;padding:0 16px;background:var(--sheet);border:1px solid var(--line);border-radius:12px}
+.rlist li{display:flex;align-items:center;gap:12px;padding:12px 0}
+.rlist li + li{border-top:1px solid var(--line2)}
+.rlist .rt{flex:1;min-width:0}
+.rlist .rt div{font-weight:700;overflow-wrap:anywhere}
+.rlist .rt small{color:var(--muted);font-size:12.5px}
+.rlist .rt small.bad{display:block;color:var(--danger)}
+.rst{flex:none;font-size:13px;font-weight:700;padding:4px 10px;border-radius:8px;background:var(--foil-soft);color:var(--foil-text);text-align:center;font-variant-numeric:tabular-nums}
+.rst.r-run{background:var(--cloth);color:#fff}
+.rst.r-done{background:var(--ok-soft);color:var(--ok)}
+.rst.r-err{background:none;border:1px solid var(--danger);color:var(--danger)}
+.rnone{text-align:center;color:var(--muted);padding:28px 0;margin:0}
+.rfoot{display:flex;align-items:center;gap:12px}
+.rfoot span{flex:1}
+@media (max-width:480px){ .rnums{gap:8px} .rnum{padding:10px} .rnum span{font-size:12px;letter-spacing:-.03em;white-space:nowrap} }

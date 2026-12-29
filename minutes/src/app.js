@@ -1635,6 +1635,7 @@ function convertHTML() {
     </div>
     <div class="steps">${steps.map(([k, l, sub]) => `<button class="step ${S.cfilter === k ? 'on' : ''} ${k}" data-act="cfilter" data-v="${S.cfilter === k ? 'all' : k}" aria-pressed="${S.cfilter === k}"><span class="sl">${l}</span><span class="sn">${c(k)}</span><span class="ss">${sub}</span></button>`).join('')}</div>
     <div class="cv-acts">
+      <a class="btn" href="./run.html" title="PLAUD の同期待ちと、文字起こし待ちを、今すぐ処理します">今すぐ取り込む</a>
       <button class="btn" data-act="check-sw">要約待ちを全選択</button>
       <button class="btn main" data-act="sum-selected" ${swSel.length ? '' : 'disabled'}>選択を要約する（${swSel.length}件）</button>
       <span class="grow"></span>

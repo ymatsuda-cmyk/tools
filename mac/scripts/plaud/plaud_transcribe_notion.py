@@ -120,6 +120,49 @@ GIT_AUTO_PUSH = False
 LOCK_FILE = Path("/tmp/plaud_transcribe_notion.lock")
 LOCK_MAX_AGE_SEC = int(os.environ.get("PLAUD_LOCK_MAX_AGE_SEC", "21600"))  # 6時間。長い会議の文字起こしを考慮
 
+# 進み具合の記録。「今すぐ実行」の画面（minutes/run.html）用に、Mac の見張り役（run_watch.py）が読む
+PROGRESS_FILE = Path(os.environ.get("PLAUD_PROGRESS_FILE") or Path.home() / ".minutes2" / "plaud_progress.json").expanduser()
+_PROGRESS = {}
+
+def progress_start():
+    _PROGRESS.clear()
+    _PROGRESS.update({"pid": os.getpid(), "start": int(time.time() * 1000), "end": None, "error": "", "items": []})
+    progress_save()
+
+def progress_save():
+    """書けなくても本処理は続ける"""
+    if not _PROGRESS:
+        return
+    try:
+        _PROGRESS["at"] = int(time.time() * 1000)
+        PROGRESS_FILE.parent.mkdir(parents=True, exist_ok=True)
+        tmp = PROGRESS_FILE.with_suffix(".tmp")
+        tmp.write_text(json.dumps(_PROGRESS, ensure_ascii=False))
+        tmp.chmod(0o600)
+        tmp.replace(PROGRESS_FILE)
+    except Exception as ex:  # noqa: BLE001
+        print(f"    ⚠️ 進み具合を書けませんでした: {ex}")
+
+def progress_items(files):
+    _PROGRESS["items"] = [progress_item(f) for f in files]
+    progress_save()
+
+def progress_item(f):
+    return {"id": f["id"], "title": f.get("filename") or "", "start": f.get("start_time") or 0,
+            "dur": int((f.get("duration") or 0) / 1000), "acc": str(f.get("_account") or ""), "st": "sync", "err": ""}
+
+def progress_set(file_id, st, err=""):
+    """st: sync（待ち）/ get（取得中）/ asr（文字起こし中）/ reg（登録中）/ done / err"""
+    for it in _PROGRESS.get("items", []):
+        if it["id"] == file_id:
+            it.update(st=st, err=err, since=int(time.time() * 1000))
+    progress_save()
+
+def progress_error(msg):
+    if _PROGRESS:
+        _PROGRESS["error"] = msg
+        progress_save()
+
 def plaud_headers(account):
     return {
         "Authorization": account["token"],
@@ -844,7 +887,8 @@ def transcribe(audio_path):
 def notion_headers():
     return {"Authorization": f"Bearer {NOTION_TOKEN}", "Notion-Version": "2022-06-28", "Content-Type": "application/json"}
 
-def fetch_notion_pages():
+def fetch_notion_pages(strict=False):
+    """strict=True：途中で失敗したら例外にする。欠けた一覧を「登録済み」の判定に使うと、二重登録になるため"""
     pages, has_more, cursor = [], True, None
     while has_more:
         payload = {"page_size": 100}
@@ -853,6 +897,8 @@ def fetch_notion_pages():
                              headers=notion_headers(), json=payload, timeout=60)
         if resp.status_code != 200:
             print(f"    ⚠️ Notion取得失敗: {resp.status_code} {resp.text[:200]}")
+            if strict:
+                raise RuntimeError(f"Notion の一覧を取得できません（{resp.status_code}）")
             break
         data = resp.json()
         pages.extend(data.get("results", []))
@@ -1017,13 +1063,13 @@ def _run():
     now = datetime.now(JST).strftime("%Y-%m-%d %H:%M:%S JST")
     print(f"\n{'='*60}\nPLAUD→文字起こし→Notion開始: {now}\n{'='*60}")
     if not PLAUD_ACCOUNTS or not NOTION_TOKEN:
-        print("❌ トークンが設定されていません"); return
+        print("❌ トークンが設定されていません"); progress_error("Mac にトークンが設定されていません"); return
     print(f"PLAUDアカウント: {len(PLAUD_ACCOUNTS)}件 ({', '.join(a['name'] for a in PLAUD_ACCOUNTS)})")
 
     load_glossary()
 
     print("\n[1] Notionの既存ページを取得中...")
-    notion_pages = fetch_notion_pages()
+    notion_pages = fetch_notion_pages(strict=True)
     registered_ids = get_registered_ids(notion_pages)
     print(f"    ページ: {len(notion_pages)}件 / 登録済みID: {len(registered_ids)}件")
 
@@ -1031,7 +1077,7 @@ def _run():
     plaud_files = get_plaud_files()
     print(f"    取得: {len(plaud_files)}件")
     if not plaud_files:
-        print("❌ PLAUDからファイルを取得できませんでした"); return
+        print("❌ PLAUDからファイルを取得できませんでした"); progress_error("PLAUD の一覧を取得できません"); return
 
     print("\n[3] 未登録ファイルを抽出中...")
     new_files = [f for f in plaud_files if f["id"] not in registered_ids]
@@ -1044,6 +1090,7 @@ def _run():
         return
 
     print(f"\n[4] {len(new_files)}件を処理中...")
+    progress_items(new_files)
     for i, f in enumerate(new_files, 1):
         file_id = f["id"]
         filename = f.get("fullname", f"{file_id}.ogg")
@@ -1054,13 +1101,18 @@ def _run():
 
         # 長時間の文字起こし中に別プロセスが同じファイルを拾わないよう、
         # ダウンロード直前に一度だけ再チェックする（多重起動時の保険。根本対策はロックファイル）。
-        recheck_pages = fetch_notion_pages()
+        try:
+            recheck_pages = fetch_notion_pages(strict=True)
+        except (RuntimeError, requests.RequestException) as ex:
+            print(f"  ❌ 登録済みかを確かめられません。スキップ: {ex}")
+            progress_set(file_id, "err", "Notion を確認できません"); continue
         if file_id in get_registered_ids(recheck_pages):
-            print(f"  ⏭️ 他プロセスが既に登録済みのためスキップ"); continue
+            print(f"  ⏭️ 他プロセスが既に登録済みのためスキップ"); progress_set(file_id, "done"); continue
 
+        progress_set(file_id, "get")
         temp_url = get_download_url(file_id, account)
         if not temp_url:
-            print(f"  ❌ URL取得失敗。スキップ"); continue
+            print(f"  ❌ URL取得失敗。スキップ"); progress_set(file_id, "err", "音声のURLを取得できません"); continue
 
         # ファイルごとに独立した一時ディレクトリを使う。
         # 共有tmpdirだと前のファイルのtxtを拾う事故が起き得るため。
@@ -1068,18 +1120,23 @@ def _run():
             audio_path = Path(tmpdir) / filename
             print(f"  → ダウンロード中... ({filename})")
             if not download_audio(temp_url, str(audio_path)):
-                print(f"  ❌ ダウンロード失敗。スキップ"); continue
+                print(f"  ❌ ダウンロード失敗。スキップ"); progress_set(file_id, "err", "音声をダウンロードできません"); continue
             print(f"  ✅ {audio_path.stat().st_size/1024/1024:.1f} MB")
 
+            progress_set(file_id, "asr")
             transcript = transcribe(str(audio_path))
 
         if not transcript:
-            print(f"  ❌ 文字起こし失敗。スキップ"); continue
+            print(f"  ❌ 文字起こし失敗。スキップ"); progress_set(file_id, "err", "文字起こしに失敗しました"); continue
         print(f"  ✅ 文字起こし完了 ({len(transcript)}文字)")
 
+        progress_set(file_id, "reg")
         page_id = create_notion_page(f, transcript)
         if page_id:
             print(f"  ✅ Notion登録完了")
+            progress_set(file_id, "done")
+        else:
+            progress_set(file_id, "err", "Notion に登録できません")
 
     print("\n[5] 最新のNotionページから index.json を更新中...")
     latest_notion_pages = fetch_notion_pages()
@@ -1087,19 +1144,35 @@ def _run():
 
     print(f"\n{'='*60}\n✅ 全処理完了: {datetime.now(JST).strftime('%Y-%m-%d %H:%M:%S JST')}\n{'='*60}\n")
 
+def lock_owner_dead():
+    """ロックを書いたプロセスが、もう動いていないと分かるときだけ True"""
+    try:
+        os.kill(int(LOCK_FILE.read_text().strip()), 0)
+    except ProcessLookupError:
+        return True
+    except (OSError, ValueError):
+        return False
+    return False
+
 def main():
     # launchd/cronの実行が重なると同じPLAUDファイルを二重処理するので排他をかける（drive_inbox.pyと同じ方式）
     if LOCK_FILE.exists():
         age = time.time() - LOCK_FILE.stat().st_mtime
-        if age < LOCK_MAX_AGE_SEC:
+        if age < LOCK_MAX_AGE_SEC and not lock_owner_dead():
             print(f"❌ 前回の実行が継続中の可能性があります（ロック経過: {int(age)}秒）。終了します。")
             print(f"   誤検知の場合は {LOCK_FILE} を削除してから再実行してください。")
             return
         print(f"⚠️ 古いロック（{int(age)}秒経過）を破棄します: {LOCK_FILE}")
     LOCK_FILE.write_text(str(os.getpid()))
+    progress_start()
     try:
         _run()
+    except Exception as ex:
+        progress_error(str(ex)[:200])
+        raise
     finally:
+        _PROGRESS["end"] = int(time.time() * 1000)
+        progress_save()
         print_plaud_check()
         LOCK_FILE.unlink(missing_ok=True)
 
