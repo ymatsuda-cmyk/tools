@@ -418,7 +418,22 @@ main{display:flex;flex-direction:column;min-height:0;background:var(--panel)}
 #gvDlg .gvb{position:absolute;left:0;right:0;display:flex;align-items:center;background:rgba(12,14,16,.92)}
 #gvDlg .gvb.t{top:0;gap:8px;padding:6px 8px;padding-top:calc(6px + env(safe-area-inset-top,0px))}
 #gvDlg .gvb.b{bottom:0;justify-content:center;gap:6px;padding:4px;padding-bottom:calc(4px + env(safe-area-inset-bottom,0px))}
-#gvDlg.bare .gvb{display:none}
+#gvDlg.bare .gvb,#gvDlg.bare #gvNote{display:none}
+#gvNote{position:absolute;left:0;right:0;bottom:0;background:#14171B;border-top:1px solid #262B31;touch-action:none;user-select:text;-webkit-user-select:text}
+#gvNote[hidden]{display:none}
+#gvDlg.anim #gvNote{transition:transform .22s ease-out}
+#gvNote .hd{display:block;width:100%;height:24px;padding:0;border:0;border-radius:0;background:none;touch-action:none}
+#gvNote .hd::after{content:"";display:block;width:40px;height:4px;margin:0 auto;border-radius:2px;background:#6B7785}
+#gvNote .bd{display:flex;align-items:flex-start;gap:8px;max-width:760px;margin:0 auto;padding:0 8px 10px 18px}
+#gvNote .tx{flex:1;min-width:0;max-height:32vh;overflow:auto;overscroll-behavior:contain;padding:6px 0;font-size:16px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
+#gvNote .tx.none{color:#A9B2BB}
+#gvNote textarea{flex:1;min-width:0;height:auto;max-height:32vh;box-sizing:border-box;padding:8px 10px;font:inherit;font-size:16px;line-height:1.6;color:#fff;background:#0C0E10;border:1px solid #6B7785;border-radius:8px;resize:none}
+#gvNote .bt{flex:none;display:flex;flex-wrap:wrap;gap:4px}
+#gvNote .bt button{height:44px;padding:0 12px;border:0;background:none;color:#fff;font-size:14px}
+#gvNote .bt button:hover{background:rgba(255,255,255,.12)}
+#gvNote .bt .sv{background:var(--accent);color:var(--accent-ink)}
+#gvDlg .gvb #gvNoteBtn{margin-left:12px}
+#gvDlg .gvb #gvNoteBtn[aria-pressed="true"]{color:#FFD24A}
 #gvDlg .gvb button{height:44px;min-width:48px;border:0;background:none;color:#fff;font-size:15px;display:inline-flex;align-items:center;justify-content:center;gap:2px;padding:0 8px}
 #gvDlg .gvb button:hover{background:rgba(255,255,255,.12)}
 #gvDlg button:focus-visible{outline-color:#FFD24A}
@@ -429,7 +444,7 @@ main{display:flex;flex-direction:column;min-height:0;background:var(--panel)}
 #gvMap{position:absolute;right:14px;top:calc(70px + env(safe-area-inset-top,0px));overflow:hidden;border-radius:4px;background:#0C0E10;outline:3px solid #0C0E10;pointer-events:none}
 #gvMap img{display:block;width:100%;height:100%;opacity:.7}
 #gvMap i{position:absolute;border:3px solid #FF9D1C}
-@media (prefers-reduced-motion:reduce){#gvDlg.anim #gvTrack,#gvDlg.anim #gvTrack img{transition:none}}
+@media (prefers-reduced-motion:reduce){#gvDlg.anim #gvTrack,#gvDlg.anim #gvTrack img,#gvDlg.anim #gvNote{transition:none}}
 #retroBtn{display:inline-flex;align-items:center;gap:5px;padding:5px 10px}
 #retroBtn svg{width:17px;height:17px}
 #retroBtn[hidden]{display:none}
@@ -1284,6 +1299,7 @@ body.kb #panes .host .cm-content{padding-top:6px;padding-bottom:30vh}
 </dialog>
 <dialog id="gvDlg" aria-label="画像の全画面表示">
   <div id="gvStage"><div id="gvTrack"></div></div>
+  <div id="gvNote" hidden></div>
   <div id="gvMap" class="hidden" aria-hidden="true"><img alt=""><i></i></div>
   <div class="gvb t">
     <button type="button" id="gvBack" title="一覧へ戻る（Esc）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>一覧</button>
@@ -1294,6 +1310,7 @@ body.kb #panes .host .cm-content{padding-top:6px;padding-bottom:30vh}
     <button type="button" id="gvOut" title="縮小（−）" aria-label="縮小"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
     <button type="button" id="gvPct" title="元の大きさに戻す（0）">100%</button>
     <button type="button" id="gvIn" title="拡大（＋）" aria-label="拡大"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button>
+    <button type="button" id="gvNoteBtn" aria-pressed="false" title="画像のメモを表示／隠す（M）">メモ</button>
   </div>
 </dialog>
 <dialog id="retroDlg" aria-labelledby="rtTitle">
@@ -7102,17 +7119,33 @@ function updateGalBtn(){
   var n = 0; for (var i = 0; i < memos.length; i++) n += countImgs(memos[i].body);
   el.textContent = n ? String(n) : '';
 }
+// 画像に付いているメモ：同じ行の画像のあと＋すぐ下の行（空行・見出し・次の画像・表・ボードの手前まで）
+function imgNote(lines, i, id){
+  var L = lines[i], clean = function(t){ return t.replace(attRe, '$1').replace(commentRe, '$1').replace(markRe, '$1'); };
+  if (rowRe.test(L)){   // 表の中：同じセルの文字（編集は「メモへ」から）
+    var c = L.split('|').find(function(t){ return t.indexOf('(img:' + id + ')') >= 0; }) || '';
+    return { text:clean(c.replace(imgRe, '').replace(/<br\s*\/?>/gi, '\n')).trim(), raw:null, n:0 };
+  }
+  var k = L.indexOf('(img:' + id + ')'), same = L.slice(k).replace(/^\([^)]*\)(\{w=\d+\})?/, '').replace(imgRe, '').trim(), n = 0;
+  while (i + n + 1 < lines.length){
+    var t = lines[i + n + 1];
+    if (!t.trim() || /^\s*(#{1,6}\s|```)/.test(t) || rowRe.test(t) || t.indexOf('](img:') >= 0) break;
+    n++;
+  }
+  var raw = lines.slice(i + 1, i + 1 + n), out = raw.map(function(t){ return clean(t).replace(taskRe, function(_, sp, x){ return sp + (x.trim() ? '☑' : '☐'); }); });
+  return { text:(same ? [clean(same)] : []).concat(out).join('\n').trim(), raw:raw, n:n };
+}
 function collectImgs(){
   var out = [];
   memos.slice().sort(function(a, b){ return b.updatedAt - a.updatedAt; }).forEach(function(m){
     if (m.body.indexOf('](img:') < 0) return;
-    var seen = new Set(), head = '';
-    m.body.split('\n').forEach(function(L, i){
+    var seen = new Set(), head = '', lines = m.body.split('\n');
+    lines.forEach(function(L, i){
       var h = /^#{1,6}\s+(.+)$/.exec(L); if (h) head = h[1].replace(imgRe, '').replace(/==/g, '').trim();
       if (L.indexOf('](img:') < 0) return;
       for (const x of L.matchAll(imgRe)){
         if (seen.has(x[2])) continue; seen.add(x[2]);
-        out.push({ key:m.id + '/' + x[2], id:x[2], memo:m, line:i, head:head, title:x[1].trim() || head || nameOf(m) });
+        out.push({ key:m.id + '/' + x[2], id:x[2], memo:m, line:i, head:head, title:x[1].trim() || head || nameOf(m), note:imgNote(lines, i, x[2]) });
       }
     });
   });
@@ -7223,9 +7256,91 @@ document.getElementById('galQ').oninput = function(e){ gal.q = e.target.value; r
 document.getElementById('galQ').onkeydown = function(e){ if (e.key === 'Enter') e.preventDefault(); };
 ['grid', 'pick'].forEach(function(k){ document.getElementById('gal_' + k).onclick = function(){ gal.view = k; store.set('memo.galView', k); renderGal(); }; });
 
-/* 全画面表示：2本指で拡大、ダブルタップで拡大／戻す、左右に払って前後の画像、下に払って一覧へ */
+/* 全画面表示：2本指で拡大、ダブルタップで拡大／戻す、左右に払って前後の画像、
+   上に払ってメモを表示、下に払うとメモを隠す（メモが出ていなければ一覧へ） */
 var gv = { list:[], i:0, s:1, x:0, y:0, dx:0, dy:0, pts:new Map(), g:null, tap:0 };
 var gvDlg = document.getElementById('gvDlg'), gvStage = document.getElementById('gvStage'), gvTrack = document.getElementById('gvTrack');
+var gvNote = document.getElementById('gvNote');
+gv.note = store.get('memo.gvNote') !== 'false'; gv.ask = false; gv.edit = null;
+function gvNoteOn(){ return !gvNote.hidden && !gvDlg.classList.contains('bare'); }
+// メモの帯を描き、その分だけ画像の場所を縮める（画像に重ねない）
+function gvNoteDraw(){
+  var x = gv.list[gv.i]; if (!x) return;
+  var has = !!x.note.text, show = !!gv.edit || (has ? gv.note : gv.ask);
+  gvNote.style.transform = '';
+  var hadFocus = gvNote.contains(document.activeElement);
+  var btn = document.getElementById('gvNoteBtn'); btn.setAttribute('aria-pressed', show); btn.textContent = has ? 'メモ' : 'メモなし';
+  gvNote.hidden = !show;
+  if (show && !gv.edit){
+    gvNote.textContent = '';
+    var hd = document.createElement('button'); hd.type = 'button'; hd.className = 'hd'; hd.title = 'メモを隠す（下にスワイプ）'; hd.setAttribute('aria-label', 'メモを隠す'); hd.onclick = function(){ gvNoteSet(false); };
+    var bd = document.createElement('div'); bd.className = 'bd';
+    var tx = document.createElement('div'); tx.className = 'tx' + (has ? '' : ' none'); tx.textContent = has ? x.note.text : 'この画像のメモはありません';
+    bd.append(tx);
+    if (x.note.raw){
+      var bt = document.createElement('div'); bt.className = 'bt';
+      var ed = document.createElement('button'); ed.type = 'button'; ed.className = 'ed'; ed.textContent = has ? '編集' : '追加'; ed.onclick = gvNoteEdit;
+      bt.append(ed); bd.append(bt);
+    }
+    gvNote.append(hd, bd);
+  }
+  if (hadFocus && !gv.edit) btn.focus({ preventScroll:true });   // 押したボタンが消えても、矢印キーなどが効くように
+  gvNotePlace();
+}
+function gvNotePlace(){
+  if (!gvDlg.open) return;
+  var on = gvNoteOn(), bar = gvDlg.querySelector('.gvb.b').offsetHeight;
+  // 編集中はキーボードの真上に置く
+  var kb = gv.edit && vv && vv.scale < 1.05 ? Math.max(0, gvDlg.clientHeight - vv.height - vv.offsetTop) : 0, b = Math.max(bar, kb);
+  gvNote.style.bottom = b + 'px';
+  gvStage.style.bottom = on ? b + gvNote.offsetHeight + 'px' : '';
+  var tb = gvDlg.querySelector('.gvb.t').offsetHeight; gvStage.style.top = on ? tb + 'px' : '';
+  // 文字が長くて送れるときだけ、指での縦スクロールをブラウザに任せる
+  var tx = gvNote.querySelector('.tx'); if (tx) tx.style.touchAction = tx.scrollHeight > tx.clientHeight + 1 ? 'pan-y' : 'none';
+}
+function gvNoteSet(on){
+  if (gv.edit) return;
+  gvDlg.classList.remove('bare');
+  if (gv.list[gv.i].note.text){ gv.note = on; store.set('memo.gvNote', on); } else gv.ask = on;
+  gvNoteDraw(); gvClamp(); gvPaint(true);
+}
+function gvNoteEdit(){
+  var x = gv.list[gv.i]; if (!x.note.raw) return;
+  if (gv.s > 1.02) gvZoom(1, 0, 0, false);
+  gvNote.textContent = '';
+  var bd = document.createElement('div'); bd.className = 'bd'; bd.style.paddingTop = '10px';
+  var ta = document.createElement('textarea'); ta.value = x.note.raw.join('\n'); ta.setAttribute('aria-label', '画像のメモ');
+  var bt = document.createElement('div'); bt.className = 'bt';
+  var ca = document.createElement('button'); ca.type = 'button'; ca.textContent = '取り消し'; ca.onclick = function(){ gvNoteDone(false); };
+  var sv = document.createElement('button'); sv.type = 'button'; sv.className = 'sv'; sv.textContent = '保存'; sv.onclick = function(){ gvNoteDone(true); };
+  bt.append(ca, sv); bd.append(ta, bt); gvNote.append(bd);
+  gv.edit = { key:x.key, ta:ta, old:x.note.raw.join('\n') };
+  gvNoteDraw();
+  var fit = function(){ ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 2 + 'px'; gvNotePlace(); gvClamp(); gvPaint(false); };
+  ta.oninput = fit; fit();
+  ta.onkeydown = function(e){
+    e.stopPropagation();
+    if (e.isComposing || e.keyCode === 229) return;
+    if (e.key === 'Escape'){ e.preventDefault(); gv.esc = Date.now(); gvNoteDone(false); }
+    else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)){ e.preventDefault(); gvNoteDone(true); }
+  };
+  ta.focus({ preventScroll:true }); ta.setSelectionRange(ta.value.length, ta.value.length);
+}
+function gvNoteDone(save){
+  var ed = gv.edit; if (!ed) return; gv.edit = null;
+  if (save && ed.ta.value !== ed.old){
+    // 開いている間に行がずれていても、画像の位置を探し直して書き換える
+    var now = collectImgs().find(function(y){ return y.key === ed.key; });
+    if (now && now.note.raw && now.note.raw.join('\n') === ed.old){
+      var ins = ed.ta.value.split('\n').map(function(t){ return t.replace(/\s+$/, ''); }).filter(Boolean);   // 空行はメモの区切りになるので詰める
+      if (ins.length || now.note.n) spliceMemo(now.memo, now.line + 1, now.note.n, ins);
+      if (ins.length){ gv.note = true; store.set('memo.gvNote', true); }
+    } else alert('メモの本文が変わったため、保存できませんでした。もう一度編集してください');
+  }
+  var fresh = new Map(collectImgs().map(function(y){ return [y.key, y]; }));
+  gv.list.concat(gal.list).forEach(function(y){ var f = fresh.get(y.key); if (f) Object.assign(y, f); });
+  gvNoteDraw(); gvClamp(); gvPaint(false);
+}
 function gvSlide(i){ return gvTrack.querySelector(`.sl[data-i="${i}"]`); }
 function gvFit(i){   // 画面に収めたときの大きさ（小さい画像の引き伸ばしは3倍まで）
   var im = gvSlide(i) && gvSlide(i).querySelector('img'); if (!im || !im.naturalWidth) return null;
@@ -7278,7 +7393,7 @@ function gvAdd(i){
   var th = galThumbs.get(x.id); if (th) put(th.url, !th.own).catch(function(){});
   if (!th || th.own) loadImage(x.id).then(function(u){ return put(u, true); }).catch(function(){ if (!sl.querySelector('img')) ld.textContent = '画像を表示できません'; });
 }
-function gvLabel(){ var x = gv.list[gv.i]; document.getElementById('gvTitle').textContent = x.title; document.getElementById('gvCount').textContent = `${gv.i + 1} / ${gv.list.length}`; }
+function gvLabel(){ gv.ask = false; gvNoteDraw(); var x = gv.list[gv.i]; document.getElementById('gvTitle').textContent = x.title; document.getElementById('gvCount').textContent = `${gv.i + 1} / ${gv.list.length}`; }
 function gvOpen(i){
   Object.assign(gv, { list:gal.list.slice(), i:i, s:1, x:0, y:0, dx:0, dy:0, g:null }); gv.pts.clear();
   gvTrack.textContent = ''; gvDlg.classList.remove('bare');
@@ -7286,6 +7401,7 @@ function gvOpen(i){
   gvEnsure(); gvLabel(); gvPaint(false);
 }
 function gvGo(i){
+  if (gv.edit) gvNoteDone(true);
   Object.assign(gv, { i:clamp(i, 0, gv.list.length - 1), s:1, x:0, y:0, dx:0, dy:0 });
   gvEnsure(); gvLabel(); gvPaint(true);
 }
@@ -7301,6 +7417,7 @@ function gvBegin(){
 }
 gvStage.addEventListener('pointerdown', function(e){
   if (e.pointerType === 'mouse' && e.button) return;
+  if (gv.edit){ e.preventDefault(); gvNoteDone(true); return; }   // 編集中に画像を押したら保存する
   try{ gvStage.setPointerCapture(e.pointerId); }catch(_){}
   if (!gv.pts.size){ gv.t0 = Date.now(); gv.multi = false; }
   gv.pts.set(e.pointerId, gvAt(e));
@@ -7319,43 +7436,77 @@ gvStage.addEventListener('pointermove', function(e){
   if (gv.s > 1.02){ gv.x = g.x + dx; gv.y = g.y + dy; gvClamp(); }
   else if (gv.multi) return;
   else if (Math.abs(dx) >= Math.abs(dy)){ gv.dx = (dx > 0 && !gv.i) || (dx < 0 && gv.i === gv.list.length - 1) ? dx / 3 : dx; gv.dy = 0; }
-  else { gv.dx = 0; gv.dy = Math.max(0, dy); }
+  else if (gvNoteOn()){ gv.dx = gv.dy = 0; gvNote.style.transform = `translateY(${Math.max(0, dy)}px)`; gvDlg.classList.remove('anim'); }
+  else { gv.dx = 0; gv.dy = dy < 0 ? Math.max(-60, dy / 3) : dy; }
   gvPaint(false);
 });
 function gvUp(e){
   if (!gv.pts.has(e.pointerId)) return;
   var c = gvAt(e), g = gv.g; gv.pts.delete(e.pointerId);
   if (gv.pts.size){ gvBegin(); return; }
-  gv.g = null; gv.dx = gv.dy = 0;
+  gv.g = null; gv.dx = gv.dy = 0; gvNote.style.transform = '';
   if (gv.multi || !g || g.two){ if (gv.s < 1.05) gvZoom(1, 0, 0, true); return; }
   var dx = c.x - g.px, dy = c.y - g.py;
   if (e.type === 'pointercancel'){ gvPaint(true); return; }
   if (Math.hypot(dx, dy) < 10 && Date.now() - gv.t0 < 350){
     if (gv.tap){ clearTimeout(gv.tap); gv.tap = 0; if (gv.s > 1.02) gvZoom(1, 0, 0, true); else gvZoom(2.5, c.x, c.y, true); }
-    else gv.tap = setTimeout(function(){ gv.tap = 0; gvDlg.classList.toggle('bare'); }, 260);
+    else gv.tap = setTimeout(function(){ gv.tap = 0; gvDlg.classList.toggle('bare'); gvNotePlace(); gvClamp(); gvPaint(false); }, 260);
     return;
   }
   if (gv.s > 1.02) return;
   if (Math.abs(dx) >= Math.abs(dy) && Math.abs(dx) > 60) gvGo(gv.i + (dx < 0 ? 1 : -1));
-  else if (dy > 90 && dy > Math.abs(dx)) gvDlg.close();
+  else if (dy < -50 && !gvNoteOn()) gvNoteSet(true);
+  else if (dy > 50 && gvNoteOn()) gvNoteSet(false);
+  else if (dy > 90 && !gvNoteOn()) gvDlg.close();
   else gvPaint(true);
 }
 gvStage.addEventListener('pointerup', gvUp); gvStage.addEventListener('pointercancel', gvUp);
 gvStage.addEventListener('wheel', function(e){ e.preventDefault(); var c = gvAt(e); gvZoom(gv.s * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0025)), c.x, c.y, false); }, { passive:false });
+// メモの帯の上でも、下に払うと隠す・左右に払うと前後の画像
+(function(){
+  var g = null;
+  gvNote.addEventListener('pointerdown', function(e){
+    var tx = e.target.closest('.tx');
+    if (gv.edit || e.target.closest('.bt') || (e.pointerType === 'mouse' && (e.button || tx))) return;   // マウスでは文字を選べるように
+    g = { id:e.pointerId, x:e.clientX, y:e.clientY };
+    if (!e.target.closest('.hd')) try{ gvNote.setPointerCapture(e.pointerId); }catch(_){}
+  });
+  gvNote.addEventListener('pointermove', function(e){
+    if (!g || e.pointerId !== g.id) return;
+    var dx = e.clientX - g.x, dy = e.clientY - g.y;
+    gvDlg.classList.remove('anim'); gvNote.style.transform = dy > Math.abs(dx) ? `translateY(${dy}px)` : '';
+  });
+  function up(e){
+    if (!g || e.pointerId !== g.id) return;
+    var dx = e.clientX - g.x, dy = e.clientY - g.y; g = null; gvNote.style.transform = '';
+    if (e.type === 'pointercancel') return;
+    if (dy > 50 && dy > Math.abs(dx)) gvNoteSet(false);
+    else if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy)) gvGo(gv.i + (dx < 0 ? 1 : -1));
+  }
+  gvNote.addEventListener('pointerup', up); gvNote.addEventListener('pointercancel', up);
+})();
+document.getElementById('gvNoteBtn').onclick = function(){ if (gv.edit) gvNoteDone(true); else gvNoteSet(!gvNoteOn()); };
+if (vv) ['resize', 'scroll'].forEach(function(k){ vv.addEventListener(k, function(){ if (gv.edit && gvDlg.open){ gvNotePlace(); gvClamp(); gvPaint(false); } }); });
+gvDlg.addEventListener('cancel', function(e){
+  if (Date.now() - (gv.esc || 0) < 300) e.preventDefault();
+  else if (gv.edit){ e.preventDefault(); gvNoteDone(false); }
+});
 document.getElementById('gvIn').onclick = function(){ gvZoom(gv.s * 1.5, 0, 0, true); };
 document.getElementById('gvOut').onclick = function(){ gvZoom(gv.s / 1.5, 0, 0, true); };
 document.getElementById('gvPct').onclick = function(){ gvZoom(1, 0, 0, true); };
-document.getElementById('gvBack').onclick = function(){ gvDlg.close(); };
-document.getElementById('gvMemo').onclick = function(){ var x = gv.list[gv.i]; jumpToTask({ memo:x.memo, line:x.line }); };
+document.getElementById('gvBack').onclick = function(){ gvNoteDone(true); gvDlg.close(); };
+document.getElementById('gvMemo').onclick = function(){ gvNoteDone(true); var x = gv.list[gv.i]; jumpToTask({ memo:x.memo, line:x.line }); };
 gvDlg.addEventListener('keydown', function(e){
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   var k = e.key;
   if (k === 'ArrowRight') gvGo(gv.i + 1); else if (k === 'ArrowLeft') gvGo(gv.i - 1);
+  else if (k === 'ArrowUp') gvNoteSet(true); else if (k === 'ArrowDown') gvNoteSet(false); else if (k === 'm' || k === 'M') gvNoteSet(!gvNoteOn());
   else if (k === '+' || k === '=' || k === ';') gvZoom(gv.s * 1.5, 0, 0, true); else if (k === '-') gvZoom(gv.s / 1.5, 0, 0, true); else if (k === '0') gvZoom(1, 0, 0, true);
   else return;
   e.preventDefault(); e.stopPropagation();
 });
 gvDlg.addEventListener('close', function(){   // 一覧に戻ったとき、最後に見ていた画像を示す
+  gv.edit = null; gvNote.textContent = ''; gvNote.hidden = true; gvStage.style.bottom = gvStage.style.top = '';
   clearTimeout(gv.tap); gv.tap = 0; gv.pts.clear(); gvTrack.textContent = ''; document.querySelector('#gvMap img').removeAttribute('src');
   var x = gv.list[gv.i]; gv.list = [];
   if (!x || !document.getElementById('galDlg').open) return;
@@ -7363,7 +7514,7 @@ gvDlg.addEventListener('close', function(){   // 一覧に戻ったとき、最�
   if (gal.view === 'pick') gal.show(n, true);
   else { var c = document.querySelector(`#galBody .gc[data-key="${CSS.escape(x.key)}"]`); if (c){ c.scrollIntoView({ block:'nearest' }); c.focus({ preventScroll:true }); } }
 });
-window.addEventListener('resize', function(){ if (gvDlg.open){ gvClamp(); gvPaint(false); } });
+window.addEventListener('resize', function(){ if (gvDlg.open){ gvNotePlace(); gvClamp(); gvPaint(false); } });
 
 /* ---------- リンク一覧：全メモの URL を集めて、見出し別・サイト別・更新順に表示 ---------- */
 var linkState = { view:'group', q:'' };
