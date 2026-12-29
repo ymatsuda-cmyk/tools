@@ -593,7 +593,6 @@ a:hover .ytth .play,.yttile:hover .ytth .play{opacity:1}
 #taskDlg .seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
 #taskDlg .tsum{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;font-size:13px;color:var(--muted)}
 #taskDlg .tsum b{font-size:20px;color:var(--ink);font-variant-numeric:tabular-nums;margin-right:2px}
-#taskDlg .tsum .od b{color:var(--warn)}
 #taskDlg .tsum .bar{flex:1 1 160px}
 .tbarline{height:6px;border-radius:999px;background:var(--line);overflow:hidden}
 .tbarline i{display:block;height:100%;background:var(--accent);border-radius:999px;transition:width .25s}
@@ -632,7 +631,23 @@ a:hover .ytth .play,.yttile:hover .ytth .play{opacity:1}
 #taskBody li.tk:hover .ed,#taskBody .ed:focus-visible{opacity:.9}
 #taskBody .ed:hover{color:var(--accent)}
 @media (hover:none){#taskBody .ed{opacity:.55}#taskBody .grip{opacity:.6;width:22px}}
-#taskBody li.tk .edit{flex:1;min-width:0;padding:3px 6px;font-size:14px;line-height:1.45}
+#taskDlg .tdue{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;max-width:520px}
+#taskDlg .tdue button{--c:var(--accent);display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:48px;padding:4px 0;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font-size:12px;line-height:1.25;white-space:nowrap}
+#taskDlg .tdue b{font-size:17px;font-variant-numeric:tabular-nums}
+#taskDlg .tdue [data-f="week"]{--c:var(--amber)}
+#taskDlg .tdue [data-f="over"]{--c:var(--warn)}
+#taskDlg .tdue [data-f="week"] b{color:var(--amber)}
+#taskDlg .tdue [data-f="over"] b{color:var(--warn)}
+#taskDlg .tdue button[aria-pressed="true"]{background:var(--c);border-color:var(--c);color:var(--accent-ink)}
+#taskDlg .tdue button[aria-pressed="true"] b{color:inherit}
+@media (prefers-color-scheme:light){#taskDlg .tdue [data-f="week"][aria-pressed="true"]{--c:#80590C}}
+#taskBody .tedit{flex:1;min-width:0;display:grid;gap:8px;padding:10px;border:2px solid var(--accent);border-radius:10px;background:var(--panel)}
+#taskBody .tedit label{display:grid;gap:3px;font-size:12px;color:var(--muted)}
+#taskBody li.tk .tedit input,#taskBody li.tk .tedit textarea{cursor:text;width:100%;height:auto;margin:0;padding:8px 10px;font:inherit;font-size:16px;line-height:1.5;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px}
+#taskBody .tedit textarea{display:block;resize:none;overflow:auto;max-height:40vh}
+#taskBody .tedit .tact{display:flex;align-items:center;justify-content:flex-end;gap:8px}
+#taskBody .tedit .tact button{min-height:40px;padding:0 16px}
+#taskBody .tedit .terr{flex:1;font-size:12px;color:var(--warn)}
 #taskBody li.tk.dragging,#taskBody .card.dragging{opacity:.35}
 #taskBody li.tk.drop-before{box-shadow:inset 0 2px 0 var(--accent)}
 #taskBody li.tk.drop-after{box-shadow:inset 0 -2px 0 var(--accent)}
@@ -1303,6 +1318,7 @@ body.kb #panes .host .cm-content{padding-top:6px;padding-bottom:30vh}
         <span class="seg" role="group" aria-label="並べ方"><button type="button" id="tvGroup" aria-pressed="true">見出し別</button><button type="button" id="tvDue" aria-pressed="false">期限・★</button></span>
         <span class="seg" role="group" aria-label="表示"><button type="button" id="tfOpen" aria-pressed="true">未完了</button><button type="button" id="tfAll" aria-pressed="false">すべて</button></span>
       </div>
+      <div class="tdue" id="taskDue" role="group" aria-label="期限で絞り込み"></div>
       <div class="tsum" id="taskSum"></div>
     </div>
     <div id="taskBody"></div>
@@ -5346,7 +5362,7 @@ async function lock(){
   setFocus(false);   // 自動ロックでも集中モードを終える
   if (dlg.open) dlg.close('cancel');
   closeSyncPop();
-  if ($('#taskDlg').open) $('#taskDlg').close();
+  if ($('#taskDlg').open){ commitTaskEdit(); taskEdit = null; $('#taskDlg').close(); }
   if ($('#linkDlg').open) $('#linkDlg').close();
   if ($('#gvDlg').open) $('#gvDlg').close();
   if ($('#galDlg').open) $('#galDlg').close();
@@ -5864,7 +5880,7 @@ function takeJoin(){
 /* ---------- タスク：メモ内の「- [ ] 」を集めて可視化し、その場でチェック・追加・ジャンプできる ---------- */
 // 見出し（#### JBA）や、タスクの直前にある短い行（「アプリ」「その他」など）をグループ名として扱う。
 // インデントされた続きの行は補足、「→12/1」「（12/11）」「2026-12-31」は期限として読み取る。
-var taskState = { memo:null, view:'group', all:false, openDone:new Set() };
+var taskState = { memo:null, view:'group', all:false, due:'all', openDone:new Set() };
 function taskLineRe(){ return /^([ \t]*)- \[([ xX]?)\](?=\s|$)[ \t]*(.*)$/; }
 function openTaskCount(body){
   if (!body || body.indexOf('[') < 0) return 0;
@@ -5891,7 +5907,7 @@ function parseDue(text){
     if (c - today > 183 * 864e5) y--; else if (today - c > 183 * 864e5) y++;
   }
   var dt = new Date(y, mo - 1, d), diff = Math.round((dt - today) / 864e5);
-  return { t:dt.getTime(), label:`${mo}/${d}`, cls: diff < 0 ? 'over' : diff === 0 ? 'today' : diff <= 3 ? 'soon' : '', diff:diff };
+  return { t:dt.getTime(), label:`${mo}/${d}`, cls: diff < 0 ? 'over' : diff === 0 ? 'today' : diff <= 7 ? 'soon' : '', diff:diff };
 }
 function parseTasks(m){
   var lines = m.body.split('\n'), groups = [], g = null, pending = null, last = null, re = taskLineRe();
@@ -6008,10 +6024,10 @@ function taskRow(t, showFrom){
   var tx = document.createElement('span'); tx.className = 'tx'; tx.title = 'タップでメモのこの行へ移動';
   if (showFrom){ var fr = document.createElement('span'); fr.className = 'from'; fr.textContent = (taskState.memo === '*' ? nameOf(t.memo) + ' › ' : '') + t.group.title; tx.append(fr); }
   taskTextInto(tx, t.text);
-  if (t.due && !t.done){ var d = document.createElement('span'); d.className = 'due ' + t.due.cls; d.textContent = t.due.cls === 'over' ? `${t.due.label} 期限切れ` : t.due.cls === 'today' ? '今日まで' : t.due.label; tx.append(d); }
+  if (t.due && !t.done){ var d = document.createElement('span'); d.className = 'due ' + t.due.cls; d.textContent = t.due.cls === 'over' ? `${t.due.label} 期限切れ` : t.due.cls === 'today' ? '今日まで' : t.due.cls === 'soon' ? `${t.due.label} あと${t.due.diff}日` : t.due.label; tx.append(d); }
   if (t.notes.length){ var nt = document.createElement('span'); nt.className = 'nt'; linkInto(nt, t.notes.join('\n')); tx.append(nt); }
   tx.onclick = function(){ jumpToTask(t); };
-  var ed = document.createElement('button'); ed.type = 'button'; ed.className = 'ed'; ed.textContent = '✎'; ed.title = 'タスク名を編集'; ed.setAttribute('aria-label', 'タスク名を編集：' + t.text);
+  var ed = document.createElement('button'); ed.type = 'button'; ed.className = 'ed'; ed.textContent = '✎'; ed.title = 'タスク名とメモを編集'; ed.setAttribute('aria-label', 'タスク名とメモを編集：' + t.text);
   ed.onclick = function(e){ e.stopPropagation(); editTaskInline(li, t); };
   if (taskState.view === 'group'){
     var gp = document.createElement('span'); gp.className = 'grip'; gp.textContent = '⋮⋮'; gp.title = 'ドラッグで並べ替え・ほかのグループへ移動';
@@ -6022,36 +6038,78 @@ function taskRow(t, showFrom){
   li._task = t;
   return li;
 }
-// タスク名をその場で編集（Enter で保存、Esc で取り消し）
-function editTaskInline(li, t){
-  var cur = t.memo.body.split('\n')[t.line], m = cur != null && taskLineRe().exec(cur);
-  if (!m || m[3].trim() !== t.text){ renderTasks(); return; }
-  var tx = li.querySelector('.tx'), ed = li.querySelector('.ed');
-  var inp = document.createElement('input'); inp.type = 'text'; inp.className = 'edit'; inp.value = t.text; inp.setAttribute('aria-label', 'タスク名'); inp.setAttribute('enterkeyhint', 'done');
-  tx.replaceWith(inp); if (ed) ed.style.visibility = 'hidden';
-  inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length);
-  var finished = false;
-  function finish(save){
-    if (finished) return; finished = true;
-    var v = inp.value.trim();
-    if (save && v && v !== t.text){
-      var now = t.memo.body.split('\n')[t.line], mm = now != null && taskLineRe().exec(now);
-      if (mm && mm[3].trim() === t.text){
-        var head = /^[ \t]*- \[[ xX]?\]/.exec(now)[0];
-        editMemoLines(t.memo, t.line, t.line, [head + ' ' + v]);
-      }
-    }
-    renderTasks();
-  }
-  inp.onkeydown = function(e){
-    if (e.isComposing) return;
-    if (e.key === 'Enter'){ e.preventDefault(); finish(true); }
-    else if (e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); taskEscGuard = Date.now(); finish(false); }
-  };
-  inp.onblur = function(){ finish(true); };
+// タスク名とメモ（タスクの下の、字下げした行）をその場で編集。保存ボタン・欄の外を押すと保存、取り消し・Esc でやめる
+var taskEdit = null, taskEscGuard = 0;
+function taskBlockAt(lines, i){ return lines.slice(i, blockEnd(lines, i) + 1).join('\n'); }
+// 編集を始めたときのブロックが今どの行にあるか（ほかの端末の変更で動いていても、1か所に決まるなら追いかける）
+function findTaskBlock(lines, line, orig){
+  if (lines[line] != null && taskBlockAt(lines, line) === orig) return line;
+  var head = orig.split('\n')[0], hit = [];
+  lines.forEach(function(l, i){ if (l === head && taskBlockAt(lines, i) === orig) hit.push(i); });
+  return hit.length === 1 ? hit[0] : -1;
 }
-var taskEscGuard = 0;
-document.getElementById('taskDlg').addEventListener('cancel', function(e){ if (Date.now() - taskEscGuard < 300) e.preventDefault(); });
+// メモに書き戻す。書き戻す場所が見つからないときは false
+function commitTaskEdit(){
+  var te = taskEdit; if (!te) return true;
+  var name = te.name.value.trim() || te.t.text, memo = te.memo.value;
+  if (name === te.t.text && memo === te.memo0){ taskEdit = null; return true; }
+  var m = find(te.t.memo.id), lines = m ? m.body.split('\n') : [];
+  var at = m ? findTaskBlock(lines, te.t.line, te.orig) : -1;
+  if (at < 0) return false;
+  var old = te.orig.split('\n');
+  var head = name === te.t.text ? old[0] : /^[ \t]*- \[[ xX]?\]/.exec(old[0])[0] + ' ' + name;
+  // 空の行があるとメモがそこで切れるので詰める
+  var notes = memo === te.memo0 ? old.slice(1) : memo.split('\n').filter(function(l){ return l.trim(); }).map(function(l){ return te.pre + l.trimEnd(); });
+  taskEdit = null;
+  spliceMemo(m, at, old.length, [head].concat(notes));
+  return true;
+}
+function finishTaskEdit(save){
+  if (!taskEdit) return true;
+  if (save && !commitTaskEdit()){
+    taskEdit.err.textContent = '元のメモが変わっていて保存できません。内容をコピーして取り消し、やり直してください';
+    return false;
+  }
+  taskEdit = null; renderTasks(); return true;
+}
+function editTaskInline(li, t){
+  var lines = t.memo.body.split('\n'), m = lines[t.line] != null && taskLineRe().exec(lines[t.line]);
+  if (!m || m[3].trim() !== t.text){ renderTasks(); return; }
+  var orig = taskBlockAt(lines, t.line), raw = orig.split('\n').slice(1);
+  // 共通の字下げは外して見せ、保存のときに付け直す
+  var pre = raw.length ? /^[ \t\u3000]*/.exec(raw[0])[0] : t.indent + '  ';
+  raw.forEach(function(l){ while (!l.startsWith(pre)) pre = pre.slice(0, -1); });
+  if (!pre) pre = t.indent + '  ';
+  var memo0 = raw.map(function(l){ return l.startsWith(pre) ? l.slice(pre.length) : l.trimStart(); }).join('\n');
+  function el(tag, cls, text){ var x = document.createElement(tag); if (cls) x.className = cls; if (text) x.textContent = text; return x; }
+  var box = el('div', 'tedit'), l1 = el('label', '', 'タスク名'), l2 = el('label', '', 'メモ（改行できます）');
+  var name = el('input'); name.type = 'text'; name.value = t.text; name.setAttribute('enterkeyhint', 'done');
+  var memo = el('textarea'); memo.rows = Math.min(8, Math.max(2, raw.length + 1)); memo.value = memo0;
+  var act = el('div', 'tact'), err = el('span', 'terr'); err.setAttribute('role', 'alert');
+  var no = el('button', '', '取り消し'), ok = el('button', 'primary', '保存'); no.type = ok.type = 'button';
+  no.onclick = function(){ finishTaskEdit(false); }; ok.onclick = function(){ finishTaskEdit(true); };
+  l1.append(name); l2.append(memo); act.append(err, no, ok); box.append(l1, l2, act);
+  taskEdit = { t:t, orig:orig, pre:pre, memo0:memo0, name:name, memo:memo, err:err, box:box };
+  li.textContent = ''; li.append(box);
+  box.onkeydown = function(e){
+    if (e.isComposing || e.keyCode === 229) return;
+    if (e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); taskEscGuard = Date.now(); finishTaskEdit(false); }
+    else if (e.key === 'Enter' && (e.target === name || (e.target === memo && (e.metaKey || e.ctrlKey)))){ e.preventDefault(); e.stopPropagation(); finishTaskEdit(true); }
+  };
+  var f = raw.length ? memo : name;
+  f.focus({ preventScroll:true }); f.setSelectionRange(f.value.length, f.value.length);
+  box.scrollIntoView({ block:'nearest' });
+}
+document.getElementById('taskDlg').addEventListener('cancel', function(e){
+  if (Date.now() - taskEscGuard < 300) e.preventDefault();
+  else if (taskEdit){ e.preventDefault(); finishTaskEdit(false); }
+});
+// 編集中に欄の外を押したら保存する。一覧の中は描き直しで行がずれるため、その1回は保存だけにする
+document.getElementById('taskDlg').addEventListener('click', function(e){
+  if (!taskEdit || taskEdit.box.contains(e.target)) return;
+  var inBody = document.getElementById('taskBody').contains(e.target);
+  if (!finishTaskEdit(true) || inBody){ e.preventDefault(); e.stopPropagation(); }
+}, true);
 
 /* ---------- タスク・グループのドラッグ移動（マウスでも指でも動くよう Pointer Events で実装） ---------- */
 // メモの start 行から del 行を消して ins の行を入れる（開いているエディタがあればそこに反映して、元に戻すも効くようにする）
@@ -6129,6 +6187,7 @@ var tdrag = null;
 function startTaskDrag(e, kind, item, el){
   if (e.button > 0) return;
   e.preventDefault(); e.stopPropagation();
+  if (taskEdit){ finishTaskEdit(true); return; }
   var label = kind === 'task' ? item.text : item.title;
   tdrag = { kind:kind, item:item, el:el, x0:e.clientX, y0:e.clientY, on:false, label:label, target:null, pid:e.pointerId };
   document.addEventListener('pointermove', taskDragMove, { passive:false });
@@ -6189,6 +6248,25 @@ function taskDragEnd(e){
   renderTasks();
 }
 function bar(pct){ var b = document.createElement('div'); b.className = 'tbarline'; var i = document.createElement('i'); i.style.width = pct + '%'; b.append(i); return b; }
+// 期限での絞り込み。1ヶ月前は1週間前の分も含み、期限切れは含まない（完了したタスクは対象外）
+var TASK_DUES = [['all', 'すべて'], ['month', '1ヶ月前', 31], ['week', '1週間前', 7], ['over', '期限切れ']];
+function taskDueHit(t, f){
+  if (f === 'all') return true;
+  if (t.done || !t.due) return false;
+  if (f === 'over') return t.due.diff < 0;
+  return t.due.diff >= 0 && t.due.diff <= (f === 'week' ? 7 : 31);
+}
+function renderTaskDue(tasks){
+  var box = document.getElementById('taskDue'); box.textContent = '';
+  TASK_DUES.forEach(function(d){
+    var b = document.createElement('button'), n = document.createElement('b'); b.type = 'button'; b.dataset.f = d[0];
+    n.textContent = tasks.filter(function(t){ return (taskState.all || !t.done) && taskDueHit(t, d[0]); }).length;
+    b.append(n, d[1]); b.setAttribute('aria-pressed', taskState.due === d[0]);
+    b.title = d[0] === 'all' ? '期限で絞り込まない' : d[0] === 'over' ? '期限を過ぎたタスク' : `期限が今日から${d[2]}日以内のタスク`;
+    b.onclick = function(){ taskState.due = d[0]; renderTasks(); document.querySelector(`#taskDue [data-f="${d[0]}"]`).focus(); };
+    box.append(b);
+  });
+}
 function renderTasks(){
   var list = memosWithTasks(), sel = document.getElementById('taskMemo');
   if (taskState.memo !== '*' && !list.some(function(x){ return x.m.id === taskState.memo; })) taskState.memo = list.length ? list[0].m.id : '*';
@@ -6207,18 +6285,21 @@ function renderTasks(){
   list.forEach(function(x){ if (taskState.memo === '*' || x.m.id === taskState.memo) groups = groups.concat(parseTasks(x.m)); });
   var tasks = []; groups.forEach(function(g){ tasks = tasks.concat(g.tasks); });
   var done = tasks.filter(function(t){ return t.done; }).length, open = tasks.length - done;
-  var over = tasks.filter(function(t){ return !t.done && t.due && t.due.cls === 'over'; }).length;
   var pct = tasks.length ? Math.round(done / tasks.length * 100) : 0;
   var sum = document.getElementById('taskSum'); sum.textContent = '';
-  sum.innerHTML = `<span><b>${open}</b>未完了</span><span><b>${done}</b>完了</span>` + (over ? `<span class="od"><b>${over}</b>期限切れ</span>` : '') + `<span>${pct}%</span>`;
+  sum.innerHTML = `<span><b>${open}</b>未完了</span><span><b>${done}</b>完了</span>` + `<span>${pct}%</span>`;
   var bw = document.createElement('span'); bw.className = 'bar'; bw.append(bar(pct)); sum.append(bw);
+  renderTaskDue(tasks);
+  var filt = taskState.due !== 'all';
 
   var body = document.getElementById('taskBody'), keep = body.scrollTop; body.textContent = '';
   if (!tasks.length){ var no = document.createElement('div'); no.className = 'none'; no.textContent = 'タスクはまだありません。メモに「- [ ] 内容」と書くとここに出ます'; body.append(no); return; }
 
+  if (filt && !tasks.some(function(t){ return taskDueHit(t, taskState.due); })){ var ne = document.createElement('div'); ne.className = 'none'; ne.textContent = 'この期限のタスクはありません'; body.append(ne); return; }
+
   if (taskState.view === 'due'){
     var flat = document.createElement('div'); flat.className = 'flat';
-    var pick = tasks.filter(function(t){ return taskState.all || !t.done; });
+    var pick = tasks.filter(function(t){ return (taskState.all || !t.done) && taskDueHit(t, taskState.due); });
     var sections = [
       ['期限切れ・今日', pick.filter(function(t){ return !t.done && t.due && t.due.diff <= 0; })],
       ['期限あり', pick.filter(function(t){ return !t.done && t.due && t.due.diff > 0; })],
@@ -6238,24 +6319,26 @@ function renderTasks(){
   var grid = document.createElement('div'); grid.className = 'grid';
   groups.forEach(function(g){
     var key = g.memo.id + ':' + g.title;
-    var gd = g.tasks.filter(function(t){ return t.done; }), go = g.tasks.filter(function(t){ return !t.done; });
+    var gd = g.tasks.filter(function(t){ return t.done; }), go = g.tasks.filter(function(t){ return !t.done && taskDueHit(t, taskState.due); });
+    if (filt && !go.length) return;
     var card = document.createElement('section'); card.className = 'card' + (go.length ? '' : ' alldone');
     var ch = document.createElement('div'); ch.className = 'ch';
     var h3 = document.createElement('h3'); h3.textContent = g.title; h3.title = g.title;
     if (taskState.memo === '*'){ var mm = document.createElement('span'); mm.className = 'memo'; mm.textContent = nameOf(g.memo); h3.append(mm); }
-    var cnt = document.createElement('span'); cnt.className = 'cnt'; cnt.textContent = `${gd.length}/${g.tasks.length}`;
+    var cnt = document.createElement('span'); cnt.className = 'cnt'; cnt.textContent = filt ? `${go.length}件` : `${gd.length}/${g.tasks.length}`;
     card._group = g;
     if (g.line >= 0){
       var gg = document.createElement('span'); gg.className = 'grip'; gg.textContent = '⋮⋮'; gg.title = 'ドラッグでグループを並べ替え';
       gg.addEventListener('pointerdown', function(e){ startTaskDrag(e, 'group', g, card); });
       ch.append(gg);
     }
-    ch.append(h3, cnt); card.append(ch, bar(Math.round(gd.length / g.tasks.length * 100)));
+    ch.append(h3, cnt); card.append(ch); if (!filt) card.append(bar(Math.round(gd.length / g.tasks.length * 100)));
     var ul = document.createElement('ul');
     go.forEach(function(t){ ul.append(taskRow(t, false)); });
-    var showDone = taskState.all || taskState.openDone.has(key);
+    var showDone = !filt && (taskState.all || taskState.openDone.has(key));
     if (gd.length && showDone) gd.forEach(function(t){ ul.append(taskRow(t, false)); });
     card.append(ul);
+    if (filt){ grid.append(card); return; }   // 絞り込み中は、完了の表示と追加欄を出さない
     if (gd.length && !taskState.all){
       var mb = document.createElement('button'); mb.type = 'button'; mb.className = 'more';
       mb.textContent = showDone ? '完了を隠す' : `完了 ${gd.length} 件を表示`;
@@ -6274,7 +6357,7 @@ function openTasks(id){
   var cur = id || curId();
   var cm = cur && find(cur);
   if (cm && parseTasks(cm).length) taskState.memo = cur;
-  taskState.openDone.clear();
+  taskState.openDone.clear(); taskState.due = 'all'; taskEdit = null;
   renderTasks();
   var d = document.getElementById('taskDlg');
   if (!d.open) d.showModal();
