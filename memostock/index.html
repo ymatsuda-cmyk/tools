@@ -655,6 +655,8 @@ a:hover .ytth .play,.yttile:hover .ytth .play{opacity:1}
 #taskBody .card.drop-before{box-shadow:-4px 0 0 -1px var(--accent)}
 #taskBody .card.drop-after{box-shadow:4px 0 0 -1px var(--accent)}
 @media (max-width:720px){#taskBody .card.drop-before{box-shadow:0 -4px 0 -1px var(--accent)}#taskBody .card.drop-after{box-shadow:0 4px 0 -1px var(--accent)}}
+#imgToast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(52px + env(safe-area-inset-bottom,0px));z-index:80;max-width:min(520px,calc(100vw - 32px));padding:8px 14px;border-radius:10px;background:var(--ink);color:var(--panel);font-size:13px;line-height:1.5;box-shadow:0 6px 20px rgba(0,0,0,.2);pointer-events:none}
+#imgToast[hidden]{display:none}
 .tdrag-ghost{position:fixed;z-index:9999;pointer-events:none;max-width:280px;padding:6px 10px;border-radius:8px;background:var(--paper);color:var(--ink);border:1px solid var(--accent);box-shadow:0 6px 20px rgba(0,0,0,.25);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transform:translate(12px,-50%)}
 body.tdragging,body.tdragging *{cursor:grabbing!important;user-select:none!important;-webkit-user-select:none!important}
 #taskBody h4{margin:14px 0 4px;font-size:13px;color:var(--muted)}
@@ -1112,7 +1114,7 @@ body.kb #panes .host .cm-content{padding-top:6px;padding-bottom:30vh}
         <button class="ib" id="checkBtn" title="チェックボックスを挿入（行頭に - [ ] を付ける）" aria-label="チェックボックスを挿入"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="m7.5 12 3 3 6-6"/></svg></button>
         <button class="ib" id="inkboardBtn" title="手書きボードを挿入" aria-label="手書きボードを挿入" aria-haspopup="menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 15c1.5-3 3-4.5 4-3.5s-1 3 .5 3.5 2.5-3 5-4.5"/></svg></button>
         <button class="ib" id="mindmapBtn" title="マインドマップを挿入" aria-label="マインドマップを挿入"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="8.5" y="9.5" width="7" height="5" rx="1.5"/><circle cx="4" cy="5" r="1.8"/><circle cx="20" cy="5" r="1.8"/><circle cx="4" cy="19" r="1.8"/><circle cx="20" cy="19" r="1.8"/><path d="M8.5 11 5.5 6.3M15.5 11l3-4.7M8.5 13l-3 4.7M15.5 13l3 4.7"/></svg></button>
-        <button class="ib" id="imageBtn" title="画像を挿入（コピーした画像は ⌘V で貼り付け）" aria-label="画像を挿入"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m4 18 5.5-5 4 3.5 2.5-2 4.5 3.5"/></svg></button>
+        <button class="ib" id="imageBtn" title="画像を挿入（コピーした画像や画像の URL は ⌘V で貼り付け）" aria-label="画像を挿入"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m4 18 5.5-5 4 3.5 2.5-2 4.5 3.5"/></svg></button>
         <input type="file" id="imageFile" accept="image/*" hidden>
         <button class="ib" id="attachBtn" title="ファイルを添付（ドラッグ＆ドロップでも添付できます）" aria-label="ファイルを添付（ドラッグ＆ドロップでも添付できます）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m20 11.5-8.1 8.1a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8"/></svg></button>
         <input type="file" id="attachFile" multiple hidden>
@@ -2480,7 +2482,12 @@ class TableWidget extends WidgetType {
       const files = [...(e.clipboardData?.files || [])].filter(f => f.type.startsWith('image/'));
       if (files.length){ insertCellImages(ce, files); return; }
       const text = (e.clipboardData.getData('text/plain') || '').replace(/\r/g, '');
-      text.split('\n').forEach((line, i) => { if (i) document.execCommand('insertLineBreak'); if (line) document.execCommand('insertText', false, line); });
+      const data = dataImageOf(text);
+      if (data){ insertCellImages(ce, [data]); return; }
+      const urls = imageUrlsOf(text);
+      (urls || text.split('\n')).forEach((line, i) => { if (i) document.execCommand('insertLineBreak'); if (line) document.execCommand('insertText', false, line); });
+      const memo = paneOf(view)?.active;
+      if (urls && memo){ const pos = view.posAtDOM(wrap); convertPastedUrls(urls.map(url => ({ url, memo, pos, cell:true }))); }
     });
     wrap.addEventListener('drop', e => {
       const ce = e.target.closest('.ce');
@@ -2806,14 +2813,17 @@ function loadImage(id){
   p.finally(() => imgLoading.delete(id)).catch(() => {});
   return p;
 }
-async function addImageFromFile(file){
-  const bmp = await createImageBitmap(file);
-  const s = Math.min(1, 2560 / Math.max(bmp.width, bmp.height));
+async function addImageFromFile(file, max = 2560){
+  const bmp = await createImageBitmap(file).catch(err => /svg/.test(file.type) ? svgImage(file) : Promise.reject(err));
+  const s = Math.min(1, max / Math.max(bmp.width, bmp.height));
   const cw = Math.max(1, Math.round(bmp.width * s)), ch = Math.max(1, Math.round(bmp.height * s));
   const c = document.createElement('canvas'); c.width = cw; c.height = ch;
   c.getContext('2d').drawImage(bmp, 0, 0, cw, ch);
   let blob = await new Promise(r => c.toBlob(r, 'image/webp', 0.85));
-  if (!blob || blob.type !== 'image/webp') blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.88));
+  if (!blob || blob.type !== 'image/webp'){   // Safari は webp で書き出せない。JPEG は透明を持てないので、黒くならないよう白を敷く
+    const g = c.getContext('2d'); g.globalCompositeOperation = 'destination-over'; g.fillStyle = '#fff'; g.fillRect(0, 0, cw, ch);
+    blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.88));
+  }
   const id = crypto.randomUUID();
   const env = await seal({ id, type:blob.type, data:b2a(new Uint8Array(await blob.arrayBuffer())) }, 'encrypted-image');
   await idbPut({ id, env, pending:true });
@@ -2832,6 +2842,118 @@ async function insertImages(v, files, pos){
     }catch(err){ setStatus('画像を読み込めませんでした：' + err.message, 'err'); }
   }
   v.focus();
+}
+// SVG は createImageBitmap で読めないので <img> で読む
+function svgImage(blob){
+  return new Promise((res, rej) => {
+    const u = URL.createObjectURL(blob), im = new Image();
+    im.onload = () => { URL.revokeObjectURL(u); im.width && im.height ? res(im) : rej(new Error('画像の大きさが分かりません')); };
+    im.onerror = () => { URL.revokeObjectURL(u); rej(new Error('画像として読めません')); };
+    im.src = u;
+  });
+}
+/* 画像の URL を貼り付けたら、ダウンロードして画像に置き換える
+   先に URL を貼り、取れたら画像に差し替える（取れなければ URL のまま残る。⌘Z で URL に戻せる） */
+const IMG_URL_MAX = 1600;                    // これより大きい画像は長い辺をこの大きさに縮める
+const IMG_URL_BYTES = 40 * 1024 * 1024;
+const imgJobs = new Set();                   // ダウンロード中 { url, memo, pos, cell }
+let imgComposing = false;
+document.addEventListener('compositionstart', () => { imgComposing = true; }, true);
+document.addEventListener('compositionend', () => { imgComposing = false; }, true);
+let imgToastTimer;
+function imgToast(text, ms){
+  let el = $('#imgToast');
+  if (!el){ el = document.createElement('div'); el.id = 'imgToast'; el.setAttribute('role', 'status'); document.body.append(el); }
+  clearTimeout(imgToastTimer);
+  el.textContent = text; el.hidden = !text;
+  if (ms) imgToastTimer = setTimeout(() => { el.hidden = true; }, ms);
+}
+// 画像の URL なら取りに行く先を返す。拡張子などで見分けがつくものだけ（1回しか開けないリンクを勝手に開かないため）
+function imageUrl(text){
+  if (!/^https?:\/\/\S+$/.test(text)) return null;
+  let u; try{ u = new URL(text); }catch{ return null; }
+  const ext = /\.(png|jpe?g|jfif|gif|webp|avif|bmp|svg)$/i;
+  const fmt = u.searchParams.get('format') || u.searchParams.get('fm') || '';
+  if (!ext.test(u.pathname) && !/^(png|jpe?g|gif|webp|avif)$/i.test(fmt) && !/^(images|plus)\.unsplash\.com$/.test(u.hostname)) return null;
+  // GitHub のファイル画面の URL は、画像そのものの URL に読み替える
+  const gh = u.hostname === 'github.com' && /^\/([^/]+\/[^/]+)\/(?:blob|raw)\/(.+)$/.exec(u.pathname);
+  if (gh) return `https://raw.githubusercontent.com/${gh[1]}/${gh[2]}`;
+  if (u.protocol === 'http:' && location.protocol === 'https:') u.protocol = 'https:';
+  return u.href;
+}
+// 貼り付けた文字が画像の URL だけ（複数行も可）なら、その配列を返す
+function imageUrlsOf(text){
+  const list = (text || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  return list.length && list.length <= 20 && list.every(imageUrl) ? list : null;
+}
+// 画像データそのものの文字列（data:image/…;base64,…）は、本文に残すと重くなるので画像ファイルとして扱う
+function dataImageOf(text){
+  const m = /^\s*data:(image\/[\w.+-]+);base64,([A-Za-z0-9+/=\s]+)$/i.exec(text || '');
+  if (!m) return null;
+  try{ return new Blob([a2b(m[2])], { type:m[1].toLowerCase() }); }catch{ return null; }
+}
+async function fetchImage(url){
+  const ac = new AbortController(), timer = setTimeout(() => ac.abort(), 30000);
+  try{
+    let r;
+    try{ r = await fetch(url, { credentials:'omit', referrerPolicy:'no-referrer', signal:ac.signal }); }
+    catch(err){ throw new Error(ac.signal.aborted ? '時間切れ' : navigator.onLine ? 'サイト側が取り込みを許可していません' : 'オフライン'); }
+    if (!r.ok) throw new Error(`サイトの応答 ${r.status}`);
+    if (+r.headers.get('content-length') > IMG_URL_BYTES) throw new Error('40MB を超えています');
+    const type = (r.headers.get('content-type') || '').split(';')[0].trim();
+    if (type && !/^image\/|octet-stream$/.test(type)) throw new Error('画像ではありません');
+    const b = await r.blob().catch(() => { throw new Error(ac.signal.aborted ? '時間切れ' : '途中で切れました'); });
+    if (b.size > IMG_URL_BYTES) throw new Error('40MB を超えています');
+    return b;
+  }finally{ clearTimeout(timer); }
+}
+// 貼った URL の今の位置（編集で動いていれば近いものを探す）
+function findPastedUrl(text, job){
+  let best = -1;
+  for (let i = text.indexOf(job.url); i >= 0; i = text.indexOf(job.url, i + 1))
+    if (text[i - 1] !== '(' && (best < 0 || Math.abs(i - job.pos) < Math.abs(best - job.pos))) best = i;
+  return best;
+}
+async function convertPastedUrls(jobs){
+  jobs.forEach(j => imgJobs.add(j));
+  let done = 0, fail = 0, why = '';
+  imgToast('画像をダウンロードしています…');
+  await Promise.all(jobs.map(async job => {
+    try{
+      const blob = await fetchImage(imageUrl(job.url));
+      const here = () => { const m = pass && find(job.memo); return m && findPastedUrl(m.body, job) >= 0 ? m : null; };
+      if (!here()) return;                   // 待っている間に URL を消した・ロックした
+      const { id, nat } = await addImageFromFile(blob, IMG_URL_MAX).catch(() => { throw new Error('画像として読めません'); });
+      while (imgComposing) await new Promise(r => setTimeout(r, 200));   // 日本語の変換中は書き換えない
+      const m = here();
+      if (!m) return;
+      const md = `![](img:${id}){w=${Math.min(nat, job.cell ? 240 : 480)}}`;
+      const from = findPastedUrl(m.body, job), to = from + job.url.length;
+      const v = panes.find(p => p.view && p.active === job.memo)?.view;
+      if (v){
+        const h = v.state.selection.main;
+        v.dispatch({ changes:{ from, to, insert:md }, userEvent:'input.image',
+                     ...(h.empty && h.head > from && h.head <= to ? { selection:{ anchor: from + md.length } } : {}) });
+      }else{                                 // 別のメモに移っていたら本文だけ書き換える
+        m.body = m.body.slice(0, from) + md + m.body.slice(to);
+        m.updatedAt = Date.now(); dirtyIds.add(m.id);
+        renderList(); schedule();
+      }
+      done++;
+    }catch(err){ fail++; why = err.message; }
+    finally{ imgJobs.delete(job); }
+  }));
+  if (fail) imgToast(`${jobs.length > 1 ? `${fail} 件の画像を` : '画像を'}取り込めなかったため、URL のまま貼りました（${why}）`, 6000);
+  else if (!imgJobs.size) imgToast(done ? '画像として貼り付けました' : '', 2000);
+}
+function pasteImageUrls(v, urls){
+  const memo = paneOf(v)?.active, { from, to } = v.state.selection.main, before = v.state.sliceDoc(Math.max(0, from - 1), from);
+  if (!memo || before === '(') return false;   // [名前](URL) と書いている途中はそのまま
+  const text = urls.join('\n');
+  v.dispatch({ changes:{ from, to, insert:text }, selection:{ anchor: from + text.length }, userEvent:'input.paste', scrollIntoView:true });
+  let pos = from;
+  convertPastedUrls(urls.map(url => { const j = { url, memo, pos }; pos += url.length + 1; return j; }));
+  return true;
 }
 function imgAt(state, pos){
   const line = state.doc.lineAt(pos);
@@ -3824,6 +3946,10 @@ const blockExt = [
         if (others.length) insertFiles(v, others);
         return true;
       }
+      const data = e.clipboardData && dataImageOf(e.clipboardData.getData('text/plain'));
+      if (data){ e.preventDefault(); insertImages(v, [data]); return true; }
+      const urls = e.clipboardData && imageUrlsOf(e.clipboardData.getData('text/plain'));
+      if (urls && pasteImageUrls(v, urls)){ e.preventDefault(); return true; }
       const rows = e.clipboardData && rowsFromClipboardData(e.clipboardData);
       if (rows){
         e.preventDefault();
@@ -3895,6 +4021,7 @@ function onUpdate(u){
   const p = paneOf(u.view); if (!p) return;
   if (u.focusChanged && u.view.hasFocus && activePane !== p.i) setActivePane(p.i);
   if (u.docChanged && !u.transactions.some(t => t.annotation(Remote))){
+    for (const j of imgJobs) if (j.memo === p.active) j.pos = u.changes.mapPos(j.pos, 1);
     const m = find(p.active);
     if (m){
       m.body = u.state.doc.toString();
