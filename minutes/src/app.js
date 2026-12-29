@@ -17,6 +17,7 @@ import { todoKey, doneOf, logsOf, mergeTodos } from './todos.js'
 import { draftFromSummary, editorHTML, readDraft, summaryFromDraft, blank, trToText, textToSegments } from './edit.js'
 import { initScrollHide } from './scrollhide.js'
 import { mindmapMarkdown, mapDetails, nodePaths } from './mindmap.js'
+import { createIngest } from './ingest.js'
 import { renderMindmap, isLegacyHtml } from '../../api/mindmap2/mindmap2.js'
 
 /* ---------- 小物 ---------- */
@@ -577,6 +578,10 @@ async function start() {
   await pullPrefs()
   clearInterval(S.timer)
   S.timer = setInterval(() => { if (!document.hidden) refresh() }, POLL_MS)
+  if (location.hash === '#ingest') {   // 以前の run.html から来たとき
+    history.replaceState(null, '', location.pathname + location.search)
+    if (S.admin) { S.tab = 'convert'; render(); ingest.open() }
+  }
 }
 
 async function refresh(first = false) {
@@ -1635,7 +1640,7 @@ function convertHTML() {
     </div>
     <div class="steps">${steps.map(([k, l, sub]) => `<button class="step ${S.cfilter === k ? 'on' : ''} ${k}" data-act="cfilter" data-v="${S.cfilter === k ? 'all' : k}" aria-pressed="${S.cfilter === k}"><span class="sl">${l}</span><span class="sn">${c(k)}</span><span class="ss">${sub}</span></button>`).join('')}</div>
     <div class="cv-acts">
-      <a class="btn" href="./run.html" title="PLAUD の同期待ちと、文字起こし待ちを、今すぐ処理します">今すぐ取り込む</a>
+      <button class="btn" data-act="ingest" title="PLAUD の同期待ちと、文字起こし待ちを、今すぐ処理します">今すぐ取り込む</button>
       <button class="btn" data-act="check-sw">要約待ちを全選択</button>
       <button class="btn main" data-act="sum-selected" ${swSel.length ? '' : 'disabled'}>選択を要約する（${swSel.length}件）</button>
       <span class="grow"></span>
@@ -2818,6 +2823,8 @@ function modal(title, body, opt = {}) {
 }
 function closeModal() { dlPanel?.destroy(); dlPanel = null; dlShare = null; shareTo = 'me'; $('#modal').innerHTML = '' }
 
+const ingest = createIngest({ S, gasS, modal, toast, refresh, esc, ago })
+
 let toastTimer = 0
 function toast(text, bad = false, ms = 4000) {
   const t = $('#toast')
@@ -2953,6 +2960,7 @@ const ACT = {
   },
   summarize: (a) => runSummary(a.dataset.id),
   claude: openClaude,
+  ingest: () => ingest.open(),
   'sum-text': (a) => openSumText(a.dataset.id),
   'sum-text-save': (a) => saveSumText(a.dataset.id),
   'claude-copy': (a) => claudeCopy(a.dataset.id),

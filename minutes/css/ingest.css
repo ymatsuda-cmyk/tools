@@ -1,0 +1,36 @@
+/* 「今すぐ取り込む」のダイアログ（src/ingest.js）。色・ボタン・状態の札は app.css のものを使う */
+.ing{display:flex;flex-direction:column;gap:14px}
+.ing .stchips:empty{display:none}
+.ing .stchip{cursor:default}
+.dlg-b .ing-at{display:flex;align-items:baseline;gap:6px;margin:0;font-size:14px}
+.ing-at b{font-size:17px;font-variant-numeric:tabular-nums}
+.ing-at span{margin-left:auto;color:var(--muted);font-size:12.5px}
+.ing-wait{display:grid;justify-items:center;gap:8px;padding:36px 0;text-align:center}
+.ing-wait b{font-size:17px}
+.ing-wait span{color:var(--muted);font-size:13px}
+.ing-spin{width:30px;height:30px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--foil);animation:ing-spin 1s linear infinite}
+@keyframes ing-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){ .ing-spin{animation:none} }
+.ing-foot{display:flex;gap:10px;position:sticky;bottom:0;padding-top:10px;background:var(--paper)}
+.ing-foot .btn{min-height:46px} .ing-foot .main{flex:1}
+.rnums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.rnum{background:var(--sheet);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.rnum span{display:block;font-size:12.5px;color:var(--muted)}
+.rnum b{font-size:28px;line-height:1.2;font-variant-numeric:tabular-nums}
+.rnum.on{border-color:var(--foil);background:var(--foil-soft)}
+.dlg-b .rerr{margin:0;padding:10px 14px;border:1px solid var(--danger);border-radius:10px;color:var(--danger);font-size:14px}
+.rlist{list-style:none;margin:0;padding:0 16px;background:var(--sheet);border:1px solid var(--line);border-radius:12px}
+.rlist li{display:flex;align-items:center;gap:12px;padding:12px 0}
+.rlist li + li{border-top:1px solid var(--line2)}
+.rlist .rt{flex:1;min-width:0}
+.rlist .rt div{font-weight:700;overflow-wrap:anywhere}
+.rlist .rt small{color:var(--muted);font-size:12.5px}
+.rlist .rt small.bad{display:block;color:var(--danger)}
+.rst{flex:none;font-size:13px;font-weight:700;padding:4px 10px;border-radius:8px;background:var(--foil-soft);color:var(--foil-text);text-align:center;font-variant-numeric:tabular-nums}
+.rst.r-run{background:var(--cloth);color:#fff}
+.rst.r-done{background:var(--ok-soft);color:var(--ok)}
+.rst.r-err{background:none;border:1px solid var(--danger);color:var(--danger)}
+.dlg-b .rnone{text-align:center;color:var(--muted);padding:28px 0;margin:0}
+@media (max-width:480px){ .rnums{gap:8px} .rnum{padding:10px} .rnum span{font-size:12px;letter-spacing:-.03em;white-space:nowrap} }
+/* 変換管理のボタン：狭い画面では、つぶさずに折り返す */
+@media (max-width:760px){ .cv-acts{flex-wrap:wrap} .cv-acts .btn{flex:1 0 auto;max-width:100%} .cv-acts .grow{display:none} }

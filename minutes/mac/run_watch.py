@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""run_watch.py — 「今すぐ実行」の見張り役（Mac に常駐。minutes/run.html からの依頼を待つ）
+"""run_watch.py — 「今すぐ実行」の見張り役（Mac に常駐。MinutesStock の「今すぐ取り込む」からの依頼を待つ）
 
   画面 → GAS → minutes-data の run/req.json → （約10秒おきに確認）→ この見張り役
   見張り役 → run/state.json（進み具合。会議名などは管理者の鍵で暗号化）→ 画面
